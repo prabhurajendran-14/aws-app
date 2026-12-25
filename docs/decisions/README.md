@@ -1,0 +1,27 @@
+# Decisions
+
+A short note for each choice a reviewer might question: why we made it and what it costs us. Aim for half a page.
+
+Accepted notes are not rewritten. If we change our mind, write a new note and mark the old one as replaced.
+
+| No. | Decision | Status |
+|---|---|---|
+| [0001](0001-sign-in-to-aws-with-oidc.md) | GitHub signs in to AWS with OIDC, not access keys | Accepted |
+| [0002](0002-separate-repository-for-aws.md) | The AWS version has its own repository | Accepted |
+
+## Template
+
+```markdown
+# 0000: Title
+
+Status: Proposed, Accepted, or Replaced by 0000
+Date: YYYY-MM-DD
+
+## Why this came up
+
+## What we chose
+
+## Other options
+
+## What it costs us
+```

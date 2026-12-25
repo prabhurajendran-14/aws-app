@@ -1,0 +1,47 @@
+# Deployment
+
+How the application gets from GitHub to AWS. Update this in the same pull request as any change to Docker, the workflows or Terraform.
+
+## Done
+
+| Item | Detail |
+|---|---|
+| Region | London, `eu-west-2` |
+| GitHub environment | `development`, limited to the `develop` branch |
+| AWS identity provider | GitHub Actions OIDC |
+| IAM role | `github-actions-dev`, with no permissions attached yet |
+| Test | `.github/workflows/oidc-test.yml` signs in successfully |
+
+The identity provider and the role were created by hand, because the pipeline needs them before it can run.
+
+## Planned pipelines
+
+| When | Steps |
+|---|---|
+| Pull request into `develop` | Verify, test, build, `terraform plan` |
+| Merge to `develop` | Verify, test, build, push the image to ECR, `terraform apply`, check the live app |
+
+- `terraform plan` only shows what would change. Nothing is altered until `apply`.
+- Terraform keeps a record of what it has created, called state, in an S3 bucket.
+- Both workflows call the same test and build files, so the checks cannot drift apart.
+- If a release is unhealthy, AWS goes back to the previous one. The faulty code is still on `develop`, so it is then fixed or reverted with a new pull request.
+
+## Settings and secrets
+
+Names only. Never write values here.
+
+| Name | Kept in | Used for |
+|---|---|---|
+| `AWS_ROLE_ARN` | GitHub environment variable | Which role the pipeline uses |
+| Anthropic API key | AWS, exact service to be decided | LLM checks |
+
+## Still to decide
+
+- Which hosting option to use
+- How visitors get in, so strangers cannot spend the API credit
+- The web address and HTTPS
+- The read-only role for `terraform plan`
+
+## Switching it off
+
+When the demo is no longer needed, remove the resources with `terraform destroy`, then check the AWS billing page for anything left running.

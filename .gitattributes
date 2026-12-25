@@ -1,0 +1,5 @@
+# Same line endings on Windows and Linux. Shell scripts fail in containers otherwise.
+* text=auto
+*.sh text eol=lf
+Dockerfile text eol=lf
+*.docx binary
