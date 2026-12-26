@@ -111,13 +111,13 @@ def test_changing_only_the_spaces_is_the_same_text():
 
 
 def test_typed_placeholder_is_refused():
-    with pytest.raises(TypedTextError, match='placeholder: "TBC"'):
+    with pytest.raises(TypedTextError, match="contains a placeholder"):
         type_over("the Provider pays", "Provider", "TBC")
     assert type_over("TBC, the Provider pays", "Provider", "Supplier")  # it was there before
 
 
 def test_problem_just_outside_the_typed_words_is_refused():
-    with pytest.raises(TypedTextError, match="30 days"):
+    with pytest.raises(TypedTextError, match="outside the highlighted words"):
         type_over("within some days of it", "some", "30")
 
 

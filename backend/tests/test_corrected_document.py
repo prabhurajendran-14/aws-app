@@ -235,7 +235,7 @@ def test_damage_outside_the_fixes_is_noticed():
         document.styles["Normal"].font.name = "Arial"
 
     for change, message in [(lose_bold, "formatting"), (change_cell, "table"), (remove_table, "number of"),
-                            (change_style, "styles.xml")]:
+                            (change_style, "other than its text")]:
         [problem] = same_document(original, damaged(change), edits)
         assert message in problem.message
     [problem] = same_document(original, b"not a Word file", edits)

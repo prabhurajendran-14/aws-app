@@ -113,15 +113,12 @@ def refuse_new_problems(text: str, edits: list[TextEdit], document_type: Documen
              for space in suggestions(text, document_type, is_heading)}
     for space in suggestions(new_text, document_type, is_heading):
         if (space.start, space.replacement) not in known:
-            left = re.search(r"\S*\Z", new_text[:space.start]).group()
-            right = re.match(r"\S*", new_text[space.end:]).group()
-            raise TypedTextError(f'With this text, the space in "{left} {right}" would be wrong, and it is '
-                                 "outside the highlighted words.")
+            raise TypedTextError("With this text, a space outside the highlighted words would be wrong.")
 
     def found(text: str) -> Counter[str]:
         return Counter(match.group() for pattern in placeholders.PATTERNS for match in pattern.finditer(text))
-    for placeholder in found(new_text) - found(text):
-        raise TypedTextError(f'This text contains a placeholder: "{placeholder}".')
+    if found(new_text) - found(text):
+        raise TypedTextError("This text contains a placeholder, such as TBC or [INSERT DATE].")
 
 
 def typed_edits(text: str, finding: SavedFinding, place: Place, typed: str,

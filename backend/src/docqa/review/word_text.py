@@ -12,11 +12,11 @@ from collections import defaultdict
 from collections.abc import Iterable, Iterator, Sequence
 from typing import Literal, NamedTuple
 
-from docx import Document as open_docx
 from docx.oxml.ns import qn
 from lxml import etree
 
 from docqa.review.models import TextEdit
+from docqa.word_file import open_word
 
 DOCUMENT_XML = "word/document.xml"
 TEXT = qn("w:t")
@@ -199,15 +199,16 @@ def corrected_docx(original: bytes, edits: Sequence[TextEdit]) -> bytes:
     for edit in edits:
         by_paragraph[edit.paragraph_index].append(edit)
 
-    document = open_docx(io.BytesIO(original))
-    paragraphs = [paragraph._p for paragraph in document.paragraphs]
-    depths = open_fields(paragraphs)
-    for index, paragraph_edits in by_paragraph.items():
-        apply_edits(paragraphs[index], paragraph_edits, depths[index])
+    with open_word(original) as document:
+        paragraphs = [paragraph._p for paragraph in document.paragraphs]
+        depths = open_fields(paragraphs)
+        for index, paragraph_edits in by_paragraph.items():
+            apply_edits(paragraphs[index], paragraph_edits, depths[index])
+        document_xml = document.part.blob
 
     out = io.BytesIO()
     with zipfile.ZipFile(io.BytesIO(original)) as source, zipfile.ZipFile(out, "w") as target:
         for entry in source.infolist():
-            data = document.part.blob if entry.filename == DOCUMENT_XML else source.read(entry)
+            data = document_xml if entry.filename == DOCUMENT_XML else source.read(entry)
             target.writestr(copy.copy(entry), data)  # writing changes the entry object, so use a copy
     return out.getvalue()

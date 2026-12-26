@@ -14,6 +14,7 @@ explicit, and it is where a later step (such as a re-check after review) plugs i
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
+from pathlib import Path
 from typing import Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -167,7 +168,7 @@ def check_document(path: str, settings: Settings, client: LLMClient | None,
     """Check one .docx. Always returns a Report; bad input gives status 'rejected_input'."""
     state = build_workflow(settings, client, choices).invoke({"path": str(path)})
     if "error" in state:
-        return Report(document=str(path), status="rejected_input", error=state["error"])
+        return Report(document=Path(path).name, status="rejected_input", error=state["error"])
     return state["report"]
 
 

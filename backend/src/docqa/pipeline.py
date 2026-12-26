@@ -48,7 +48,8 @@ def run_llm_skills(doc: Document, client: LLMClient | None,
             except (LLMSkillError, CallBudgetExceeded) as error:
                 failed[skill] = str(error)
             except Exception as error:  # e.g. the API rejected the request (bad model ID or schema)
-                failed[skill] = f"unexpected error: {type(error).__name__}: {error}"
+                # Only the kind of error: its message can quote the document or name a path.
+                failed[skill] = f"unexpected error: {type(error).__name__}"
             if skill in failed:
                 span.update(level="ERROR", status_message=failed[skill])
     return findings, failed

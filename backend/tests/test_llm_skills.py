@@ -63,7 +63,7 @@ def test_invalid_report_raises(sample):
     bad_reply = reply(("report_findings", {"findings": [bad]}))
     # One try plus SETTINGS.schema_retries (2) retries, all invalid.
     client = LLMClient(backend=FakeBackend([bad_reply] * 3), settings=SETTINGS)
-    with pytest.raises(LLMSkillError, match="validation"):
+    with pytest.raises(LLMSkillError, match="not in the right form, 3 times"):
         defined_terms.check(sample, client)
 
 

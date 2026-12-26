@@ -17,7 +17,7 @@ Those checks were built and evaluated in the original project. This repository a
 | Backend: checks, API and Streamlit review app | In `backend/`, runs locally |
 | Document type and font choices | Done, in the API only |
 | Non-breaking space and spacing checks | Done, in the API only |
-| Accepting fixes, undo and the corrected `.docx` | Built and tested, not in the API yet |
+| Accepting fixes, typed replacements, undo and the corrected `.docx` | Done, in the API only |
 | GitHub to AWS sign-in (OIDC) | Done, tested |
 | Architecture | Options drafted, awaiting approval |
 | React front end | Not started |
@@ -90,6 +90,21 @@ Open <http://127.0.0.1:8000/docs> and use `POST /check` to upload a `.docx`. Two
 |---|---|
 | `document_type` | `us`, or `european` for European, financial and marketing documents |
 | `font` | `arial_10`, `times_new_roman_12` or `calibri_11` |
+
+Then review the document with the `run_id` from the answer:
+
+| Endpoint | What it does |
+|---|---|
+| `GET /runs/{run_id}/review` | The document's text, with every finding, its place and what can be done with it |
+| `POST /runs/{run_id}/preview` | The final text of a typed replacement, before it is saved |
+| `POST /runs/{run_id}/decisions` | Accept, reject, replace, mark or undo one or more findings |
+| `GET /runs/{run_id}/history` | Every decision, with the reviewer's name and the time |
+| `GET /runs/{run_id}/result` | Ready, Draft or Blocked, and what is left to do |
+| `GET /runs/{run_id}/corrected` | The corrected `.docx` |
+
+- To accept or undo everything, send all the finding IDs in one request.
+- Positions count characters the way JavaScript does, so `text.slice(start, end)` gives the highlighted words.
+- An error has a `detail` in plain words, and the `finding_ids` it is about. It never contains document text.
 
 Without an API key, the rule checks run and the three AI checks are reported as not run. To use the AI checks, copy `.env.example` to `.env` and add your Anthropic API key. Each check then costs money.
 

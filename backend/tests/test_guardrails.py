@@ -71,7 +71,7 @@ def test_invalid_report_is_sent_back_and_corrected(sample):
 def test_skill_fails_after_schema_retries_run_out(sample):
     bad = report(finding(confidence=1.7))
     client, _ = client_for(bad, bad, bad)  # first try + 2 retries
-    with pytest.raises(LLMSkillError, match="failed validation 3 times"):
+    with pytest.raises(LLMSkillError, match="not in the right form, 3 times"):
         defined_terms.check(sample, client)
 
 
@@ -226,7 +226,8 @@ def test_rejected_request_fails_the_skill_not_the_run():
     rejected = ValueError("400: model not found")  # stands in for an API error we do not retry
     client, _ = client_for(rejected, rejected, rejected)
     result = check_document(DOC, settings, client)
-    assert result.partial and "model not found" in result.failed_skills["defined_terms"]
+    # The kind of error only: its message could quote the document or name a path.
+    assert result.partial and result.failed_skills["defined_terms"] == "unexpected error: ValueError"
     assert result.findings  # rule findings still reported
 
 

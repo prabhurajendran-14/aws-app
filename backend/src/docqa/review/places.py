@@ -1,11 +1,9 @@
 """The document's text for the review screen, and where each finding is in it."""
 from __future__ import annotations
 
-import io
 import re
 from collections import Counter
 
-from docx import Document as open_docx
 from docx.document import Document
 from docx.enum.style import WD_STYLE_TYPE
 from docx.oxml.ns import qn
@@ -13,12 +11,14 @@ from docx.oxml.ns import qn
 from docqa.parser import heading_level
 from docqa.review.models import ParagraphBlock, Place, PlaceholderBlock, SavedFinding
 from docqa.review.word_text import text_of
+from docqa.word_file import open_word
 
 PARAGRAPH, TABLE = qn("w:p"), qn("w:tbl")
 
 
 def read_blocks(original: bytes) -> list[ParagraphBlock | PlaceholderBlock]:
-    return blocks_of(open_docx(io.BytesIO(original)))
+    with open_word(original) as document:
+        return blocks_of(document)
 
 
 def blocks_of(document: Document) -> list[ParagraphBlock | PlaceholderBlock]:

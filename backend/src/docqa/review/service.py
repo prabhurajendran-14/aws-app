@@ -5,13 +5,10 @@ out again on every call, so they can never disagree with the decisions.
 """
 from __future__ import annotations
 
-import io
 import re
 from collections import Counter, defaultdict
 from collections.abc import Callable
 from datetime import datetime
-
-from docx import Document as open_docx
 
 from docqa.review.decisions import DecisionRefused, current, possible_actions
 from docqa.review.models import (
@@ -42,6 +39,7 @@ from docqa.review.typed_text import cannot_type, final_text, overlap, typed_edit
 from docqa.review.word_text import CannotEdit, corrected_docx, open_fields
 from docqa.skills.llm import LLM_SKILLS
 from docqa.skills.rules.spaces import GAP
+from docqa.word_file import open_word
 
 
 class RunNotFound(Exception):
@@ -62,9 +60,9 @@ class OpenReview:
         self.decided = current(history)
         self.findings = {finding.id: finding for finding in run.findings}
 
-        document = open_docx(io.BytesIO(original))
-        self.blocks = blocks_of(document)
-        self.paragraphs = [paragraph._p for paragraph in document.paragraphs]
+        with open_word(original) as document:
+            self.blocks = blocks_of(document)
+            self.paragraphs = [paragraph._p for paragraph in document.paragraphs]
         self.fields_open = open_fields(self.paragraphs)
         self.text_blocks = [block for block in self.blocks if isinstance(block, ParagraphBlock)]
 
@@ -195,6 +193,12 @@ class ReviewService:
 
     def review(self, run_id: str) -> Review:
         return self.open(run_id).review()
+
+    def document_name(self, run_id: str) -> str:
+        run = self.runs.load(run_id)
+        if run is None:
+            raise RunNotFound(run_id)
+        return run.document
 
     def history(self, run_id: str) -> list[HistoryEntry]:
         if self.runs.load(run_id) is None:

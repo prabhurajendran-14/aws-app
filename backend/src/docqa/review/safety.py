@@ -12,7 +12,6 @@ import zipfile
 from collections import Counter, defaultdict
 from collections.abc import Sequence
 
-from docx import Document as open_docx
 from docx.oxml.ns import qn
 from lxml import etree
 
@@ -29,6 +28,7 @@ from docqa.review.word_text import (
 )
 from docqa.skills.rules import RULE_SKILLS, numbering_gaps, run_checklist, run_rules
 from docqa.skills.rules.spaces import NBSP
+from docqa.word_file import open_word
 
 SPACES = {" ", NBSP}
 
@@ -151,11 +151,15 @@ def first_difference(a: str, b: str) -> int:
     return next((i for i, (x, y) in enumerate(zip(a, b, strict=False)) if x != y), min(len(a), len(b)))
 
 
+def paragraph_texts(data: bytes) -> list[str]:
+    with open_word(data) as document:
+        return [text_of(paragraph._p) for paragraph in document.paragraphs]
+
+
 def same_words(original: bytes, corrected: bytes, edits: Sequence[TextEdit]) -> list[Problem]:
     """Every paragraph has its original text plus the accepted changes, and a fix for spaces
     changed nothing but spaces."""
-    before, after = ([text_of(p._p) for p in open_docx(io.BytesIO(data)).paragraphs]
-                     for data in (original, corrected))
+    before, after = paragraph_texts(original), paragraph_texts(corrected)
     grouped = in_paragraphs(edits)
     problems = []
     for index, (old, new) in enumerate(zip(before, after, strict=False)):
@@ -172,11 +176,14 @@ def same_words(original: bytes, corrected: bytes, edits: Sequence[TextEdit]) -> 
 
 def same_document(original: bytes, corrected: bytes, edits: Sequence[TextEdit]) -> list[Problem]:
     """Nothing but the accepted text has changed: not the formatting, the tables or the other parts."""
+    with open_word(original) as document:
+        before, old_size = document.element.body, (len(document.paragraphs), len(document.tables))
     try:
-        before, after = open_docx(io.BytesIO(original)), open_docx(io.BytesIO(corrected))
+        with open_word(corrected) as document:
+            after, new_size = document.element.body, (len(document.paragraphs), len(document.tables))
     except Exception:  # python-docx raises many kinds of error on broken files
         return [Problem(check="same_document", message=f"The corrected file does not open. {UNEXPLAINED}")]
-    if (len(before.paragraphs), len(before.tables)) != (len(after.paragraphs), len(after.tables)):
+    if old_size != new_size:
         return [Problem(check="same_document",
                         message=f"The number of paragraphs or tables has changed. {UNEXPLAINED}")]
     return [*changed_parts(original, corrected), *changed_formatting(before, after, in_paragraphs(edits))]
@@ -186,18 +193,19 @@ def changed_parts(original: bytes, corrected: bytes) -> list[Problem]:
     with zipfile.ZipFile(io.BytesIO(original)) as old, zipfile.ZipFile(io.BytesIO(corrected)) as new:
         names = set(old.namelist()) | set(new.namelist())
         shared = set(old.namelist()) & set(new.namelist())
-        changed = sorted(name for name in names - {DOCUMENT_XML}
-                         if name not in shared or old.read(name) != new.read(name))
+        changed = any(name not in shared or old.read(name) != new.read(name)
+                      for name in names - {DOCUMENT_XML})
     if not changed:
         return []
     return [Problem(check="same_document",
-                    message=f"Other parts of the file have changed: {', '.join(changed)}. {UNEXPLAINED}")]
+                    message="A part of the file other than its text has changed, such as the styles, a "
+                            f"header or a picture. {UNEXPLAINED}")]
 
 
 def changed_formatting(before, after, grouped: dict[int, list[TextEdit]]) -> list[Problem]:
     problems = []
     index = -1  # of the paragraph
-    for old, new in zip(before.element.body, after.element.body, strict=False):
+    for old, new in zip(before, after, strict=False):
         is_paragraph = old.tag == qn("w:p")
         index += is_paragraph
         edits = grouped.get(index, []) if is_paragraph else []
@@ -224,7 +232,8 @@ def without_spaces(text: str) -> str:
 def checklist_again(corrected: bytes, edits: Sequence[TextEdit], findings: Sequence[SavedFinding],
                     choices: CheckChoices) -> list[Problem]:
     """The rule checks on the corrected copy: every accepted fix is gone, and nothing is new."""
-    doc = read_document(open_docx(io.BytesIO(corrected)), "corrected")
+    with open_word(corrected) as document:
+        doc = read_document(document, "corrected")
     grouped = in_paragraphs(edits)
     spaces = run_checklist(doc, choices.document_type)
     others = run_rules(doc, choices.house_style(), chosen_font=True)

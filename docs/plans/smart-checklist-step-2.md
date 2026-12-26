@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 Spec: [../specs/smart-checklist.md](../specs/smart-checklist.md), sections 5 to 10. Step 1: [smart-checklist.md](smart-checklist.md), merged.
-Status: Approved by the owner on 26 December 2026. Tasks 1 to 6 are built. Task 7 waits until the owner has opened a corrected file in Word.
+Status: Approved by the owner on 26 December 2026. All seven tasks are built. The owner opened corrected files from Task 6 in Word without a warning.
 
 **Goal:** the user accepts, rejects, types or undoes changes, and downloads a corrected `.docx` that has passed three safety checks.
 
@@ -25,7 +25,7 @@ Status: Approved by the owner on 26 December 2026. Tasks 1 to 6 are built. Task 
 
 **Yes: every position the API returns counts characters the way JavaScript does** (UTF-16 units), so the front end can use `text.slice(start, end)` directly.
 
-- Python counts an emoji as one character and JavaScript counts it as two. Positions are saved and used the Python way, and converted in one place, `api.py`.
+- Python counts an emoji as one character and JavaScript counts it as two. Positions are saved and used the Python way, and converted in one place, `api_positions.py`.
 - This also changes `start_position` and `end_position` in `POST /check`, `GET /runs/{id}` and `GET /review-queue`, so the API never mixes the two. They differ only after an emoji or another rare character.
 - The front end never sends a position. It sends finding IDs.
 
@@ -539,7 +539,7 @@ def corrected(self, run_id: str) -> tuple[Result, bytes | None]      # None when
 
 **Files**
 - Modify: `api.py`, `backend/tests/test_api.py`, `README.md`, `docs/decisions/README.md`
-- Create: `backend/tests/test_review_api.py`, `docs/decisions/0004-change-text-in-place.md`
+- Create: `api_errors.py`, `api_positions.py`, `word_file.py`, `backend/tests/test_word_file.py`, `backend/tests/test_review_api.py`, `docs/decisions/0004-change-text-in-place.md`
 
 **Produces**
 
@@ -550,7 +550,7 @@ def corrected(self, run_id: str) -> tuple[Result, bytes | None]      # None when
 | `POST /runs/{run_id}/decisions` | `Review` after the decision |
 | `GET /runs/{run_id}/history` | `list[HistoryEntry]` |
 | `GET /runs/{run_id}/result` | `Result` |
-| `GET /runs/{run_id}/corrected` | The `.docx`, named `<name> (corrected).docx`, or 409 with the `Result` when blocked |
+| `GET /runs/{run_id}/corrected` | The `.docx`, named `<name> (corrected).docx`, or 409 when blocked |
 
 | Status | When |
 |---|---|
@@ -559,24 +559,26 @@ def corrected(self, run_id: str) -> tuple[Result, bytes | None]      # None when
 | 422 | Badly formed request or typed text that is not allowed |
 
 - `POST /check` saves the original after the run is saved, unless the file was refused.
-- `api.py` converts every position with `to_javascript`, including `Problem` and the three existing endpoints. It uses the paragraph text, or `context` for saved findings.
+- `api_positions.py` converts every position with `to_javascript`, including `Problem` and the three existing endpoints. It uses the paragraph text, or `context` for saved findings.
 
-- [ ] **1. Write the failing tests.**
+- [x] **1. Write the failing tests.**
 
 | Test | Checks |
 |---|---|
 | `test_review_and_download` | Upload, accept all, mark the flags, get the result, download. The file opens and has the corrected text |
 | `test_positions_work_in_javascript` | With an emoji before a finding, slicing the UTF-16 text by `start` and `end` gives the quote in `/review`, `/check` and `/runs/{id}` |
-| `test_blocked_download_says_why` | 409, with the place, both texts and the finding ID |
+| `test_blocked_download_says_why` | 409 with the reason and the finding ID. The place and both texts are in `GET /runs/{run_id}/result` |
 | `test_status_codes` | One case per row above |
 | `test_file_name_with_accents_and_quotes` | The download works and the name is kept |
 | `test_refused_upload_is_not_kept` | The uploads folder is empty |
 | `test_logs_hold_no_document_or_typed_text` | After the whole flow, `runs.jsonl` and the captured log contain neither |
 
-- [ ] **2. Implement, then run the full suite.** `test_api.py` changes only if a test needs the converted positions.
-- [ ] **3. Try it for real.** Start the API with `DOCQA_DB_PATH` and `DOCQA_LOG_DIR` in a temporary folder and no API key. Upload a made-up document with bold text, a link, a tracked change and a table. Accept all, undo one, download. **The owner opens the file in Word**, because python-docx opening it does not prove that Word will. Without a key, typed replacements are covered by tests only. Record this in the pull request.
-- [ ] **4. Update the documents.** `README.md`: the endpoints, and the status table. Decision record 0004: why text is changed in place, and what cannot be fixed because of it.
-- [ ] **5. Commit** `feat: review and download through the API`. Not pushed. Open the pull request only when the owner asks.
+- [x] **2. Implement, then run the full suite.** `test_api.py` changes only if a test needs the converted positions.
+- [x] **3. Try it for real.** Start the API with `DOCQA_DB_PATH` and `DOCQA_LOG_DIR` in a temporary folder and no API key. Upload a made-up document with bold text, a link, a tracked change and a table. Accept all, undo one, download. **The owner opens the file in Word**, because python-docx opening it does not prove that Word will. Without a key, typed replacements are covered by tests only. Record this in the pull request.
+- [x] **4. Update the documents.** `README.md`: the endpoints, and the status table. Decision record 0004: why text is changed in place, and what cannot be fixed because of it.
+- [x] **5. Commit** `feat: review and download through the API`. Not pushed. Open the pull request only when the owner asks.
+
+  Done on 26 December 2026, as a European document without an API key. It had bold text, a link, a tracked insertion, an emoji and a table. The review gave nine fixes and two flags, all highlighted in the right place. After Accept all and one Undo, the result was Draft and the download had the other eight fixes. Bold, the link and the insertion were kept, the original was unchanged, and the logs held no document text.
 
 ## Answers from the owner
 
@@ -597,7 +599,8 @@ Given on 26 December 2026, when approving this plan.
 
 ## Problems we hit
 
-- **Memory:** every document opened with python-docx keeps about 5 MB until Python's garbage collector runs. 40 small documents reach 237 MB, and 47 MB when it runs after each one. The app has always done this. It slowed the tests, so the full suite now runs one process per test file. Look at it again when choosing the memory size for hosting.
+- **Memory:** every document opened with python-docx kept about 5 MB until Python's garbage collector ran. The app had always done this, but each review request opens several documents, so 50 results took the API from 112 MB to about 1,200 MB, and the full test suite ran out of memory in Task 7. `word_file.py` now frees a document as soon as it has been read. The API stays at 116 MB after 100 results, and `test_word_file.py` checks it.
 - **Task 3:** the speed test tried 3,000 fixes and took 2 to 4 seconds, depending on how busy the machine was, against a limit of 3. It now tries 600 with the same limit.
 - **Task 5:** with 2,800 fixes in 400 paragraphs, "Accept all" took 9.6 seconds. Fixes that already have a decision are no longer tried again, which brought it to 4.4. The download checks take 4.6 seconds on the same document. Normal documents have far fewer fixes.
 - **Task 6:** the two whole-file checks run first. The checklist runs again only when both pass, because its results mean nothing for a damaged file.
+- **Task 7:** the owner asked that errors never contain document text or file paths. Four existing answers did: a refused upload showed the server's temporary path, a badly formed request was repeated back, a failed AI check could quote the document, and a file named `..` or with a very long name gave a bare server error. All are fixed. A blocked download now gives only the reason, and the texts are in the result. A failed AI check gives only the kind of error, so the server's own message, such as "model not found", is no longer saved.

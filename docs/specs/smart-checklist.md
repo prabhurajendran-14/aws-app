@@ -182,6 +182,7 @@ Left for future development:
 - Correcting flagged items automatically
 - Editing any other text in the app
 - Accepting or rejecting tracked changes
+- Removing non-breaking spaces that are already in the document, such as in blank lines pasted from a web page.
 
 ## How we will know it works
 

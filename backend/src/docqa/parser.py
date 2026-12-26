@@ -7,13 +7,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from docx import Document as open_docx
 from docx.oxml.ns import qn
 from docx.text.run import Run as DocxRun
 
 from docqa.fonts import FontReader
 from docqa.models import Document, DocumentMeta, Paragraph, Run
 from docqa.review.word_text import visible_runs
+from docqa.word_file import open_word
 
 
 def heading_level(style_name: str) -> int | None:
@@ -92,7 +92,8 @@ def read_paragraph(index: int, docx_paragraph, comment_text: dict[int, str],
 
 def parse_docx(path: str | Path) -> Document:
     path = Path(path)
-    return read_document(open_docx(path), path.name)
+    with open_word(path) as docx:
+        return read_document(docx, path.name)
 
 
 def read_document(docx, name: str) -> Document:
