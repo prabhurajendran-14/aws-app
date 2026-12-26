@@ -59,6 +59,8 @@ No change is suggested where the word is used normally, such as "this section ex
 - Headings are checked as well as body text.
 - A year is not a day. "January 2026" and "2026 January" are not changed.
 - A number that belongs to a reference is not a quantity. "Clause 5 time is of the essence" becomes "Clause°5 time is of the essence".
+- When days, weeks, months, years, hours or "times" follow the number, it is a quantity. "Send Schedule 30 days before" becomes "send Schedule 30°days before".
+- A bracketed letter or number that names an item does not start one. Nothing changes after the brackets in "conditions (a) and (b) are met", "(a) or (b)" and "paragraphs (a) to (c)".
 - A number means digits. "Thirty days" is not changed.
 - "Time" and "times" count in lower case only. "5 Times Square" is not changed.
 - "May" is a month only when it is used as one. "The Supplier may 5 times a year" becomes "the Supplier may 5°times a year", and the space before the 5 stays as it is.

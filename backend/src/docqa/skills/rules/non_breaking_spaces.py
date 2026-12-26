@@ -24,7 +24,9 @@ DETERMINER = r"\b(?i:the|this|that|a|an|each|every|any|such|its|their|our|your)"
 
 ROMAN = r"(?=[IVXL])(?:XL|L?X{0,3})(?:IX|IV|V?I{0,3})"
 LETTER_LABEL = r"\((?:[A-Za-z]|([a-z])\1|[ivx]+|[IVX]+)\)"  # (a), (aa), (iv)
-LABEL = r"\((?:[A-Za-z]|[a-z]{2}|[ivx]+|[IVX]+|\d{1,3})\)"  # the same, or (2)
+NUMBER_LABEL = r"\(\d{1,3}\)"  # (2)
+ANY_LETTER_LABEL = r"\((?:[A-Za-z]|[a-z]{2}|[ivx]+|[IVX]+)\)"  # looser, so it can be repeated in a pattern
+LABEL = rf"(?:{ANY_LETTER_LABEL}|{NUMBER_LABEL})"
 REFERENCE = rf"(?:\d[\w.]*(?:{LABEL})*|(?:{LABEL})+|(?:{ROMAN}|[A-Z])(?:{LABEL})*)"
 SEPARATOR = r"\s*(?:,\s*(?:and\b|or\b|to\b)?|and\b|or\b|to\b|[-–])\s*"
 
@@ -35,12 +37,14 @@ STARTS_REFERENCE = re.compile(rf"(?:\d(?![\d.,]*\s*%)|{LABEL}|(?:{ROMAN}|[A-Z])(
 STARTS_PRONOUN = re.compile(r"I(?!\w)")
 IN_FIRST_REFERENCE = re.compile(rf"(?P<noun>{KEYWORD}){GAP}{REFERENCE}\Z")
 IN_LATER_REFERENCE = re.compile(rf"{KEYWORD}{GAP}{REFERENCE}(?:{SEPARATOR}{REFERENCE})+\Z")
-IN_LATER_LABEL = re.compile(rf"{KEYWORD}{GAP}(?:\d[\w.]*)?(?:{LABEL})+(?:{SEPARATOR}(?:{LABEL})+)+\Z")
 
 # --- Numbers and units: 30 days, thirty (30) days ---------------------------------
 
-UNIT = r"(?:(?i:days?|weeks?|months?|years?|hours?|million|billion)|times?)\b"  # "5 Times Square" is a place
-# Words that show a number is a quantity. "time" is left out: see "clause 5 time is of the essence".
+PERIOD = r"(?i:days?|weeks?|months?|years?|hours?)"
+UNIT = rf"(?:{PERIOD}|(?i:million|billion)|times?)\b"  # "5 Times Square" is a place
+# Always a quantity, even after a keyword: send Schedule 30 days before.
+PERIOD_QUANTITY = re.compile(rf"\d[\d,.]*{GAP}(?:{PERIOD}|times)\b")
+# A quantity only where a reference is unlikely. "time" is left out: clause 5 time is of the essence.
 QUANTITY = re.compile(
     rf"\d[\d,.]*{GAP}(?!time\b)(?:{UNIT}|(?i:minutes?|business|calendar|working)\b)")
 AFTER_NUMBER = re.compile(r"(?:(?<![A-Za-z\d])\d(?:[\d,.]*\d)?|(?<!\w)\(\d[\d,.]*\))\Z")
@@ -63,7 +67,11 @@ STARTS_MONTH = re.compile(rf"{MONTH}\b")
 AFTER_TITLE_WITH_STOP = re.compile(r"\b(?:Mr|Mrs|Ms|Dr)\.\Z")
 AFTER_TITLE = re.compile(r"\b(?:Mr|Mrs|Ms|Dr)\Z")
 AFTER_LETTER_LABEL = re.compile(rf"(?<![\w)])(?:{LETTER_LABEL})+\Z")
-AFTER_NUMBER_LABEL = re.compile(r"(?:^|[:;,.]\s*|\b(?:and|or)\s+)\(\d{1,3}\)\Z")
+AFTER_NUMBER_LABEL = re.compile(rf"(?:^|[:;,.]\s*|\b(?:and|or)\s+){NUMBER_LABEL}\Z")
+# Labels that name items instead of starting one: (a) and (b), (a) to (c).
+BEFORE_NEXT_LABEL = re.compile(rf"(?:and|or)\b|to\s+{LABEL}")
+AFTER_LABEL_SERIES = re.compile(
+    rf"(?:{ANY_LETTER_LABEL}{SEPARATOR}(?:{LABEL})+|{NUMBER_LABEL}{SEPARATOR}{NUMBER_LABEL})\Z")
 COPYRIGHT_YEAR = re.compile(r"\d{4}\b")
 
 
@@ -71,8 +79,10 @@ def is_reference(left: str, right: str) -> bool:
     """The gap between a keyword and its number, letter or label: Section | 4."""
     if not STARTS_REFERENCE.match(right) or not AFTER_KEYWORD.search(left):
         return False
+    if PERIOD_QUANTITY.match(right):
+        return False  # send Schedule 30 days before
     if AFTER_ORDINARY_NOUN.search(left) and QUANTITY.match(right):
-        return False  # the schedule 30 days before
+        return False  # the schedule 10 minutes before
     return not (AFTER_DETERMINED_NOUN.search(left) and STARTS_PRONOUN.match(right))  # this Section I will
 
 
@@ -106,14 +116,15 @@ def is_name(left: str, right: str) -> bool:
 def is_list_number(left: str, right: str) -> bool:
     if not left.endswith(")") or not right or right[0].isspace():
         return False
+    if BEFORE_NEXT_LABEL.match(right) or AFTER_LABEL_SERIES.search(left):
+        return False
     if AFTER_NUMBER_LABEL.search(left):
         return True
     if not AFTER_LETTER_LABEL.search(left):
         return False
     if left.endswith("(c)") and COPYRIGHT_YEAR.match(right):
         return False
-    # A label in "paragraphs (a) and (b)" is part of the reference, not a list number.
-    return not (IN_FIRST_REFERENCE.search(left) or IN_LATER_LABEL.search(left))
+    return not IN_FIRST_REFERENCE.search(left)  # paragraph (a) the Supplier
 
 
 def keeps_together(left: str, right: str) -> bool:

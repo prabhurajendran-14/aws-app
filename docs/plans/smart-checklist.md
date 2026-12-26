@@ -216,14 +216,14 @@ def run_checklist(doc: Document) -> list[Finding]                 # Task 4 adds 
 | Number and unit | Digits, with or without brackets, that are not part of a reference | `day`, `week`, `month`, `year`, `hour` and their plurals, `million` or `billion`, in any case. `time` or `times`, in lower case only |
 
 **Exceptions**
-- **Reference or quantity:** a number straight after a keyword belongs to the reference, so `clause 5 time` gives `clause°5` and nothing else. The number is a quantity instead when both of these are true:
-  - the keyword is an ordinary noun: it is plural, or comes after `the`, `this`, `that`, `a`, `an`, `each`, `every`, `any`, `such`, `its`, `their`, `our` or `your`
-  - a word from the Number and unit row follows the number, except `time`, or `minute(s)`, `business`, `calendar` or `working` does. These last four only block a wrong reference and never get a non-breaking space themselves.
+- **Reference or quantity:** a number straight after a keyword belongs to the reference, so `clause 5 time` gives `clause°5` and nothing else. There are two exceptions:
+  - A day, week, month, year or hour (or the plural), or `times`, follows the number. It is then always a quantity, as in `send Schedule 30 days before`.
+  - `million`, `billion`, `minute(s)`, `business`, `calendar` or `working` follows the number, and the keyword is an ordinary noun: it is plural, or comes after `the`, `this`, `that`, `a`, `an`, `each`, `every`, `any`, `such`, `its`, `their`, `our` or `your`. The last four of these words never get a non-breaking space themselves.
 - **Later numbers in a reference:** in `clauses 4 and 5 time is`, the 5 also belongs to the reference. Before any other unit it is a quantity, as in `Section 4 and 30 days after`.
 - **Month or quantity:** `In May 30 days` is not a date.
 - **Percentages:** `this section 5% interest` is not a reference.
 - **Pronoun:** `I` is not a reference when one of the words listed above, such as `this` or `the`, comes before the keyword. `A` still is, as in `the Series A Preferred`.
-- **Labels in a reference:** a label is not a list number when it belongs to a bracketed reference, as in `paragraphs (a) and (b)`.
+- **Labels that name items:** a label is not a list number when it belongs to a reference, as in `paragraph (a)`, or to a series, as in `(a) and (b)`, `(a) or (b)` and `(a) to (c)`.
 - **Copyright:** `(c)` followed by a four-digit year is left alone.
 
 **Example text.** `°` is a non-breaking space, `·` an ordinary space where the count matters, and `⇥` a tab.
@@ -247,7 +247,9 @@ def run_checklist(doc: Document) -> list[Finding]                 # Task 4 adds 
 | `$25 billion`, `2.5 million`, `twenty (20) million` | `$25°billion`, `2.5°million`, `twenty (20)°million` |
 | `the Supplier may 5 times a year` | `the Supplier may 5°times a year`. The space before `5` stays |
 | `send the schedule 30 days before` | `send the schedule 30°days before` |
+| `send Schedule 30 days before` | `send Schedule 30°days before` |
 | `clause 5 time is of the essence` | `clause°5 time is of the essence` |
+| `paragraphs (a) to (c)` | `paragraphs°(a) to (c)` |
 | `clauses 4 and 5 time is` | `clauses°4 and 5 time is` |
 | `under Section 4 and 30 days after` | `under Section°4 and 30°days after` |
 
@@ -262,6 +264,7 @@ def run_checklist(doc: Document) -> list[Finding]                 # Task 4 adds 
 | `10 minutes` | Not on the owner's list |
 | `the Mr and Mrs titles`, `a Dr will attend` | No capitalised name follows |
 | `two (2) copies` | Not a list number |
+| `conditions (a) and (b) are met`, `(a) or (b)` | They name items and do not start one |
 | `thirty days`, `30-day`, `30 calendar days` | No digit and space directly before "days" |
 | `Section⇥4`, `(a)⇥the Supplier` | A tab, not a space |
 | `(c) 2026 Acme` | Copyright notice |
@@ -393,8 +396,9 @@ Decimals, times and web addresses contain no spaces, so they are never touched.
 - A sentence ending in an abbreviation or a single letter, such as `Schedule B. The fee`, is not corrected for US documents. Missing one is safer than a wrong suggestion.
 - `In March 12 people attended` is wrongly suggested as `March°12`. A person can reject it in step 2.
 - `the 5th day` and `the 1st time` are not changed. Only a plain number counts before a unit.
-- `conditions (a) and (b) are met` is suggested as `(a)°and (b)°are`, because the labels look like list numbers.
-- `send Schedule 30 days before` is read as a reference to Schedule 30, because nothing shows that it is an ordinary noun.
+- `condition (a) is met` is suggested as `(a)°is`. A single label looks the same as a list number, as in `anyone who (a) is a resident`.
+- `under clause 5 days means` is suggested as `5°days`, because days after a number always count as a quantity.
+- `send Schedule 30 business days before` is read as a reference to Schedule 30.
 - The font finding still advises clearing direct formatting, which does not help when the Normal style itself has the wrong font. Changing the wording would change the saved evaluation findings, so it waits for step 3.
 - A finding does not store its position. `SpaceEdit` has it, and step 2 will need to save it.
 
