@@ -13,6 +13,7 @@ from docx.text.run import Run as DocxRun
 
 from docqa.fonts import FontReader
 from docqa.models import Document, DocumentMeta, Paragraph, Run
+from docqa.review.word_text import visible_runs
 
 
 def heading_level(style_name: str) -> int | None:
@@ -66,12 +67,7 @@ def read_paragraph(index: int, docx_paragraph, comment_text: dict[int, str],
                    fonts: FontReader) -> Paragraph:
     p = docx_paragraph._p
 
-    # Every run except those inside a tracked deletion (deleted text uses w:delText).
-    runs = [
-        read_run(r, docx_paragraph, fonts)
-        for r in p.iter(qn("w:r"))
-        if r.getparent().tag != qn("w:del")
-    ]
+    runs = [read_run(r, docx_paragraph, fonts) for r in visible_runs(p)]
 
     comment_ids = {int(el.get(qn("w:id"))) for el in p.iter(qn("w:commentRangeStart"))}
     comment_ids |= {int(el.get(qn("w:id"))) for el in p.iter(qn("w:commentReference"))}

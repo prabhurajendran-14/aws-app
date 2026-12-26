@@ -203,7 +203,7 @@ def corrected_docx(original: bytes, edits: list[TextEdit]) -> bytes
 - `apply_edits` works out every change from the text before the first one, so the order of edits does not matter.
 - `corrected_docx` returns the original bytes when there are no edits. Otherwise it copies the zip and replaces only `word/document.xml`. Copy each `ZipInfo` before writing with it: writing changes the object, and the original can then no longer be read.
 
-- [ ] **1. Write the failing tests.** `B[ ]` is bold, `L[ ]` a link, `I[ ]` a tracked insertion, `·` an ordinary space and `°` a non-breaking one.
+- [x] **1. Write the failing tests.** `B[ ]` is bold, `L[ ]` a link, `I[ ]` a tracked insertion, `·` an ordinary space and `°` a non-breaking one.
 
 | Test | Before | After |
 |---|---|---|
@@ -222,8 +222,8 @@ def corrected_docx(original: bytes, edits: list[TextEdit]) -> bytes
 | `test_only_document_xml_changes` | Every other zip part has the same bytes, and the file opens |
 | `test_no_edits_gives_the_original_bytes` | Equal bytes |
 
-- [ ] **2. Run** `pytest -q tests/test_word_text.py`. Expected: fail, because the module does not exist.
-- [ ] **3. Implement, run the full suite, then commit** `feat: change text in a Word file and keep its formatting`.
+- [x] **2. Run** `pytest -q tests/test_word_text.py`. Expected: fail, because the module does not exist.
+- [x] **3. Implement, run the full suite, then commit** `feat: change text in a Word file and keep its formatting`.
 
 ### Task 2: The document text with every finding placed
 
