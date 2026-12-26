@@ -174,6 +174,43 @@ def test_change_that_only_touches_a_fix_is_fine(checked):
     assert "4 and the Supplier within" in text_now(checked)
 
 
+def shown(checked, *ids):
+    """The text of the page: the original, with only the changes that the API sends."""
+    text = TEXT
+    changes = [change for id in ids for change in checked.finding(id).changes]
+    for change in sorted(changes, key=lambda change: change.start, reverse=True):
+        text = text[:change.start] + change.text + text[change.end:]
+    return text
+
+
+def test_accepted_finding_says_what_is_now_in_the_text(checked):
+    assert all(finding.changes == [] for finding in checked.review().findings)
+    checked.decide("accept", 2, 4)
+    checked.decide("replace", 6, text="the Supplier in clause 7")
+    assert [(c.start, c.end, c.text) for c in checked.finding(2).changes] == [(11, 12, real("°"))]
+    assert shown(checked, 2, 4, 6) == text_now(checked)
+
+
+@pytest.mark.parametrize("action, id", [("reject", 2), ("correct_in_word", 1), ("not_a_problem", 6)])
+def test_other_decisions_change_nothing_in_the_text(checked, action, id):
+    checked.decide(action, id)
+    assert checked.finding(id).changes == []
+
+
+def test_undo_takes_the_change_out_of_the_text(checked):
+    checked.decide("accept", 2)
+    checked.decide("undo", 2)
+    assert checked.finding(2).changes == []
+
+
+def test_accepted_font_fix_changes_no_text(tmp_path):
+    made = Checked(tmp_path, docx_with(paragraph(run("The fee is due."))), font="arial_10")
+    [id] = made.ids("font_and_size")
+    made.decide("accept", id)
+    assert made.finding(id).changes == []
+    made.conn.close()
+
+
 def test_overlapping_changes_are_refused(tmp_path):
     made = Checked(tmp_path, docx_with(paragraph(run("pay the  Provider now"))),
                    ai={"defined_terms": [(0, "the  Provider")]})

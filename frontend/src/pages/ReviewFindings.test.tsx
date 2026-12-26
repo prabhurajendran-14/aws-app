@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 import App from '../App'
 import { apiAnswers, madeUpCheck, madeUpFinding, madeUpReview, REPORT } from '../test-api'
-import type { Decision, Report, Review } from '../types/api'
+import type { Decision, Report, Review, ReviewFinding, TextChange } from '../types/api'
 
 const NB = '\u00a0'
 const user = userEvent.setup()
@@ -36,10 +36,17 @@ const REVIEW = madeUpReview({
 })
 const by = (action: Decision['action']): Decision => ({ action, text: null, reviewer: 'Asha Example', at: '' })
 
+/** What the API says is in the text after accepting. */
+const CHANGES: Record<number, TextChange[]> = {
+  1: [{ start: 5, end: 6, text: '  ' }],
+  2: [{ start: 8, end: 9, text: NB }],
+}
+
 /** The same review after a decision on one finding, as the API would send it. */
-function decided(review: Review, id: number, action: Decision['action']): Review {
+function decided(review: Review, id: number, action: Decision['action'], more: Partial<ReviewFinding> = {}): Review {
+  const changes = action === 'accept' ? CHANGES[id] ?? [] : []
   return { ...review, findings: review.findings.map((finding) =>
-    finding.id === id ? { ...finding, actions: ['undo'], decision: by(action) } : finding) }
+    finding.id === id ? { ...finding, actions: ['undo'], decision: by(action), changes, ...more } : finding) }
 }
 
 function start(review: Review, report: Partial<Report> = {}, decisions?: () => Response | Promise<Response>) {
@@ -81,33 +88,73 @@ test('a fix is blue and a flag is red and underlined, and both say what they are
   expect(flag.className).toContain('underline')
 })
 
-test('spaces are drawn only where they are highlighted, as they will be', async () => {
+const lines = () => [...paper().children].map((element) => element.textContent)
+
+test('an open fix shows its spaces as they are now, and no other spaces', async () => {
   await open(REVIEW)
-  expect([...paper().children].map((element) => element.textContent)).toEqual([
-    'Paid.··Next. Then rest.', 'Due on 5°January the Provider pays.'])
+  expect(lines()).toEqual(['Paid.·Next. Then rest.', 'Due on 5·January the Provider pays.'])
 })
 
-test('spaces that cannot be fixed are drawn as they are', async () => {
-  await open({ ...REVIEW, findings: [{ ...spacing, ...FLAG, actions: [...FLAG.actions] }] })
-  expect(paper().children[0].textContent).toBe('Paid.·Next. Then rest.')
+test('an accepted fix shows the fixed text of the API with a thin blue line under it', async () => {
+  await open(decided(decided(REVIEW, 1, 'accept'), 2, 'accept'))
+  expect(lines()).toEqual(['Paid.··Next. Then rest.', 'Due on 5°January the Provider pays.'])
+  const fixed = highlight('Non-breaking spaces, fix, fixed: 5 January')
+  expect(fixed.className).toContain('underline')
+  expect(fixed.className).toContain('decoration-primary')
+  expect(fixed.className).not.toContain('bg-fix')
 })
 
-test('a decided item is plain, with the right spaces when it was accepted', async () => {
-  await open(decided(decided(decided(REVIEW, 1, 'accept'), 2, 'reject'), 3, 'not_a_problem'))
-  expect([...paper().children].map((element) => element.textContent)).toEqual([
-    'Paid.  Next. Then rest.', 'Due on 5 January the Provider pays.'])
-  for (const button of within(paper()).getAllByRole('button')) {
-    expect(button.className).not.toMatch(/bg-(fix|flag)/)
-    expect(button.getAttribute('aria-label')).toContain('decided')
-  }
+test('a rejected fix shows the plain original text', async () => {
+  await open(decided(REVIEW, 2, 'reject'))
+  expect(lines()[1]).toBe('Due on 5 January the Provider pays.')
+  expect(highlight('Non-breaking spaces, fix, decided: 5 January').className).not.toMatch(/bg-fix|underline/)
+})
+
+test('an accepted replacement shows the new words with the same line', async () => {
+  const changes = [{ start: 21, end: 27, text: 'Suppli' }]
+  const decision = { ...by('replace'), text: 'the Supplier' }
+  await open(decided(REVIEW, 3, 'replace', { changes, decision }))
+  expect(lines()[1]).toBe('Due on 5·January the Supplier pays.')
+  const words = highlight('Defined terms, flag, fixed: the Supplier')
+  expect(words.className).toContain('decoration-primary')
+  expect(words.className).not.toContain('bg-flag')
+})
+
+test('undo shows the text and the highlight as they were before', async () => {
+  await open(decided(REVIEW, 2, 'accept'), {}, () => Response.json(REVIEW))
+  await user.click(highlight(/^Non-breaking spaces/))
+  await press('Undo')
+  await within(item()).findByRole('button', { name: 'Accept' })
+  expect(lines()[1]).toBe('Due on 5·January the Provider pays.')
+  expect(highlight('Non-breaking spaces, fix: 5 January').className).toContain('bg-fix')
+})
+
+const FONT = madeUpFinding({
+  id: 9, skill: 'font_and_size', quote: 'Paid. Next. Then rest.', after: 'Paid. Next. Then rest.',
+  start: 0, end: 22, highlight_start: 0, highlight_end: 22,
+})
+
+test('a wrong font has a strong line beside the paragraph, which is pale once accepted', async () => {
+  const review = { ...REVIEW, findings: [FONT] }
+  await open(review, {}, () => Response.json(decided(review, 9, 'accept')))
+  const [first, second] = [...paper().children]
+  expect(first.className).toContain('before:bg-primary')
+  expect(second.className).not.toContain('before:')
+
+  await press('Accept')
+  await within(item()).findByText(/^Accepted/)
+  expect(paper().children[0].className).toContain('before:bg-fix')
+  const text = highlight(/^Font and size, fix, fixed/) // it can still be clicked
+  expect(text.className).not.toMatch(/bg-fix|underline/)
+})
+
+test('a rejected wrong font has no line', async () => {
+  await open(decided({ ...REVIEW, findings: [FONT] }, 9, 'reject'))
+  expect(paper().children[0].className).not.toContain('before:')
 })
 
 test('a spacing fix inside a wrong font can be decided without the other', async () => {
-  const font = madeUpFinding({
-    id: 9, skill: 'font_and_size', quote: 'Paid. Next. Then rest.', after: 'Paid. Next. Then rest.',
-    start: 0, end: 22, highlight_start: 0, highlight_end: 22,
-  })
-  const review = { ...REVIEW, findings: [font, spacing] }
+  const review = { ...REVIEW, findings: [FONT, spacing] }
   const fetch = await open(review, {}, () => Response.json(decided(review, 1, 'accept')))
 
   await user.click(highlight(/^Font and size/))
@@ -155,6 +202,7 @@ test('the checklist shows what is left, what passed and what was not checked', a
   const list = screen.getByRole('navigation', { name: 'Checklist' })
   expect(within(list).getAllByRole('button').map((button) => button.textContent)).toEqual([
     'Non-breaking spaces1 left', 'SpacingDone', 'Defined terms1 left'])
+  expect(list.textContent).toContain('Underlined: fixed')
   expect(list.textContent).toContain('Passed: Placeholders, Font and size')
   expect(within(list).getAllByRole('listitem').map((line) => line.textContent)).toEqual(sentences)
 })

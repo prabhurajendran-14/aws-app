@@ -91,6 +91,7 @@ Checked against all six screens.
 |---|---|
 | The screen unticks whole checks before "Accept all". The spec lets the user untick any fix | A tick per check, as on the screen. The owner decided on 26 December 2026 that this is enough. A single fix can be rejected first |
 | "Accept all" for one check is not a separate button | Leave only that check ticked |
+| The document on the screen already shows `°` and `··` before a fix is accepted | **Owner's decision, 26 December 2026.** An open fix shows the spaces as they are now, on blue. An accepted fix or typed replacement shows the new text with a thin blue underline. A rejected fix shows the plain original. An open font fix also has a strong blue line beside the paragraph, which is pale once accepted. The colour explanation gains "Underlined: fixed" |
 | "Undo everything" acts at once, and there is no undo for one check | Asks first, as the owner decided, with the same ticks per check |
 | "Change text" acts at once. The spec shows the final text first | "Change text" shows the final text, then "Confirm" |
 | Wrong fonts have no line per font with a count | The checklist gives the count. A font finding says how many others have the same problem, from `font_groups` |
@@ -104,7 +105,7 @@ Checked against all six screens.
 - **Reviewer's name.** Asked on the Upload page, remembered in that browser and shown on the Review page.
 - **Highlights.** The paragraph is cut wherever a finding starts or ends. Each piece takes the look of the shortest finding covering it.
 - **Every finding can be reached without a highlight**, through the checklist and "Previous" and "Next".
-- **Spaces** are drawn as `·` (ordinary) and `°` (non-breaking) in the before and after text, and in the document only at highlighted spaces.
+- **Spaces** are drawn as `·` (ordinary) and `°` (non-breaking) in the before and after text, and in the document only at the spaces of an open or accepted fix.
 - **Time limits:** 10 minutes for a check, 30 seconds for the rest. Nothing is retried automatically, because a second check could cost money.
 
 ## Files
@@ -181,13 +182,13 @@ Inputs the request implies but does not mention. Each has a test in the task sho
 **Try it:** open a checked document. Click a blue highlight, accept it, undo it. Do the same with only the keyboard. Refresh, and the decisions are still there.
 
 **Files:** modify `backend/src/docqa/review/models.py`, `service.py`, `api_positions.py` and their tests; create `backend/src/docqa/review/checklist.py`, `src/lib/segments.ts`, `HighlightedText`, `Checklist`, `SelectedItem`; extend `Paper`, `ReviewPage` and `client.ts`.
-**Produces, backend:** `Review` gains `document_type`, `font` and `checks: list[CheckState]`. `CheckState` has `skill`, `name`, `by_ai`, `status` (`passed`, `to_fix`, `needs_you`, `not_checked`), `total` and `left`. `ReviewFinding` gains `highlight_start` and `highlight_end`.
-**Produces, frontend:** `segments(text, findings): { text: string; findings: ReviewFinding[] }[]`, shortest finding first, and the undecided one first when two are on the same words.
+**Produces, backend:** `Review` gains `document_type`, `font` and `checks: list[CheckState]`. `CheckState` has `skill`, `name`, `by_ai`, `status` (`passed`, `to_fix`, `needs_you`, `not_checked`), `total` and `left`. `ReviewFinding` gains `highlight_start`, `highlight_end` and `changes`, the text that an accepted fix or replacement has put in the document, so the browser does not work it out.
+**Produces, frontend:** `segments(text, findings): Segment[]`, the paragraph as it is now in pieces, each with its findings, shortest finding first, and the undecided one first when two are on the same words.
 
 - [x] **1. Backend tests, then code, for the checklist.** All ten checks, in this order: Non-breaking spaces, Spacing, Placeholders, Font and size, Heading styles, Clause numbers, Tracked changes and comments, Defined terms, Cross-references, Party names. A check that failed is `not_checked`; without findings `passed`; with at least one flag `needs_you`; otherwise `to_fix`. A decision lowers `left` and does not change the status.
 - [x] **2. Backend tests, then code, for the highlight:** `5 January` for the gap in `on 5 January 2027`, the place itself for every other finding, counted the JavaScript way with an emoji in front.
 - [x] **3. Test, then write `segments`:** no findings gives one piece; a finding inside another gives three, the middle one with both; two that partly overlap; the pieces always join back to the original text.
-- [x] **4. Test, then add highlights** as in `Paper.dc.html`: blue for `kind: "fix"`, red and underlined for `"flag"`, plain once decided. Each finding is one button for the keyboard, with its check and kind in its name. `°` and `··` appear only at highlighted spaces.
+- [x] **4. Test, then add highlights** as in `Paper.dc.html`: blue for `kind: "fix"`, red and underlined for `"flag"`. Each finding is one button for the keyboard, with its check and kind in its name. After a decision the text looks as described under "Screens and spec".
 - [x] **5. Test, then write the checklist and the selected item** as in `Review.dc.html`:
   - "3 left" or "Done" for each check with findings, then the Passed and Not checked lines
   - choosing a check opens its first undecided finding; Previous and Next go through all of them

@@ -41,3 +41,27 @@ test('the pieces always join back to the text, also with an emoji', () => {
   const found = [at(1, 7, 16, { start: 14, end: 15 }), at(2, 0, text.length), at(3, 10, 22), at(4, 24, 36)]
   expect(segments(text, found).map((piece) => piece.text).join('')).toBe(text)
 })
+
+const accepted = { action: 'accept', text: null, reviewer: 'Asha Example', at: '' } as const
+const replaced = { ...accepted, action: 'replace' } as const
+
+test('an accepted change is shown in place of the original text', () => {
+  const fix = at(1, 3, 12, { start: 4, end: 5, decision: accepted, changes: [{ start: 4, end: 5, text: '\u00a0' }] })
+  const pieces = segments('of 5 January.', [fix])
+  expect(pieces.map((piece) => piece.text)).toEqual(['of ', '5', '\u00a0', 'January', '.'])
+  expect(pieces.map((piece) => piece.change?.id)).toEqual([undefined, undefined, 1, undefined, undefined])
+})
+
+test('typed text that changes some of the words, and adds some at either end', () => {
+  const typed = at(1, 4, 16, { decision: replaced, changes: [
+    { start: 4, end: 4, text: 'by ' }, { start: 8, end: 14, text: 'Suppli' }, { start: 16, end: 16, text: ' in full' }] })
+  const pieces = segments('pay the Provider.', [typed])
+  expect(pieces.map((piece) => piece.text).join('')).toBe('pay by the Supplier in full.')
+  expect(pieces.filter((piece) => piece.findings.length).map((piece) => piece.text).join('')).toBe(
+    'by the Supplier in full')
+})
+
+test('a finding that starts inside changed words does not show them twice', () => {
+  const typed = at(1, 0, 6, { decision: replaced, changes: [{ start: 0, end: 6, text: 'new' }] })
+  expect(shape('abcdef.', [typed, at(2, 2, 4)])).toEqual([['new', [1]], ['.', []]])
+})

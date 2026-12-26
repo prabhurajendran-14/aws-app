@@ -131,6 +131,11 @@ def test_positions_work_in_javascript(api):
               for words in (" 4", " days", "the Provider")]
     assert [f["start"] for f in review["findings"]] == starts
 
+    accepted = api.decide("accept", *api.ids("accept")).json()["findings"][:2]
+    assert [javascript_slice(block["text"], change["start"], change["end"])
+            for f in accepted for change in f["changes"]] == [" ", " "]
+    assert [f["changes"][0]["start"] for f in accepted] == starts[:2]
+
     checked = api.http.get(api.run).json()
     again = api.upload(docx_with(paragraph(run(EMOJI)))).json()
     for report in (checked, again):

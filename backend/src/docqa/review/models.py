@@ -105,6 +105,14 @@ class Decision(BaseModel):
     at: str
 
 
+class TextChange(BaseModel):
+    """What the document now says instead of its original text[start:end]."""
+
+    start: int
+    end: int  # equal to start when text was added
+    text: str
+
+
 class ReviewFinding(BaseModel):
     """Everything the review screen needs to show one finding."""
 
@@ -123,6 +131,7 @@ class ReviewFinding(BaseModel):
     highlight_end: int
     kind: Literal["fix", "flag"]
     after: str | None  # the quote after the fix
+    changes: list[TextChange]  # what the accepted fix or typed text changed. Empty for anything else
     reason: str | None  # why no fix is offered, or why the words cannot be typed over
     actions: list[Action]  # what the user can do now
     conflicts_with: list[int]  # accepted changes to the same text

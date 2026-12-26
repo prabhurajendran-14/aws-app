@@ -17,7 +17,7 @@ export function madeUpFinding(parts: Partial<ReviewFinding> = {}): ReviewFinding
   return {
     id: 1, skill: 'spacing', severity: 'low', quote: 'Paid. Next', issue: 'One space after a sentence.',
     suggested_fix: 'Use two spaces.', uncertain: false, paragraph_index: 0, start: 5, end: 6, exact: true,
-    highlight_start: 0, highlight_end: 10, kind: 'fix', after: 'Paid.  Next', reason: null,
+    highlight_start: 0, highlight_end: 10, kind: 'fix', after: 'Paid.  Next', changes: [], reason: null,
     actions: ['accept', 'reject'], conflicts_with: [], decision: null, ...parts,
   }
 }

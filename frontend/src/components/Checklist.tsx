@@ -29,6 +29,7 @@ export function Checklist({ checks, notChecked, selectedSkill, onPick }: Props) 
       <div className="mx-2.5 mt-4 flex flex-col gap-1.5 border-t border-divider pt-3.5 text-sm/[1.55] text-ink-soft">
         <p><span className="rounded-[3px] bg-fix px-1.5 py-0.5 text-ink">Blue</span> we can fix it</p>
         <p><span className="rounded-[3px] bg-flag-pale px-1.5 py-0.5 text-ink">Red</span> you decide</p>
+        <p><span className="text-ink underline decoration-primary decoration-1 underline-offset-4">Underlined:</span> fixed</p>
         {passed.length > 0 && (
           <p className="mt-2.5"><strong className="font-semibold text-ink">Passed:</strong> {passed.join(', ')}</p>
         )}

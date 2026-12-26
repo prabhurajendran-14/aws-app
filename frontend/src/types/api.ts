@@ -28,6 +28,13 @@ export type Decision = {
   at: string
 }
 
+/** What the document now says instead of its original text from start to end. */
+export type TextChange = {
+  start: number
+  end: number // equal to start when text was added
+  text: string
+}
+
 /** Positions count UTF-16 units, as text.slice does. */
 export type ReviewFinding = {
   id: number
@@ -45,6 +52,7 @@ export type ReviewFinding = {
   highlight_end: number
   kind: 'fix' | 'flag'
   after: string | null // the quote after the fix
+  changes: TextChange[] // what the accepted fix or typed text changed, empty for anything else
   reason: string | null
   actions: Action[] // what the user can do now
   conflicts_with: number[]

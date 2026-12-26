@@ -27,6 +27,7 @@ from docqa.review.models import (
     Review,
     ReviewFinding,
     SavedFinding,
+    TextChange,
     TextEdit,
 )
 from docqa.review.places import blocks_of, highlight_of, place_findings
@@ -147,6 +148,8 @@ class OpenReview:
             highlight_start=highlight_start, highlight_end=highlight_end,
             kind="fix" if is_fix else "flag",
             after=after,
+            changes=[TextChange(start=edit.start, end=edit.end, text=edit.replacement)
+                     for edit in self.accepted.get(finding.id, [])],
             reason=reason,
             actions=possible_actions(finding.skill, is_fix, reason is None, entry is not None, bool(conflicts)),
             conflicts_with=conflicts,

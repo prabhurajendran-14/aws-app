@@ -1,4 +1,4 @@
-import type { KeyboardEvent, ReactNode } from 'react'
+import { Fragment, type KeyboardEvent } from 'react'
 import { segments, type Segment } from '../lib/segments'
 import type { ReviewFinding } from '../types/api'
 import { VisibleSpaces } from './VisibleSpaces'
@@ -12,32 +12,35 @@ type Props = {
 }
 
 /** How a finding looks while it is open, and after each decision. */
-function look({ kind, decision }: ReviewFinding): string {
+function look({ kind, decision, changes }: ReviewFinding): string {
   const line = 'underline underline-offset-4'
   if (!decision) return kind === 'fix' ? 'bg-fix' : `bg-flag-pale ${line} decoration-flag decoration-[3px]`
+  if (changes.length) return `${line} decoration-primary decoration-1`
   if (decision.action === 'correct_in_word') return `${line} decoration-flag decoration-[3px]`
-  if (decision.action === 'accept') return ''
-  return `${line} decoration-decided decoration-dotted decoration-2`
+  if (decision.action === 'not_a_problem') return `${line} decoration-decided decoration-dotted decoration-2`
+  return ''
 }
 
-/** The spaces that a finding is about: drawn as they will be while it is open, plain once it is decided. */
-function spacesOf(finding: ReviewFinding, text: string): ReactNode {
-  const { after, start, end, highlight_start, highlight_end, decision, kind } = finding
-  const fixed = after?.slice(start - highlight_start, after.length - (highlight_end - end))
-  if (decision) return decision.action === 'accept' ? fixed ?? text : text
+/** Whether a finding is about spaces only: then its highlight has the words around them too. */
+const isAboutSpaces = (finding: ReviewFinding) =>
+  finding.highlight_end - finding.highlight_start > finding.end - finding.start
+
+/** The spaces of an open finding, and those of an accepted fix, are drawn. All other text is plain. */
+function PieceText({ piece }: { piece: Segment }) {
+  const about = piece.change ?? piece.findings.find((finding) =>
+    !finding.decision && finding.start <= piece.start && piece.start < finding.end && isAboutSpaces(finding))
+  if (!about || !isAboutSpaces(about)) return piece.text
   return (
-    <span className={`font-bold ${kind === 'fix' ? 'text-primary' : 'text-flag'}`}>
-      <VisibleSpaces text={fixed ?? text} />
+    <span className={`font-bold ${about.kind === 'fix' ? 'text-primary' : 'text-flag'}`}>
+      <VisibleSpaces text={piece.text} />
     </span>
   )
 }
 
-function PieceText({ piece }: { piece: Segment }) {
-  const end = piece.start + piece.text.length
-  const about = piece.findings.find((finding) => // only findings on spaces have a wider highlight
-    finding.highlight_end - finding.highlight_start > finding.end - finding.start
-    && finding.start === piece.start && finding.end === end)
-  return about ? spacesOf(about, piece.text) : piece.text
+function label({ skill, kind, decision, changes, quote }: ReviewFinding, names: Record<string, string>): string {
+  const fixed = changes.length > 0 || decision?.action === 'accept'
+  const state = fixed ? ', fixed' : decision ? ', decided' : ''
+  return `${names[skill]}, ${kind}${state}: ${decision?.text ?? quote}`
 }
 
 /** Pieces next to each other that look the same, because the same finding comes first. */
@@ -54,10 +57,10 @@ function groups(pieces: Segment[]): Segment[][] {
 /** One paragraph. Each finding that can be seen is one button for the keyboard, in the flow of the text. */
 export function HighlightedText({ text, findings, names, selectedId, onPick }: Props) {
   const reached = new Set<number>()
-  return groups(segments(text, findings)).map((pieces) => {
-    const content = pieces.map((piece) => <PieceText key={piece.start} piece={piece} />)
+  return groups(segments(text, findings)).map((pieces, position) => {
+    const content = pieces.map((piece, index) => <PieceText key={index} piece={piece} />)
     const finding = pieces[0].findings[0]
-    if (!finding) return content
+    if (!finding) return <Fragment key={position}>{content}</Fragment>
     const selected = pieces.every((piece) => piece.findings.some(({ id }) => id === selectedId))
     const pick = () => onPick(finding.id)
     const shared = {
@@ -66,13 +69,13 @@ export function HighlightedText({ text, findings, names, selectedId, onPick }: P
       onClick: pick,
     }
     // The other parts of the same finding can be clicked too, but the keyboard stops only once.
-    if (reached.has(finding.id)) return <span key={pieces[0].start} {...shared}>{content}</span>
+    if (reached.has(finding.id)) return <span key={position} {...shared}>{content}</span>
     reached.add(finding.id)
     // A real button is a box that cannot break over lines like the text around it.
     return (
       <span
-        key={pieces[0].start} {...shared} role="button" tabIndex={0} aria-pressed={finding.id === selectedId}
-        aria-label={`${names[finding.skill]}, ${finding.kind}${finding.decision ? ', decided' : ''}: ${finding.quote}`}
+        key={position} {...shared} role="button" tabIndex={0} aria-pressed={finding.id === selectedId}
+        aria-label={label(finding, names)}
         onKeyDown={(event: KeyboardEvent) => {
           if (event.key !== 'Enter' && event.key !== ' ') return
           event.preventDefault() // a space would scroll the page
