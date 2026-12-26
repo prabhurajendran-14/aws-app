@@ -21,6 +21,15 @@ def run(text, bold=False):
     return f'<w:r>{BOLD if bold else ""}<w:t xml:space="preserve">{real(text)}</w:t></w:r>'
 
 
+def run_with(properties, text):
+    """A run with any formatting: the XML inside its w:rPr."""
+    return f'<w:r><w:rPr>{properties}</w:rPr><w:t xml:space="preserve">{real(text)}</w:t></w:r>'
+
+
+def in_font(name, points, text):
+    return run_with(f'<w:rFonts w:ascii="{name}" w:hAnsi="{name}"/><w:sz w:val="{round(points * 2)}"/>', text)
+
+
 def link(*runs):
     return f'<w:hyperlink w:anchor="target">{"".join(runs)}</w:hyperlink>'
 

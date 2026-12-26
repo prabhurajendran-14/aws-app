@@ -7,6 +7,8 @@ from docqa.models import Document, Finding, HouseStyle, Paragraph, Run
 
 SKILL = "font_and_size"
 
+# In these fonts every character is a picture, such as a tick. Another font would show a letter.
+SYMBOL_FONTS = {"Symbol", "Wingdings", "Wingdings 2", "Wingdings 3", "Webdings"}
 
 # Words that CSS allows in place of a font name. Text pasted from a web page can bring them along.
 CSS_WORDS = {"inherit", "initial", "unset", "revert", "revert-layer",
@@ -21,6 +23,8 @@ def fixed_advice(paragraph: Paragraph, run: Run, style: HouseStyle) -> str:
 
 
 def is_wrong(font_name: str | None, font_size: float | None, style: HouseStyle) -> bool:
+    if font_name in SYMBOL_FONTS:
+        return False
     return ((font_name is not None and font_name != style.body_font)
             or (font_size is not None and font_size != style.body_size))
 

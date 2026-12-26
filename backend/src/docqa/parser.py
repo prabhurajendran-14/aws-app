@@ -41,7 +41,7 @@ def read_run(r_element, docx_paragraph, fonts: FontReader) -> Run:
     run = DocxRun(r_element, docx_paragraph)
     direct = fonts.read(r_element.rPr)
     character = fonts.of_style(r_element.style)
-    font = direct.over(character).over(fonts.of_paragraph(docx_paragraph._p))
+    font = fonts.of_run(r_element, docx_paragraph._p)
     return Run(
         text=run.text,
         font_name=font.name or None,  # an unreadable name becomes None

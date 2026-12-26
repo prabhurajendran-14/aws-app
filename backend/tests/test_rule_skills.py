@@ -31,6 +31,16 @@ def test_font_ignores_headings(new_doc, parse):
     assert font_and_size.check(parse(new_doc), STYLE) == []
 
 
+@pytest.mark.parametrize("font", ["Symbol", "Wingdings", "Wingdings 2", "Wingdings 3", "Webdings"])
+def test_font_ignores_symbol_fonts(new_doc, parse, font):
+    paragraph = new_doc.add_paragraph("Agreed ")
+    symbol = paragraph.add_run("\u00fc")
+    symbol.font.name, symbol.font.size = font, Pt(14)
+    assert font_and_size.check(parse(new_doc), STYLE) == []
+    paragraph.add_run(" wrong").font.name = "Arial"
+    assert [f.quote for f in font_and_size.check(parse(new_doc), STYLE)] == ["wrong"]
+
+
 # heading_styles ------------------------------------------------------------
 
 def test_heading_flags_bold_body_heading(new_doc, parse):
