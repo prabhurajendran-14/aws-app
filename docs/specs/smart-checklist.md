@@ -1,7 +1,7 @@
 # Smart checklist with approved fixes
 
 Status: Approved
-Approved by and date: project owner, 26 December 2026. The number rules in section 3 were extended by the owner the same day.
+Approved by and date: project owner, 26 December 2026. The owner extended sections 3 and 4 the same day.
 
 ## The problem
 
@@ -46,8 +46,9 @@ In the examples, `°` stands for a non-breaking space.
 | Where | Example |
 |---|---|
 | After Article, Section, Subsection, Clause, Paragraph, Subparagraph, Exhibit, Series, Rule, Title, Appendix or Schedule, and their plurals, when a number, letter or bracketed reference follows | `Section°4`, `paragraph°(a)` |
-| After a month when a day follows | `January°5` |
+| Between a month and a day (1 to 31), in either order | `January°5`, `5°January`, `5th°January` |
 | After Mr., Mrs., Ms. and Dr. | `Dr.°Smith` |
+| After Mr, Mrs, Ms and Dr without a full stop, when a capitalised name follows | `Mr°Smith` |
 | After a list number inside a paragraph | `(a)°the Supplier` |
 | Between a number and day, week, month, year, hour or time, or their plurals | `30°days`, `2°weeks`, `24°hours` |
 | Between a number and million or billion | `$25°billion` |
@@ -55,16 +56,23 @@ In the examples, `°` stands for a non-breaking space.
 
 No change is suggested where the word is used normally, such as "this section explains".
 
+- Headings are checked as well as body text.
+- A year is not a day. "January 2026" and "2026 January" are not changed.
+- A number that belongs to a reference is not a quantity. "Clause 5 time is of the essence" becomes "Clause°5 time is of the essence".
+- A number means digits. "Thirty days" is not changed.
 - "Time" and "times" count in lower case only. "5 Times Square" is not changed.
 - "May" is a month only when it is used as one. "The Supplier may 5 times a year" becomes "the Supplier may 5°times a year", and the space before the 5 stays as it is.
 - No other words are on this list. "10 minutes" is not changed.
 
 ### 4. Rules for spacing
 
+These apply to body text only, not to headings.
+
 - **US:** two spaces after a full stop, colon or question mark that is followed by more text.
 - **European, financial or marketing:** one space.
 - Any other run of two or more spaces becomes one.
 - Leave abbreviations, initials, decimals, times and web addresses alone.
+- A number or letter at the start of a paragraph, such as "1. The Supplier", "2.1. Fees" or "a. Payment", is not the end of a sentence. It never gets a second space.
 - If a space must also be non-breaking, the non-breaking rule wins. "Dr.°Smith" never gets a second space.
 
 ### 5. Let the user approve fixes one by one or together

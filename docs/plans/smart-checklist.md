@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 Spec: [../specs/smart-checklist.md](../specs/smart-checklist.md) (approved 26 December 2026)
-Status: Tasks 1 and 2 are built. Tasks 3 to 5 wait for the owner's go-ahead.
+Status: Tasks 1 and 2 are built. Task 3 is approved. Tasks 4 and 5 wait for the owner's go-ahead.
 
 **Goal:** the user chooses a document type and a font, and the report shows missing non-breaking spaces (check 1) and wrong spacing (check 2).
 
@@ -183,7 +183,7 @@ class SpaceEdit:
     replacement: str    # one non-breaking space, one space or two spaces
 
 def gaps(text: str) -> Iterator[tuple[int, int, str, str]]        # start, end, left, right
-def to_finding(skill: str, paragraph: Paragraph, edit: SpaceEdit, issue: str) -> Finding
+def to_finding(skill: str, paragraph: Paragraph, edit: SpaceEdit, issue: str, fix: str) -> Finding
 
 # non_breaking_spaces.py
 SKILL = "non_breaking_spaces"
@@ -193,14 +193,14 @@ def check(doc: Document) -> list[Finding]
 
 # rules/__init__.py
 CHECKLIST_SKILLS = (non_breaking_spaces.SKILL,)                   # Task 4 adds spacing
-def run_checklist(doc: Document, choices: CheckChoices) -> list[Finding]
+def run_checklist(doc: Document) -> list[Finding]                 # Task 4 adds document_type
 ```
 
 **How it works**
 - A gap is an unbroken run of ordinary and non-breaking spaces. Tabs and line breaks are not part of a gap.
 - `left` and `right` are at most 60 characters each side. This keeps long paragraphs fast.
 - If `keeps_together` is true and the gap is not already exactly one non-breaking space, suggest one.
-- Only `is_body` paragraphs are checked, as in the font check.
+- Headings and body text are both checked. Empty paragraphs and tables are not.
 - A finding quotes the word before, the gap and the word after, exactly as in the document. Severity is `low` and confidence `1.0`.
 
 **When a gap must be non-breaking**
@@ -208,15 +208,21 @@ def run_checklist(doc: Document, choices: CheckChoices) -> list[Finding]
 | Rule | Left of the gap | Right of the gap |
 |---|---|---|
 | Reference | A keyword from the spec or its plural (also `Appendixes`), in any case | A number, one capital letter, a Roman numeral, or a bracketed label such as `(a)`, `(iv)` or `(2)` |
-| Month | A full month name with a capital | One or two digits, not part of a longer number or a time |
+| Month then day | A full month name with a capital, with no day before it | A day from 1 to 31, with or without `st`, `nd`, `rd` or `th`. Not part of a longer number or a time |
+| Day then month | The same kind of day, not part of a reference | A full month name with a capital |
 | Name | `Mr.`, `Mrs.`, `Ms.`, `Dr.` | A letter |
+| Name without a full stop | `Mr`, `Mrs`, `Ms`, `Dr` | A capital letter |
 | List number | A bracketed letter or Roman numeral. A bracketed digit counts only at the start, or after `:` `;` `,` `.` `and` `or` | Any text |
-| Number and unit | A digit, or digits in brackets | `day`, `week`, `month`, `year`, `hour` and their plurals, `million` or `billion`, in any case. `time` or `times`, in lower case only |
+| Number and unit | Digits, with or without brackets, that are not part of a reference | `day`, `week`, `month`, `year`, `hour` and their plurals, `million` or `billion`, in any case. `time` or `times`, in lower case only |
 
 **Exceptions**
-- **Quantity:** Reference and Month do not apply when the number starts a quantity, as in `the schedule 30 days before`. That means it is followed by a word from the Number and unit row except `time`, or by `minute(s)`, `business`, `calendar` or `working`. These last four only block a wrong reference. They never get a non-breaking space themselves.
-- **Clause 5 time:** `time` is left out of that exception so that `clause 5 time is of the essence` still gives `clause°5`.
-- **Pronoun or article:** `A` or `I` is not a reference when `this`, `that`, `the`, `each`, `any` or `such` comes before the keyword.
+- **Reference or quantity:** a number straight after a keyword belongs to the reference, so `clause 5 time` gives `clause°5` and nothing else. The number is a quantity instead when both of these are true:
+  - the keyword is an ordinary noun: it is plural, or comes after `the`, `this`, `that`, `a`, `an`, `each`, `every`, `any`, `such`, `its`, `their`, `our` or `your`
+  - a word from the Number and unit row follows the number, except `time`, or `minute(s)`, `business`, `calendar` or `working` does. These last four only block a wrong reference and never get a non-breaking space themselves.
+- **Later numbers in a reference:** in `clauses 4 and 5 time is`, the 5 also belongs to the reference. Before any other unit it is a quantity, as in `Section 4 and 30 days after`.
+- **Month or quantity:** `In May 30 days` is not a date.
+- **Percentages:** `this section 5% interest` is not a reference.
+- **Pronoun or article:** `A` or `I` is not a reference when one of the words listed above, such as `this` or `the`, comes before the keyword.
 - **Labels in a reference:** a label is not a list number when it belongs to a bracketed reference, as in `paragraphs (a) and (b)`.
 - **Copyright:** `(c)` followed by a four-digit year is left alone.
 
@@ -228,9 +234,11 @@ def run_checklist(doc: Document, choices: CheckChoices) -> list[Finding]
 | `SECTION 4`, `Schedule B`, `Article IV` | `SECTION°4`, `Schedule°B`, `Article°IV` |
 | `Sections 4 and 5` | `Sections°4 and 5` |
 | `under paragraph (a) the Supplier` | `under paragraph°(a) the Supplier` |
-| `on January 5, 2026` | `on January°5, 2026` |
+| `on January 5, 2026`, `January 5th` | `on January°5, 2026`, `January°5th` |
+| `on 5 January 2026`, `5th January`, `31 May` | `on 5°January 2026`, `5th°January`, `31°May` |
 | `Dr. Smith and Mrs. de Souza` | `Dr.°Smith and Mrs.°de Souza` |
 | `Dr.··Smith` | `Dr.°Smith` |
+| `Mr Smith`, `Mrs Jones`, `Ms Lee`, `Dr Élan` | `Mr°Smith`, `Mrs°Jones`, `Ms°Lee`, `Dr°Élan` |
 | `shall (a) deliver under Section 4 and (b) invoice` | `shall (a)°deliver under Section°4 and (b)°invoice` |
 | `within 30 days`, `a 12 month term` | `within 30°days`, `a 12°month term` |
 | `2 weeks`, `24 hours`, `3 years` | `2°weeks`, `24°hours`, `3°years` |
@@ -238,16 +246,20 @@ def run_checklist(doc: Document, choices: CheckChoices) -> list[Finding]
 | `$25 billion`, `2.5 million`, `twenty (20) million` | `$25°billion`, `2.5°million`, `twenty (20)°million` |
 | `the Supplier may 5 times a year` | `the Supplier may 5°times a year`. The space before `5` stays |
 | `send the schedule 30 days before` | `send the schedule 30°days before` |
+| `clause 5 time is of the essence` | `clause°5 time is of the essence` |
+| `clauses 4 and 5 time is` | `clauses°4 and 5 time is` |
+| `under Section 4 and 30 days after` | `under Section°4 and 30°days after` |
 
 | Should not change | Why |
 |---|---|
 | `This section explains`, `a series of meetings` | Normal use of the word |
 | `this section (the "Fees")`, `this Section I will` | Not a reference |
 | `Section°4`, `30°days` | Already correct |
-| `May 2026`, `5 January` | A year, and a day before the month. The spec covers only a day after it |
+| `January 2026`, `2026 January` | A year, not a day |
+| `32 January`, `January 45` | Not a day |
 | `5 Times Square` | `time` and `times` count in lower case only |
 | `10 minutes` | Not on the owner's list |
-| `Mr Smith` | The spec lists `Mr.` with a full stop |
+| `the Mr and Mrs titles`, `a Dr will attend` | No capitalised name follows |
 | `two (2) copies` | Not a list number |
 | `thirty days`, `30-day`, `30 calendar days` | No digit and space directly before "days" |
 | `Section⇥4`, `(a)⇥the Supplier` | A tab, not a space |
@@ -259,7 +271,7 @@ def run_checklist(doc: Document, choices: CheckChoices) -> list[Finding]
 |---|---|
 | `test_reference_split_across_runs_is_found` | Runs `Sec` and `tion 4` give one finding, quoting `Section 4` |
 | `test_same_mistake_twice_gives_two_findings` | `30 days or 30 days` gives two |
-| `test_only_body_text_is_checked` | A heading containing `Section 4` and a table cell containing `30 days` give none |
+| `test_headings_are_checked_and_tables_are_not` | A heading containing `Section 4` gives one finding. A table cell containing `30 days` gives none |
 | `test_new_checks_need_choices` (`test_workflow.py`) | `within 30 days` gives a finding with choices, and none without |
 | `test_new_checks_appear_in_the_run_log` (`test_run_logging.py`) | The log counts the new skill with choices, and does not list it without |
 
@@ -284,7 +296,10 @@ SKILL = "spacing"
 def suggest(text: str, document_type: DocumentType) -> list[SpaceEdit]
 def check(doc: Document, document_type: DocumentType) -> list[Finding]
 # CHECKLIST_SKILLS becomes (non_breaking_spaces.SKILL, spacing.SKILL)
+# run_checklist becomes run_checklist(doc, document_type: DocumentType)
 ```
+
+Only `is_body` paragraphs are checked. Headings are not.
 
 **Order of decisions for each gap.** The first match wins.
 
@@ -302,7 +317,7 @@ A full stop is **protected** when any of these is true:
 - the word is in this list and a digit follows: `No Nos Art Arts Sec Secs Cl Para Paras p pp Vol Fig Ex Sch App`
 - it follows single letters, such as `S.`, `U.S.`, `e.g.` or `p.m.`
 - it is part of an ellipsis
-- it belongs to a number that starts the paragraph, such as `1.`
+- it belongs to a number or letter that starts the paragraph, such as `1.`, `2.1.`, `a.` or `iv.`
 - the next word starts with a small letter
 
 Decimals, times and web addresses contain no spaces, so they are never touched.
@@ -329,7 +344,7 @@ Decimals, times and web addresses contain no spaces, so they are never touched.
 | `e.g.·this`, `No.·5`, `5 p.m.·The meeting` | Abbreviations |
 | `Acme Ltd.·The Supplier` | Could be an abbreviation or a sentence end, so no guess |
 | `3.5 per cent at 10:30`, `https://example.com/a:b` | Decimal, time and web address |
-| `1.·The Supplier shall` | Clause number, not a sentence |
+| `1.·The Supplier shall`, `2.1.·Fees`, `a.·Payment` | Paragraph number or letter, not a sentence |
 | `due.⇥The`, `due.` + line break + `The` | Not spaces. These were misread before Task 1 |
 | `Stop!·Now` | The spec does not list exclamation marks |
 | `due.The` | No space to correct, and it could be a web address |
@@ -343,6 +358,7 @@ Decimals, times and web addresses contain no spaces, so they are never touched.
 | `test_checks_never_suggest_the_same_gap` | For every example in Tasks 3 and 4, no position appears in both checks |
 | `test_applying_both_checks_leaves_nothing_to_fix` | After applying the edits from both checks to every example, both suggest nothing |
 | `test_edits_change_only_spaces` | For every example, the text without spaces is the same before and after |
+| `test_headings_are_not_checked` | A heading with a double space gives none |
 | `test_tracked_text` | Double spaces are found in inserted text, and ignored in deleted text |
 | `test_very_long_run_of_spaces_is_fast` | 100,000 spaces finish in under 2 seconds with both checks |
 
@@ -375,18 +391,19 @@ Decimals, times and web addresses contain no spaces, so they are never touched.
 
 - A sentence ending in an abbreviation or a single letter, such as `Schedule B. The fee`, is not corrected for US documents. Missing one is safer than a wrong suggestion.
 - `In March 12 people attended` is wrongly suggested as `March°12`. A person can reject it in step 2.
-- `clause 5 time is of the essence` is also suggested as `5°time`, because the rule covers any number before `time`.
+- `the 5th day` and `the 1st time` are not changed. Only a plain number counts before a unit.
+- `send Schedule 30 days before` is read as a reference to Schedule 30, because nothing shows that it is an ordinary noun.
 - The font finding still advises clearing direct formatting, which does not help when the Normal style itself has the wrong font. Changing the wording would change the saved evaluation findings, so it waits for step 3.
 - A finding does not store its position. `SpaceEdit` has it, and step 2 will need to save it.
 
-## To confirm when you review
+## Answers from the owner
 
-The spec leaves these open. The plan uses the first answer to each.
+Given on 26 December 2026, before Task 3.
 
-1. **Does "body text" include headings?** Plan: no, the same as the font check today. Including them means a small change in Tasks 3 and 4.
-2. **Should `5 January` get a non-breaking space as well?** Plan: no, because the spec says only "after a month when a day follows". European documents often put the day first, so you may want it.
-3. **Should `Mr Smith`, without a full stop, get one?** Plan: no, because the spec lists `Mr.`. This is the usual British spelling, so it is also worth a thought.
-4. **Should numbers written only as words, such as `thirty days`, count?** Plan: no. A number means digits, with or without brackets.
+1. Headings are checked for non-breaking spaces, but not for spacing.
+2. A day and a month stay together in either order.
+3. `Mr`, `Mrs`, `Ms` and `Dr` count without a full stop when a capitalised name follows.
+4. Numbers written only as words do not count.
 
 ## Problems we hit
 
