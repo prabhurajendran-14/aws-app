@@ -11,6 +11,7 @@ from docqa.llm_client import FakeBackend, LLMClient, LLMResponse, ToolCall
 
 DOC = Path("data/synthetic/dev/engagement_letter_19.docx")  # fake heading (14), tracked change (18)
 LLM = LLMSettings(api_retries=0, backoff_seconds=0)
+CHOICES = {"document_type": "us", "font": "calibri_11"}  # the sample is in Calibri 11
 
 
 def report(*findings):
@@ -36,9 +37,9 @@ def api(tmp_path):
     app.dependency_overrides.clear()
 
 
-def upload(client, path=DOC, name=None, content_type="application/octet-stream"):
+def upload(client, path=DOC, name=None, content_type="application/octet-stream", choices=CHOICES):
     with open(path, "rb") as f:
-        return client.post("/check", files={"file": (name or path.name, f, content_type)})
+        return client.post("/check", data=choices, files={"file": (name or path.name, f, content_type)})
 
 
 def test_health(api):
@@ -56,7 +57,8 @@ def test_check_returns_report_and_queue(api):
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "needs_review" and not body["partial"]
-    assert {f["skill"] for f in body["report"]} == {"heading_styles", "leftover_markup", "defined_terms"}
+    assert {f["skill"] for f in body["report"]} == {
+        "heading_styles", "leftover_markup", "defined_terms", "non_breaking_spaces"}
     assert [f["quote"] for f in body["pending_review"]] == ["section 5"]
     assert body["pending_review"][0]["context"].startswith("Any additional work")
     assert [f["quote"] for f in body["dismissed"]] == ["Halberd"]
@@ -130,4 +132,108 @@ def test_works_rules_only_without_a_key(api):
     assert client.get("/health").json()["llm_configured"] is False
     body = upload(client).json()
     assert body["partial"] and len(body["failed_skills"]) == 3
-    assert {f["skill"] for f in body["report"]} == {"heading_styles", "leftover_markup"}
+    assert {f["skill"] for f in body["report"]} == {
+        "heading_styles", "leftover_markup", "non_breaking_spaces"}
+
+
+@pytest.mark.parametrize("choices", [
+    {},
+    {"document_type": "us"},
+    {"font": "calibri_11"},
+    {"document_type": "us", "font": "georgia_11"},
+    {"document_type": "uk", "font": "calibri_11"},
+], ids=["none", "no font", "no document type", "unknown font", "unknown document type"])
+def test_upload_needs_both_choices(api, choices):
+    client, _ = api
+    assert upload(client, choices=choices).status_code == 422
+    assert client.get("/runs").json() == []
+
+
+def test_choices_are_returned(api):
+    client, _ = api
+    app.dependency_overrides[get_client] = lambda: None
+    choices = {"document_type": "european", "font": "arial_10"}
+    body = upload(client, choices=choices).json()
+    assert body["choices"] == choices
+    assert client.get(f"/runs/{body['run_id']}").json()["choices"] == choices
+
+
+def test_font_choice_reaches_the_font_check(api, new_doc, tmp_path):
+    client, _ = api
+    app.dependency_overrides[get_client] = lambda: None
+    new_doc.add_paragraph("The fee is due.")  # Calibri 11
+    path = tmp_path / "font.docx"
+    new_doc.save(path)
+    found = {font: [f["skill"] for f in upload(client, path, choices=CHOICES | {"font": font}).json()["report"]]
+             for font in ("calibri_11", "arial_10")}
+    assert found == {"calibri_11": [], "arial_10": ["font_and_size"]}
+
+
+@pytest.mark.parametrize("document_type, expected", [
+    ("us", ["ends. The", "follows: the", "the  fee."]),
+    ("european", ["short.  It", "the  fee."]),
+])
+def test_document_type_changes_the_spacing_result(api, new_doc, tmp_path, document_type, expected):
+    client, _ = api
+    app.dependency_overrides[get_client] = lambda: None
+    new_doc.add_paragraph("One ends. The next is short.  It is as follows: the  fee.")
+    path = tmp_path / "spacing.docx"
+    new_doc.save(path)
+    body = upload(client, path, choices=CHOICES | {"document_type": document_type}).json()
+    assert [f["quote"] for f in body["report"] if f["skill"] == "spacing"] == expected
+
+
+@pytest.mark.parametrize("tables, line", [
+    (0, "Tables are not checked."),
+    (1, "1 table was not checked."),
+    (2, "2 tables were not checked."),
+])
+def test_report_says_what_was_not_checked(api, new_doc, tmp_path, tables, line):
+    client, scripted = api
+    scripted += [report(), report(), report()]
+    new_doc.add_paragraph("The fee is due.")
+    for _ in range(tables):
+        new_doc.add_table(rows=1, cols=1)
+    path = tmp_path / "tables.docx"
+    new_doc.save(path)
+    body = upload(client, path).json()
+    assert body["status"] == "final"
+    assert body["not_checked"] == [
+        line,
+        "Headers, footers and footnotes are not checked.",
+        "Headings are not checked for font or spacing.",
+    ]
+    assert client.get(f"/runs/{body['run_id']}").json()["not_checked"] == body["not_checked"]
+
+
+def test_report_names_each_ai_check_that_did_not_run(api):
+    client, scripted = api
+    scripted += [report(), LLMResponse(blocks=[], stop_reason="max_tokens", input_tokens=1, output_tokens=1),
+                 report()]
+    body = upload(client).json()
+    assert body["status"] == "final" and set(body["failed_skills"]) == {"cross_references"}
+    assert body["not_checked"][3:] == [
+        "The AI check for cross references did not run: the model replied without calling a tool"]
+
+    app.dependency_overrides[get_client] = lambda: None
+    body = upload(client).json()
+    assert body["status"] == "final"
+    assert body["not_checked"][3:] == [
+        f"The AI check for {name} did not run: LLM not configured; rules-only report"
+        for name in ("defined terms", "cross references", "party names")]
+
+
+def test_refused_file_says_nothing_was_checked(api, tmp_path):
+    client, _ = api
+    notes = tmp_path / "notes.txt"
+    notes.write_text("hello")
+    assert upload(client, notes).json()["not_checked"] == ["Nothing was checked, because the file was refused."]
+
+
+def test_docs_page_offers_the_choices_as_lists(api):
+    client, _ = api
+    schemas = client.get("/openapi.json").json()["components"]["schemas"]
+    [form] = [s for name, s in schemas.items() if name.startswith("Body_check")]
+    assert form["properties"]["document_type"]["enum"] == ["us", "european"]
+    assert form["properties"]["font"]["enum"] == ["arial_10", "times_new_roman_12", "calibri_11"]
+    assert {"file", "document_type", "font"} <= set(form["required"])

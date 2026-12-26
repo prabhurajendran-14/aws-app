@@ -22,9 +22,9 @@ from docqa import tracing
 from docqa.config import Settings
 from docqa.guardrails import BlockedFinding, InputError, evidence_check
 from docqa.llm_client import LLMClient
-from docqa.models import Document, DocumentMeta, Finding
+from docqa.models import CheckChoices, Document, DocumentMeta, Finding
 from docqa.pipeline import load_document, run_llm_skills
-from docqa.skills.rules import run_rules
+from docqa.skills.rules import run_checklist, run_rules
 
 Status = Literal["rejected_input", "needs_review", "final"]
 
@@ -63,8 +63,11 @@ class CheckState(TypedDict, total=False):
     report: Report
 
 
-def build_workflow(settings: Settings, client: LLMClient | None):
-    """Build and compile the graph. Settings and client are captured by the node functions."""
+def build_workflow(settings: Settings, client: LLMClient | None,
+                   choices: CheckChoices | None = None):
+    """Build and compile the graph. The arguments are captured by the node functions."""
+    # Without choices (the evaluation, for example) the style in config.yaml applies.
+    style = choices.house_style() if choices else settings.house_style
 
     def parse(state: CheckState) -> dict:
         try:
@@ -76,7 +79,10 @@ def build_workflow(settings: Settings, client: LLMClient | None):
         return END if "error" in state else ["rules", "llm_skills"]
 
     def rules(state: CheckState) -> dict:
-        return {"rule_findings": run_rules(state["document"], settings.house_style)}
+        findings = run_rules(state["document"], style, chosen_font=choices is not None)
+        if choices:
+            findings += run_checklist(state["document"], choices.document_type)
+        return {"rule_findings": findings}
 
     def llm_skills(state: CheckState) -> dict:
         findings, failed = run_llm_skills(state["document"], client, settings)
@@ -156,9 +162,10 @@ def summarise(update: dict) -> dict:
     return summary
 
 
-def check_document(path: str, settings: Settings, client: LLMClient | None) -> Report:
+def check_document(path: str, settings: Settings, client: LLMClient | None,
+                   choices: CheckChoices | None = None) -> Report:
     """Check one .docx. Always returns a Report; bad input gives status 'rejected_input'."""
-    state = build_workflow(settings, client).invoke({"path": str(path)})
+    state = build_workflow(settings, client, choices).invoke({"path": str(path)})
     if "error" in state:
         return Report(document=str(path), status="rejected_input", error=state["error"])
     return state["report"]

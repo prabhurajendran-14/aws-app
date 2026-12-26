@@ -8,6 +8,7 @@ Accepted notes are not rewritten. If we change our mind, write a new note and ma
 |---|---|---|
 | [0001](0001-sign-in-to-aws-with-oidc.md) | GitHub signs in to AWS with OIDC, not access keys | Accepted |
 | [0002](0002-separate-repository-for-aws.md) | The AWS version has its own repository | Accepted |
+| [0003](0003-new-checks-stay-out-of-the-evaluation.md) | The new checks stay out of the evaluation | Accepted |
 
 ## Template
 

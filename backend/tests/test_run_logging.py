@@ -2,10 +2,12 @@
 import json
 
 import pytest
+from docx.shared import Pt
 
 from docqa import storage
 from docqa.config import LLMSettings, Settings, Storage
 from docqa.llm_client import FakeBackend, LLMClient, LLMResponse, ToolCall, TransientLLMError
+from docqa.models import CheckChoices
 from docqa.run_logging import check_and_log
 
 DOC = "data/synthetic/dev/engagement_letter_19.docx"  # fake heading (14), tracked change (18)
@@ -85,4 +87,66 @@ def test_rejected_input_is_logged_too(settings, tmp_path):
     assert log.paragraph_count is None
     conn = storage.connect(settings.storage.database())
     assert storage.list_runs(conn)[0]["status"] == "rejected_input"
+    conn.close()
+
+
+@pytest.mark.parametrize("choices", [CheckChoices(document_type="european", font="arial_10"), None],
+                         ids=["chosen", "none"])
+def test_choices_are_saved_with_the_run(settings, choices):
+    _, log = check_and_log(DOC, settings, client=None, choices=choices)
+    assert log.choices == choices
+    conn = storage.connect(settings.storage.database())
+    saved = storage.run_report(conn, log.run_id)["choices"]
+    conn.close()
+    assert saved == ({"document_type": "european", "font": "arial_10"} if choices else None)
+
+
+def test_new_checks_appear_in_the_run_log(settings):
+    choices = CheckChoices(document_type="us", font="arial_10")
+    report, log = check_and_log(DOC, settings, client=None, choices=choices)
+    found = [f for f in report.findings if f.skill == "non_breaking_spaces"]
+    assert found and log.skills["non_breaking_spaces"].reported == len(found)
+    assert "spacing" in log.skills
+
+    _, log = check_and_log(DOC, settings, client=None)
+    assert not {"non_breaking_spaces", "spacing"} & set(log.skills)  # not run, so must not look clean
+
+
+def test_same_wrong_fonts_are_grouped_with_a_count(new_doc, tmp_path, settings):
+    for text, font, size in [("One.", "Arial", 10), ("Two.", "Georgia", 11), ("Three.", "Arial", 10),
+                             ("Four.", "Arial", 12), ("Five.", "Calibri", 11)]:
+        run = new_doc.add_paragraph().add_run(text)
+        run.font.name, run.font.size = font, Pt(size)
+    path = tmp_path / "fonts.docx"
+    new_doc.save(path)
+    choices = CheckChoices(document_type="us", font="calibri_11")
+    _, log = check_and_log(path, settings, client=None, choices=choices)
+
+    conn = storage.connect(settings.storage.database())
+    saved = storage.run_report(conn, log.run_id)
+    conn.close()
+    groups = saved["font_groups"]
+    assert [g["summary"] for g in groups] == [
+        "2 paragraphs: Body text is in Arial 10.0 pt; house style is Calibri 11 pt.",
+        "1 paragraph: Body text is in Georgia 11.0 pt; house style is Calibri 11 pt.",
+        "1 paragraph: Body text is in Arial 12.0 pt; house style is Calibri 11 pt.",
+    ]
+    assert [g["count"] for g in groups] == [2, 1, 1]
+    assert [[f["quote"] for f in g["findings"]] for g in groups] == [["One.", "Three."], ["Two."], ["Four."]]
+    assert len(saved["report"]) == 4  # the separate findings are all still there
+
+
+def test_run_without_choices_says_the_space_checks_did_not_run(settings):
+    _, log = check_and_log(DOC, settings, client=None)
+    conn = storage.connect(settings.storage.database())
+    not_checked = storage.run_report(conn, log.run_id)["not_checked"]
+    conn.close()
+    assert ("Non-breaking spaces and spacing were not checked, because no document type was chosen."
+            in not_checked)
+
+
+def test_no_font_findings_means_no_groups(settings):
+    _, log = check_and_log(DOC, settings, client=None)
+    conn = storage.connect(settings.storage.database())
+    assert storage.run_report(conn, log.run_id)["font_groups"] == []
     conn.close()

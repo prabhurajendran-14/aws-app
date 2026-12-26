@@ -18,15 +18,19 @@ from pathlib import Path
 from docqa import storage, tracing
 from docqa.config import Settings
 from docqa.llm_client import LLMClient
-from docqa.models import RunLog, RunTotals, SkillStats
+from docqa.models import CheckChoices, RunLog, RunTotals, SkillStats
 from docqa.skills.llm import LLM_SKILLS
-from docqa.skills.rules import RULE_SKILLS
+from docqa.skills.rules import CHECKLIST_SKILLS, RULE_SKILLS
 from docqa.workflow import Report, check_document
 
 
 def build_run_log(report: Report, client: LLMClient | None, settings: Settings,
-                  latency_seconds: float, run_id: str | None = None) -> RunLog:
-    skills = {name: SkillStats() for name in list(RULE_SKILLS) + list(LLM_SKILLS)}
+                  latency_seconds: float, run_id: str | None = None,
+                  choices: CheckChoices | None = None) -> RunLog:
+    # The checklist runs only with choices. Leaving it out otherwise keeps a check that
+    # did not run from looking like one that found nothing.
+    names = [*RULE_SKILLS, *(CHECKLIST_SKILLS if choices else ()), *LLM_SKILLS]
+    skills = {name: SkillStats() for name in names}
 
     for finding in report.findings:
         skills[finding.skill].reported += 1
@@ -65,8 +69,10 @@ def build_run_log(report: Report, client: LLMClient | None, settings: Settings,
         paragraph_count=meta.paragraph_count if meta else None,
         table_count=meta.table_count if meta else None,
         word_count=meta.word_count if meta else None,
+        unreadable_font_count=meta.unreadable_font_count if meta else None,
         model=settings.llm.model if client is not None else None,
         prompt_versions=settings.prompt_versions if client is not None else {},
+        choices=choices,
         confidence_threshold=settings.routing.confidence_threshold,
         discard_below=settings.routing.discard_below,
         latency_seconds=round(latency_seconds, 3),
@@ -85,7 +91,8 @@ def write_jsonl(log: RunLog, path: Path) -> None:
 
 def check_and_log(path: str | Path, settings: Settings, client: LLMClient | None,
                   write: bool = True, tags: list[str] | None = None,
-                  session_id: str | None = None) -> tuple[Report, RunLog]:
+                  session_id: str | None = None,
+                  choices: CheckChoices | None = None) -> tuple[Report, RunLog]:
     """Check a document, time it, and record the run in the JSON log and SQLite.
 
     With tracing on, the whole run is one trace; its ID and URL go into the run log so the
@@ -97,8 +104,9 @@ def check_and_log(path: str | Path, settings: Settings, client: LLMClient | None
                      tags=tags, session_id=session_id) as root:
         trace_id = tracer.trace_id()
         start = time.perf_counter()
-        report = check_document(str(path), settings, client)
-        log = build_run_log(report, client, settings, time.perf_counter() - start, run_id=run_id)
+        report = check_document(str(path), settings, client, choices)
+        log = build_run_log(report, client, settings, time.perf_counter() - start,
+                            run_id=run_id, choices=choices)
         log.trace_id, log.trace_url = trace_id, tracer.trace_url(trace_id)
         root.update(output={"status": log.status, "partial": log.partial,
                             "reported": log.totals.reported, "queued": log.totals.queued,

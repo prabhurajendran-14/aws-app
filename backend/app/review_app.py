@@ -20,6 +20,7 @@ from docqa.config import REPO_ROOT, load_settings
 from docqa.display import highlight
 from docqa.llm_client import LLMClient, ReplayClient
 from docqa.run_logging import check_and_log
+from docqa.skills.rules import font_and_size
 
 st.set_page_config(page_title="AI Document QA Workflow", page_icon="📄", layout="wide")
 
@@ -115,16 +116,24 @@ if page == "Check a document":
             if result.get("trace_url"):
                 st.markdown(f"[View this run's trace in Langfuse]({result['trace_url']})")
             if result["partial"]:
-                st.warning("Partial report: some skills did not run. " +
-                           "; ".join(f"{k}: {v}" for k, v in result["failed_skills"].items()))
+                st.warning("Partial report: some checks did not run. The reasons are under Not checked.")
             st.markdown("### Report")
             if not result["report"]:
                 st.success("No issues found.")
+            for group in result["font_groups"]:
+                with st.expander(group["summary"]):
+                    for f in group["findings"]:
+                        show_finding(f)
             for f in result["report"]:
+                if f["skill"] == font_and_size.SKILL:
+                    continue  # already shown in its group
                 with st.container(border=True):
                     show_finding(f)
             if result["pending_review"]:
                 st.info(f"{len(result['pending_review'])} uncertain finding(s) are in the review queue.")
+            st.markdown("### Not checked")
+            for line in result["not_checked"]:
+                st.markdown(f"- {line}")
 
 
 # --- Page 2: review queue -----------------------------------------------------

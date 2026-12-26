@@ -5,8 +5,9 @@ import sys
 import pytest
 import run_eval
 
-from docqa.config import Settings
+from docqa.config import Settings, load_settings
 from docqa.llm_client import FakeBackend, LLMClient, LLMResponse, ToolCall
+from docqa.models import HouseStyle
 
 
 def test_score_counts_per_skill_and_overall():
@@ -45,6 +46,15 @@ def test_rules_only_run_on_dev():
     assert results["surfaced"]["overall"]["tp"] == rule_labels
     assert results["skills_run"] == list(run_eval.RULE_SKILLS)
     assert "not run" in run_eval.to_markdown(results)
+
+
+def test_evaluation_still_uses_calibri_and_gives_the_saved_results():
+    settings = load_settings()
+    assert settings.house_style == HouseStyle(body_font="Calibri", body_size=11)
+    saved = json.loads((run_eval.RESULTS_DIR / "run_A_dev.json").read_text(encoding="utf-8"))
+    now = run_eval.evaluate("dev", settings, lambda: None, run="A")
+    assert now["surfaced"] == saved["surfaced"]
+    assert [d["findings"] for d in now["documents"]] == [d["findings"] for d in saved["documents"]]
 
 
 def test_run_with_fake_llm_counts_tokens_and_cost():

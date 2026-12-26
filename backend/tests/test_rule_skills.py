@@ -80,6 +80,13 @@ def test_numbering_flags_repeat(new_doc, parse):
     assert len(findings) == 1 and "repeated" in findings[0].issue
 
 
+def test_numbering_reads_a_tab_after_the_number(new_doc, parse):
+    new_doc.add_heading("1.\tFirst", level=1)
+    new_doc.add_heading("3.\tThird", level=1)
+    findings = numbering_gaps.check(parse(new_doc), STYLE)
+    assert len(findings) == 1 and "jumps from 1 to 3" in findings[0].issue
+
+
 def test_numbering_counts_fake_headings(new_doc, parse):
     new_doc.add_heading("1. Section", level=1)
     new_doc.add_paragraph().add_run("2. Fake heading").bold = True

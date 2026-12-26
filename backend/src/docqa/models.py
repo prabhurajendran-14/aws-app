@@ -16,6 +16,11 @@ class Run(BaseModel):
     text: str
     font_name: str | None  # None means the font could not be worked out
     font_size: float | None  # in points
+    direct_font_name: str | None = None  # set by hand on this text, None when it comes from a style
+    direct_font_size: float | None = None
+    character_style: str | None = None
+    character_style_font_name: str | None = None
+    character_style_font_size: float | None = None
     bold: bool
     highlight: bool
     inserted: bool  # inside an unaccepted tracked insertion
@@ -25,6 +30,8 @@ class Paragraph(BaseModel):
     index: int  # position in python-docx's document.paragraphs
     text: str  # visible text, including unaccepted tracked insertions
     style: str
+    style_font_name: str | None = None  # what the style and the document defaults give
+    style_font_size: float | None = None
     heading_level: int | None  # 0 for Title, 1+ for Heading 1+, None for body text
     runs: list[Run]
     inserted_text: list[str] = []
@@ -39,6 +46,10 @@ class Paragraph(BaseModel):
     def is_body(self) -> bool:
         return not self.is_heading and bool(self.text.strip())
 
+    @property
+    def has_unreadable_font(self) -> bool:
+        return any(run.font_name is None or run.font_size is None for run in self.runs if run.text.strip())
+
 
 class DocumentMeta(BaseModel):
     title: str | None
@@ -46,6 +57,7 @@ class DocumentMeta(BaseModel):
     paragraph_count: int
     table_count: int
     word_count: int
+    unreadable_font_count: int = 0  # body paragraphs with text whose font or size could not be worked out
 
 
 class Document(BaseModel):
@@ -67,6 +79,17 @@ class Finding(BaseModel):
     confidence: float = Field(ge=0.0, le=1.0)
 
 
+class SpaceFinding(Finding):
+    """A finding that replaces one gap between words, with its exact place.
+
+    These fields are not on Finding because the evaluation saves every field of a Finding.
+    """
+
+    start_position: int = Field(ge=0)  # characters from the start of Paragraph.text
+    end_position: int = Field(ge=0)  # the first character after the gap
+    replacement: str
+
+
 class LLMFinding(BaseModel):
     """What the model reports for one issue. Our code adds the skill name afterwards."""
 
@@ -82,6 +105,33 @@ class FindingsReport(BaseModel):
     """The input of the report_findings tool: every issue found, or an empty list."""
 
     findings: list[LLMFinding]
+
+
+class HouseStyle(BaseModel):
+    """The house style documents are checked against."""
+
+    body_font: str = "Calibri"
+    body_size: float = 11.0
+
+
+DocumentType = Literal["us", "european"]  # european covers European, financial and marketing
+FontChoice = Literal["arial_10", "times_new_roman_12", "calibri_11"]
+
+FONT_STYLES: dict[FontChoice, HouseStyle] = {
+    "arial_10": HouseStyle(body_font="Arial", body_size=10),
+    "times_new_roman_12": HouseStyle(body_font="Times New Roman", body_size=12),
+    "calibri_11": HouseStyle(body_font="Calibri", body_size=11),
+}
+
+
+class CheckChoices(BaseModel):
+    """The two answers the user gives before a check."""
+
+    document_type: DocumentType
+    font: FontChoice
+
+    def house_style(self) -> HouseStyle:
+        return FONT_STYLES[self.font]
 
 
 class SkillStats(BaseModel):
@@ -122,8 +172,10 @@ class RunLog(BaseModel):
     paragraph_count: int | None = None
     table_count: int | None = None
     word_count: int | None = None
+    unreadable_font_count: int | None = None  # None for runs saved before it was counted
     model: str | None = None  # None for a rules-only run
     prompt_versions: dict[str, str] = {}
+    choices: CheckChoices | None = None  # None when the config.yaml style was used
     confidence_threshold: float
     discard_below: float
     latency_seconds: float  # whole run, wall clock
@@ -132,10 +184,3 @@ class RunLog(BaseModel):
     errors: list[dict] = []  # API errors that were retried: skill, kind, attempt
     trace_id: str | None = None   # Langfuse trace for this run, when tracing is on
     trace_url: str | None = None
-
-
-class HouseStyle(BaseModel):
-    """The house style documents are checked against."""
-
-    body_font: str = "Calibri"
-    body_size: float = 11.0
