@@ -1,5 +1,15 @@
+import hashlib
+import json
+from pathlib import Path
+
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
+
+from docqa.parser import parse_docx
+
+SAMPLES = sorted(Path("data/synthetic").glob("*/*.docx"))
+# Taken before the parser kept tabs and line breaks. The samples have none, so it must not change.
+SAMPLE_TEXT_SHA256 = "e48ff10545051099631a5cf3475c4d3e1e6ae59d90ed1fa2807e87b6fcde9d19"
 
 
 def add_tracked(paragraph, tag: str, text: str) -> None:
@@ -66,3 +76,11 @@ def test_metadata_counts(new_doc, parse):
     assert doc.meta.paragraph_count == 1
     assert doc.meta.table_count == 1
     assert doc.meta.word_count == 3
+
+
+def test_text_of_all_40_samples_is_unchanged():
+    text = {f"{path.parent.name}/{path.name}": [p.text for p in parse_docx(path).paragraphs]
+            for path in SAMPLES}
+    assert len(text) == 40
+    digest = hashlib.sha256(json.dumps(text, sort_keys=True).encode()).hexdigest()
+    assert digest == SAMPLE_TEXT_SHA256
