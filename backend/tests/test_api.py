@@ -1,0 +1,133 @@
+"""API tests with FastAPI's TestClient: real HTTP requests to the app, in memory.
+The settings point at a temp database and the LLM is faked, so nothing costs money."""
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from docqa.api import app, get_client, get_settings
+from docqa.config import LLMSettings, Settings, Storage
+from docqa.llm_client import FakeBackend, LLMClient, LLMResponse, ToolCall
+
+DOC = Path("data/synthetic/dev/engagement_letter_19.docx")  # fake heading (14), tracked change (18)
+LLM = LLMSettings(api_retries=0, backoff_seconds=0)
+
+
+def report(*findings):
+    call = ToolCall(id="c", name="report_findings", input={"findings": list(findings)})
+    return LLMResponse(blocks=[call], stop_reason="tool_use", input_tokens=100, output_tokens=10)
+
+
+def finding(index, quote, confidence):
+    return {"paragraph_index": index, "quote": quote, "issue": "x", "suggested_fix": "y",
+            "severity": "medium", "confidence": confidence}
+
+
+@pytest.fixture
+def api(tmp_path):
+    settings = Settings(llm=LLM, storage=Storage(log_dir=str(tmp_path / "logs"),
+                                                 db_path=str(tmp_path / "api.db")))
+    scripted: list = []  # each test fills this with the fake model's replies
+
+    app.dependency_overrides[get_settings] = lambda: settings
+    app.dependency_overrides[get_client] = lambda: LLMClient(
+        backend=FakeBackend(scripted), settings=LLM, sleep=lambda s: None)
+    yield TestClient(app), scripted
+    app.dependency_overrides.clear()
+
+
+def upload(client, path=DOC, name=None, content_type="application/octet-stream"):
+    with open(path, "rb") as f:
+        return client.post("/check", files={"file": (name or path.name, f, content_type)})
+
+
+def test_health(api):
+    client, _ = api
+    body = client.get("/health").json()
+    assert body["status"] == "ok" and body["llm_configured"] is True
+
+
+def test_check_returns_report_and_queue(api):
+    client, scripted = api
+    scripted += [report(finding(13, "section 3", 0.9)),   # defined_terms -> report
+                 report(finding(4, "section 5", 0.4)),    # cross_references -> review queue
+                 report(finding(3, "Halberd", 0.05))]     # party_names -> dismissed
+    response = upload(client)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "needs_review" and not body["partial"]
+    assert {f["skill"] for f in body["report"]} == {"heading_styles", "leftover_markup", "defined_terms"}
+    assert [f["quote"] for f in body["pending_review"]] == ["section 5"]
+    assert body["pending_review"][0]["context"].startswith("Any additional work")
+    assert [f["quote"] for f in body["dismissed"]] == ["Halberd"]
+
+    # The same run can be fetched again later.
+    again = client.get(f"/runs/{body['run_id']}").json()
+    assert again == body
+    assert client.get("/runs").json()[0]["run_id"] == body["run_id"]
+
+
+def test_review_flow_finalises_the_run(api):
+    client, scripted = api
+    scripted += [report(finding(13, "section 3", 0.5)), report(finding(4, "section 5", 0.4)), report()]
+    run_id = upload(client).json()["run_id"]
+
+    queue = client.get("/review-queue").json()
+    assert len(queue) == 2 and queue[0]["document"] == DOC.name
+    first, second = queue[0]["id"], queue[1]["id"]
+
+    r = client.post(f"/findings/{first}/review", json={"accepted": True, "reviewer": "Prabhu"})
+    assert r.json() == {"finding_id": first, "run_status": "needs_review"}
+    r = client.post(f"/findings/{second}/review", json={"accepted": False, "reviewer": "Prabhu"})
+    assert r.json()["run_status"] == "final"
+
+    run = client.get(f"/runs/{run_id}").json()
+    assert run["status"] == "final" and run["pending_review"] == []
+    assert "section 3" in {f["quote"] for f in run["report"]}            # accepted -> report
+    assert [f["quote"] for f in run["rejected_by_reviewer"]] == ["section 5"]
+    assert client.get("/review-queue").json() == []
+
+
+def test_review_errors(api):
+    client, scripted = api
+    scripted += [report(finding(4, "section 5", 0.4)), report(), report()]
+    upload(client)
+    queued = client.get("/review-queue").json()[0]["id"]
+    decision = {"accepted": True, "reviewer": "Prabhu"}
+
+    assert client.post(f"/findings/{queued}/review", json=decision).status_code == 200
+    assert client.post(f"/findings/{queued}/review", json=decision).status_code == 409  # twice
+    assert client.post("/findings/99999/review", json=decision).status_code == 404
+    assert client.post(f"/findings/{queued}/review", json={"accepted": True}).status_code == 422
+
+
+def test_bad_upload_is_rejected_and_logged(api, tmp_path):
+    client, _ = api
+    notes = tmp_path / "notes.txt"
+    notes.write_text("hello")
+    response = upload(client, notes)
+    assert response.status_code == 400
+    body = response.json()
+    assert body["status"] == "rejected_input" and "Only .docx" in body["error"]
+    assert client.get(f"/runs/{body['run_id']}").json()["status"] == "rejected_input"
+
+
+def test_upload_name_cannot_escape_the_temp_folder(api):
+    client, scripted = api
+    scripted += [report(), report(), report()]
+    body = upload(client, name="../../evil.docx").json()
+    assert body["document"] == "evil.docx"
+
+
+def test_unknown_run_is_404(api):
+    client, _ = api
+    assert client.get("/runs/not-a-run").status_code == 404
+
+
+def test_works_rules_only_without_a_key(api):
+    client, _ = api
+    app.dependency_overrides[get_client] = lambda: None
+    assert client.get("/health").json()["llm_configured"] is False
+    body = upload(client).json()
+    assert body["partial"] and len(body["failed_skills"]) == 3
+    assert {f["skill"] for f in body["report"]} == {"heading_styles", "leftover_markup"}

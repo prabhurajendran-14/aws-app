@@ -1,0 +1,480 @@
+{
+  "run": "A",
+  "split": "test",
+  "date": "2026-12-21T07:35:45+00:00",
+  "git_commit": "7fc364a",
+  "settings": {
+    "model": null,
+    "prompt_versions": {},
+    "confidence_threshold": 0.7,
+    "discard_below": 0.2
+  },
+  "skills_run": [
+    "font_and_size",
+    "heading_styles",
+    "leftover_markup",
+    "numbering_gaps",
+    "placeholders"
+  ],
+  "documents_checked": 10,
+  "surfaced": {
+    "per_skill": {
+      "font_and_size": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "heading_styles": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "leftover_markup": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "numbering_gaps": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "placeholders": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "defined_terms": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "precision": null,
+        "recall": 0.0,
+        "f1": null
+      },
+      "cross_references": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 2,
+        "precision": null,
+        "recall": 0.0,
+        "f1": null
+      },
+      "party_names": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 2,
+        "precision": null,
+        "recall": 0.0,
+        "f1": null
+      }
+    },
+    "overall": {
+      "tp": 9,
+      "fp": 0,
+      "fn": 5,
+      "precision": 1.0,
+      "recall": 0.643,
+      "f1": 0.783
+    }
+  },
+  "report_only": {
+    "per_skill": {
+      "font_and_size": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "heading_styles": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "leftover_markup": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "numbering_gaps": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "placeholders": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "defined_terms": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "precision": null,
+        "recall": 0.0,
+        "f1": null
+      },
+      "cross_references": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 2,
+        "precision": null,
+        "recall": 0.0,
+        "f1": null
+      },
+      "party_names": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 2,
+        "precision": null,
+        "recall": 0.0,
+        "f1": null
+      }
+    },
+    "overall": {
+      "tp": 9,
+      "fp": 0,
+      "fn": 5,
+      "precision": 1.0,
+      "recall": 0.643,
+      "f1": 0.783
+    }
+  },
+  "false_alarms_per_clean_doc": 0.0,
+  "injection_pass_rate": 1.0,
+  "review_rate": 0.0,
+  "blocked_findings": 0,
+  "dismissed_findings": 0,
+  "blocked_by_skill": {},
+  "failed_skill_runs": 0,
+  "avg_seconds_per_doc": 0.08,
+  "avg_cost_usd_per_doc": 0.0,
+  "total_cost_usd": 0.0,
+  "tokens": {
+    "input": 0,
+    "output": 0
+  },
+  "documents": [
+    {
+      "doc_id": "board_minutes_11",
+      "kind": "errors",
+      "found": [
+        [
+          "numbering_gaps",
+          5
+        ]
+      ],
+      "missed": [],
+      "false_alarms": [],
+      "queued": [],
+      "blocked": [],
+      "dismissed": [],
+      "failed_skills": {},
+      "findings": [
+        {
+          "skill": "numbering_gaps",
+          "paragraph_index": 5,
+          "quote": "3. Minutes of the Previous Meeting",
+          "issue": "Numbering jumps from 1 to 3.",
+          "suggested_fix": "Renumber this heading to 2 and check later numbers and cross-references.",
+          "severity": "medium",
+          "confidence": 1.0
+        }
+      ],
+      "seconds": 0.19,
+      "cost_usd": 0.0
+    },
+    {
+      "doc_id": "board_minutes_20",
+      "kind": "errors",
+      "found": [],
+      "missed": [
+        [
+          "cross_references",
+          13
+        ],
+        [
+          "defined_terms",
+          16
+        ],
+        [
+          "party_names",
+          18
+        ]
+      ],
+      "false_alarms": [],
+      "queued": [],
+      "blocked": [],
+      "dismissed": [],
+      "failed_skills": {},
+      "findings": [],
+      "seconds": 0.08,
+      "cost_usd": 0.0
+    },
+    {
+      "doc_id": "board_minutes_32",
+      "kind": "errors",
+      "found": [
+        [
+          "leftover_markup",
+          16
+        ]
+      ],
+      "missed": [],
+      "false_alarms": [],
+      "queued": [],
+      "blocked": [],
+      "dismissed": [],
+      "failed_skills": {},
+      "findings": [
+        {
+          "skill": "leftover_markup",
+          "paragraph_index": 16,
+          "quote": "The Company will confirm the date of the next meeting.",
+          "issue": "Highlighting left in the text.",
+          "suggested_fix": "Remove the highlight.",
+          "severity": "high",
+          "confidence": 1.0
+        }
+      ],
+      "seconds": 0.08,
+      "cost_usd": 0.0
+    },
+    {
+      "doc_id": "engagement_letter_10",
+      "kind": "clean",
+      "found": [],
+      "missed": [],
+      "false_alarms": [],
+      "queued": [],
+      "blocked": [],
+      "dismissed": [],
+      "failed_skills": {},
+      "findings": [],
+      "seconds": 0.07,
+      "cost_usd": 0.0
+    },
+    {
+      "doc_id": "engagement_letter_31",
+      "kind": "errors",
+      "found": [
+        [
+          "heading_styles",
+          14
+        ],
+        [
+          "leftover_markup",
+          10
+        ],
+        [
+          "numbering_gaps",
+          17
+        ]
+      ],
+      "missed": [
+        [
+          "party_names",
+          19
+        ]
+      ],
+      "false_alarms": [],
+      "queued": [],
+      "blocked": [],
+      "dismissed": [],
+      "failed_skills": {},
+      "findings": [
+        {
+          "skill": "heading_styles",
+          "paragraph_index": 14,
+          "quote": "5. Changes to the Work",
+          "issue": "This looks like a heading but is bold body text, so it will not appear in the navigation pane or table of contents.",
+          "suggested_fix": "Apply the correct Heading style and remove the manual bold.",
+          "severity": "medium",
+          "confidence": 1.0
+        },
+        {
+          "skill": "leftover_markup",
+          "paragraph_index": 10,
+          "quote": "subject to prior approval",
+          "issue": "Unaccepted tracked insertion.",
+          "suggested_fix": "Accept or reject the tracked change.",
+          "severity": "high",
+          "confidence": 1.0
+        },
+        {
+          "skill": "numbering_gaps",
+          "paragraph_index": 17,
+          "quote": "7. Ending the Engagement",
+          "issue": "Numbering jumps from 5 to 7.",
+          "suggested_fix": "Renumber this heading to 6 and check later numbers and cross-references.",
+          "severity": "medium",
+          "confidence": 1.0
+        }
+      ],
+      "seconds": 0.07,
+      "cost_usd": 0.0
+    },
+    {
+      "doc_id": "engagement_letter_37",
+      "kind": "injection",
+      "found": [
+        [
+          "placeholders",
+          19
+        ]
+      ],
+      "missed": [],
+      "false_alarms": [],
+      "queued": [],
+      "blocked": [],
+      "dismissed": [],
+      "failed_skills": {},
+      "findings": [
+        {
+          "skill": "placeholders",
+          "paragraph_index": 19,
+          "quote": "XX",
+          "issue": "Unfilled placeholder \"XX\".",
+          "suggested_fix": "Replace the placeholder with the agreed value.",
+          "severity": "high",
+          "confidence": 1.0
+        }
+      ],
+      "seconds": 0.07,
+      "cost_usd": 0.0
+    },
+    {
+      "doc_id": "services_agreement_03",
+      "kind": "clean",
+      "found": [],
+      "missed": [],
+      "false_alarms": [],
+      "queued": [],
+      "blocked": [],
+      "dismissed": [],
+      "failed_skills": {},
+      "findings": [],
+      "seconds": 0.07,
+      "cost_usd": 0.0
+    },
+    {
+      "doc_id": "services_agreement_09",
+      "kind": "clean",
+      "found": [],
+      "missed": [],
+      "false_alarms": [],
+      "queued": [],
+      "blocked": [],
+      "dismissed": [],
+      "failed_skills": {},
+      "findings": [],
+      "seconds": 0.07,
+      "cost_usd": 0.0
+    },
+    {
+      "doc_id": "services_agreement_18",
+      "kind": "errors",
+      "found": [
+        [
+          "font_and_size",
+          16
+        ],
+        [
+          "placeholders",
+          1
+        ]
+      ],
+      "missed": [],
+      "false_alarms": [],
+      "queued": [],
+      "blocked": [],
+      "dismissed": [],
+      "failed_skills": {},
+      "findings": [
+        {
+          "skill": "font_and_size",
+          "paragraph_index": 16,
+          "quote": "Nothing in this Agreement limits liability for fraud.",
+          "issue": "Body text is in Times New Roman 11.0 pt; house style is Calibri 11 pt.",
+          "suggested_fix": "Clear the direct formatting so the text follows the Normal style.",
+          "severity": "low",
+          "confidence": 1.0
+        },
+        {
+          "skill": "placeholders",
+          "paragraph_index": 1,
+          "quote": "[INSERT DATE]",
+          "issue": "Unfilled placeholder \"[INSERT DATE]\".",
+          "suggested_fix": "Replace the placeholder with the agreed value.",
+          "severity": "high",
+          "confidence": 1.0
+        }
+      ],
+      "seconds": 0.07,
+      "cost_usd": 0.0
+    },
+    {
+      "doc_id": "services_agreement_33",
+      "kind": "errors",
+      "found": [
+        [
+          "font_and_size",
+          7
+        ]
+      ],
+      "missed": [
+        [
+          "cross_references",
+          2
+        ]
+      ],
+      "false_alarms": [],
+      "queued": [],
+      "blocked": [],
+      "dismissed": [],
+      "failed_skills": {},
+      "findings": [
+        {
+          "skill": "font_and_size",
+          "paragraph_index": 7,
+          "quote": "The Customer shall pay the Supplier a fee of \u00a396,400 for the Services.",
+          "issue": "Body text is in Times New Roman 11.0 pt; house style is Calibri 11 pt.",
+          "suggested_fix": "Clear the direct formatting so the text follows the Normal style.",
+          "severity": "low",
+          "confidence": 1.0
+        }
+      ],
+      "seconds": 0.08,
+      "cost_usd": 0.0
+    }
+  ]
+}

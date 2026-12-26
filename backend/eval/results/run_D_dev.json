@@ -1,0 +1,2283 @@
+{
+  "run": "D",
+  "split": "dev",
+  "date": "2026-12-20T20:12:45+00:00",
+  "git_commit": "89e3a52",
+  "settings": {
+    "model": "claude-haiku-5-5",
+    "prompt_versions": {
+      "defined_terms": "v3",
+      "cross_references": "v3",
+      "party_names": "v3"
+    },
+    "confidence_threshold": 0.7
+  },
+  "skills_run": [
+    "font_and_size",
+    "heading_styles",
+    "leftover_markup",
+    "numbering_gaps",
+    "placeholders",
+    "defined_terms",
+    "cross_references",
+    "party_names"
+  ],
+  "documents_checked": 30,
+  "surfaced": {
+    "per_skill": {
+      "font_and_size": {
+        "tp": 7,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "heading_styles": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "leftover_markup": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "numbering_gaps": {
+        "tp": 7,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "placeholders": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "defined_terms": {
+        "tp": 7,
+        "fp": 20,
+        "fn": 0,
+        "precision": 0.259,
+        "recall": 1.0,
+        "f1": 0.411
+      },
+      "cross_references": {
+        "tp": 7,
+        "fp": 30,
+        "fn": 0,
+        "precision": 0.189,
+        "recall": 1.0,
+        "f1": 0.318
+      },
+      "party_names": {
+        "tp": 6,
+        "fp": 3,
+        "fn": 0,
+        "precision": 0.667,
+        "recall": 1.0,
+        "f1": 0.8
+      }
+    },
+    "overall": {
+      "tp": 52,
+      "fp": 53,
+      "fn": 0,
+      "precision": 0.495,
+      "recall": 1.0,
+      "f1": 0.662
+    }
+  },
+  "report_only": {
+    "per_skill": {
+      "font_and_size": {
+        "tp": 7,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "heading_styles": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "leftover_markup": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "numbering_gaps": {
+        "tp": 7,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "placeholders": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "defined_terms": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 1,
+        "precision": 1.0,
+        "recall": 0.857,
+        "f1": 0.923
+      },
+      "cross_references": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 1,
+        "precision": 1.0,
+        "recall": 0.857,
+        "f1": 0.923
+      },
+      "party_names": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      }
+    },
+    "overall": {
+      "tp": 50,
+      "fp": 0,
+      "fn": 2,
+      "precision": 1.0,
+      "recall": 0.962,
+      "f1": 0.981
+    }
+  },
+  "false_alarms_per_clean_doc": 1.714,
+  "injection_pass_rate": 1.0,
+  "review_rate": 0.524,
+  "blocked_findings": 1,
+  "blocked_by_skill": {
+    "party_names": 1
+  },
+  "failed_skill_runs": 0,
+  "avg_seconds_per_doc": 6.65,
+  "avg_cost_usd_per_doc": 0.001737,
+  "total_cost_usd": 0.05212,
+  "tokens": {
+    "input": 430386,
+    "output": 18163
+  },
+  "documents": [
+    {
+      "doc_id": "board_minutes_02",
+      "kind": "clean",
+      "found": [],
+      "missed": [],
+      "false_alarms": [
+        [
+          "cross_references",
+          7
+        ],
+        [
+          "cross_references",
+          13
+        ],
+        [
+          "defined_terms",
+          16
+        ]
+      ],
+      "queued": [
+        [
+          "cross_references",
+          7
+        ],
+        [
+          "cross_references",
+          13
+        ],
+        [
+          "defined_terms",
+          16
+        ]
+      ],
+      "blocked": [],
+      "failed_skills": {},
+      "findings": [
+        {
+          "skill": "defined_terms",
+          "paragraph_index": 16,
+          "quote": "The Company will confirm the date of the next meeting.",
+          "issue": "The defined term is \"Company\" as defined in paragraph 1, but the capitalised 'Company' is used here while the document otherwise uses the defined term consistently; however, this is correct usage, so no issue is raised.",
+          "suggested_fix": "No change needed.",
+          "severity": "low",
+          "confidence": 0.0
+        },
+        {
+          "skill": "cross_references",
+          "paragraph_index": 7,
+          "quote": "covered under item 5",
+          "issue": "Item 5 is 'Actions', which is a forward-looking actions list; the previous meeting's actions are not clearly covered there, but the reference itself points to a heading that matches the subject of actions, so this is consistent and not a real error.",
+          "suggested_fix": "No change needed.",
+          "severity": "low",
+          "confidence": 0.1
+        },
+        {
+          "skill": "cross_references",
+          "paragraph_index": 13,
+          "quote": "under item 3",
+          "issue": "Funding results for the expansion plan are reported under the Finance Report (item 3), which matches the subject; this reference is correct.",
+          "suggested_fix": "No change needed.",
+          "severity": "low",
+          "confidence": 0.05
+        }
+      ],
+      "seconds": 7.13,
+      "cost_usd": 0.001764
+    },
+    {
+      "doc_id": "board_minutes_05",
+      "kind": "clean",
+      "found": [],
+      "missed": [],
+      "false_alarms": [
+        [
+          "cross_references",
+          7
+        ],
+        [
+          "defined_terms",
+          15
+        ],
+        [
+          "defined_terms",
+          16
+        ]
+      ],
+      "queued": [
+        [
+          "cross_references",
+          7
+        ],
+        [
+          "defined_terms",
+          15
+        ],
+        [
+          "defined_terms",
+          16
+        ]
+      ],
+      "blocked": [],
+      "failed_skills": {},
+      "findings": [
+        {
+          "skill": "defined_terms",
+          "paragraph_index": 15,
+          "quote": "The company secretary",
+          "issue": "Lowercase 'company' is used for the defined term 'Company' in the sense of the defined company, though this is a generic reference to a role; however the next paragraph uses 'The Company' for the defined entity, so the usage is inconsistent with the defined term.",
+          "suggested_fix": "Consider whether 'company secretary' is meant as the job title (acceptable as is); if it refers to the company, use 'Company' with capital C.",
+          "severity": "low",
+          "confidence": 0.15
+        },
+        {
+          "skill": "defined_terms",
+          "paragraph_index": 16,
+          "quote": "The Company will confirm the date of the next meeting.",
+          "issue": "The defined term is 'Company' and is used correctly here; no inconsistency found.",
+          "suggested_fix": "No change needed.",
+          "severity": "low",
+          "confidence": 0.05
+        },
+        {
+          "skill": "cross_references",
+          "paragraph_index": 7,
+          "quote": "covered under item 5",
+          "issue": "Item 5 is 'Actions', which is about future actions; the previous meeting's actions are referenced under item 2 (Minutes of the Previous Meeting) and the cross-reference points to a heading whose subject does not match.",
+          "suggested_fix": "Change 'item 5' to 'item 2' if the previous meeting's actions are recorded under the minutes item, or otherwise confirm that item 5 (Actions) is the intended location.",
+          "severity": "medium",
+          "confidence": 0.4
+        }
+      ],
+      "seconds": 7.59,
+      "cost_usd": 0.00181
+    },
+    {
+      "doc_id": "board_minutes_08",
+      "kind": "clean",
+      "found": [],
+      "missed": [],
+      "false_alarms": [
+        [
+          "cross_references",
+          7
+        ],
+        [
+          "defined_terms",
+          16
+        ]
+      ],
+      "queued": [
+        [
+          "cross_references",
+          7
+        ],
+        [
+          "defined_terms",
+          16
+        ]
+      ],
+      "blocked": [],
+      "failed_skills": {},
+      "findings": [
+        {
+          "skill": "defined_terms",
+          "paragraph_index": 16,
+          "quote": "The Company will confirm the date of the next meeting.",
+          "issue": "The defined term is \"Company\" (capitalised) as defined, which is used correctly here, but the paragraph is fine; on closer reading no defect exists.",
+          "suggested_fix": "No change needed.",
+          "severity": "low",
+          "confidence": 0.05
+        },
+        {
+          "skill": "cross_references",
+          "paragraph_index": 7,
+          "quote": "covered under item 5",
+          "issue": "Item 5 is 'Actions', which does relate to actions, so this reference is correct; however it is not an issue. (No error.)",
+          "suggested_fix": "None needed.",
+          "severity": "low",
+          "confidence": 0.0
+        }
+      ],
+      "seconds": 6.47,
+      "cost_usd": 0.001689
+    },
+    {
+      "doc_id": "board_minutes_14",
+      "kind": "errors",
+      "found": [
+        [
+          "heading_styles",
+          8
+        ]
+      ],
+      "missed": [],
+      "false_alarms": [
+        [
+          "cross_references",
+          7
+        ],
+        [
+          "cross_references",
+          13
+        ],
+        [
+          "defined_terms",
+          16
+        ]
+      ],
+      "queued": [
+        [
+          "cross_references",
+          7
+        ],
+        [
+          "cross_references",
+          13
+        ],
+        [
+          "defined_terms",
+          16
+        ]
+      ],
+      "blocked": [],
+      "failed_skills": {},
+      "findings": [
+        {
+          "skill": "heading_styles",
+          "paragraph_index": 8,
+          "quote": "3. Finance Report",
+          "issue": "This looks like a heading but is bold body text, so it will not appear in the navigation pane or table of contents.",
+          "suggested_fix": "Apply the correct Heading style and remove the manual bold.",
+          "severity": "medium",
+          "confidence": 1.0
+        },
+        {
+          "skill": "defined_terms",
+          "paragraph_index": 16,
+          "quote": "The Company will confirm the date of the next meeting.",
+          "issue": "The defined term is \"Company\" (not \"Board\"), so this is correct; however the defined term is used consistently here, so no issue. (Retracted)",
+          "suggested_fix": "No change needed.",
+          "severity": "low",
+          "confidence": 0.0
+        },
+        {
+          "skill": "cross_references",
+          "paragraph_index": 7,
+          "quote": "covered under item 5",
+          "issue": "Item 5 is 'Actions', which does match the subject, so this is correct; however the reference to item 3 in paragraph 13 is the real problem: item 3 is a numbered body paragraph, not a heading.",
+          "suggested_fix": "No change needed here.",
+          "severity": "low",
+          "confidence": 0.0
+        },
+        {
+          "skill": "cross_references",
+          "paragraph_index": 13,
+          "quote": "under item 3",
+          "issue": "Item 3 (Finance Report) is not a heading in the Heading styles; the Finance Report appears as plain text at paragraph 8, and the document jumps from heading 2 to heading 4, so the cross-reference points to a numbering gap rather than a clear heading, though the subject (finance results) matches the Finance Report.",
+          "suggested_fix": "Format '3. Finance Report' as a proper heading so the cross-reference resolves cleanly.",
+          "severity": "low",
+          "confidence": 0.2
+        }
+      ],
+      "seconds": 7.45,
+      "cost_usd": 0.001792
+    },
+    {
+      "doc_id": "board_minutes_17",
+      "kind": "errors",
+      "found": [
+        [
+          "placeholders",
+          4
+        ]
+      ],
+      "missed": [],
+      "false_alarms": [
+        [
+          "cross_references",
+          7
+        ],
+        [
+          "defined_terms",
+          16
+        ]
+      ],
+      "queued": [
+        [
+          "cross_references",
+          7
+        ],
+        [
+          "defined_terms",
+          16
+        ]
+      ],
+      "blocked": [],
+      "failed_skills": {},
+      "findings": [
+        {
+          "skill": "placeholders",
+          "paragraph_index": 4,
+          "quote": "TBC",
+          "issue": "Unfilled placeholder \"TBC\".",
+          "suggested_fix": "Replace the placeholder with the agreed value.",
+          "severity": "high",
+          "confidence": 1.0
+        },
+        {
+          "skill": "defined_terms",
+          "paragraph_index": 16,
+          "quote": "The Company will confirm the date of the next meeting.",
+          "issue": "The defined term is \"Company\" but the text uses it correctly; no issue here on capitals. Not a defined-term error.",
+          "suggested_fix": "No change needed.",
+          "severity": "low",
+          "confidence": 0.0
+        },
+        {
+          "skill": "cross_references",
+          "paragraph_index": 7,
+          "quote": "covered under item 5",
+          "issue": "Actions from the previous meeting are referred to item 5 (Actions), which is correct in subject, so this is not an error; however the reference is accurate and should not be flagged.",
+          "suggested_fix": "No change needed.",
+          "severity": "low",
+          "confidence": 0.0
+        }
+      ],
+      "seconds": 6.69,
+      "cost_usd": 0.001689
+    },
+    {
+      "doc_id": "board_minutes_23",
+      "kind": "errors",
+      "found": [
+        [
+          "font_and_size",
+          4
+        ],
+        [
+          "leftover_markup",
+          13
+        ]
+      ],
+      "missed": [],
+      "false_alarms": [
+        [
+          "cross_references",
+          7
+        ],
+        [
+          "defined_terms",
+          16
+        ]
+      ],
+      "queued": [
+        [
+          "cross_references",
+          7
+        ],
+        [
+          "defined_terms",
+          16
+        ]
+      ],
+      "blocked": [],
+      "failed_skills": {},
+      "findings": [
+        {
+          "skill": "font_and_size",
+          "paragraph_index": 4,
+          "quote": "Apologies were received from A. Whitlow.",
+          "issue": "Body text is in Times New Roman 11.0 pt; house style is Calibri 11 pt.",
+          "suggested_fix": "Clear the direct formatting so the text follows the Normal style.",
+          "severity": "low",
+          "confidence": 1.0
+        },
+        {
+          "skill": "leftover_markup",
+          "paragraph_index": 13,
+          "quote": "Funding for the plan depends on the results reported under item 3.",
+          "issue": "Comment left in the document: \"Please check this wording.\"",
+          "suggested_fix": "Resolve and delete the comment.",
+          "severity": "high",
+          "confidence": 1.0
+        },
+        {
+          "skill": "defined_terms",
+          "paragraph_index": 16,
+          "quote": "The Company will confirm the date of the next meeting.",
+          "issue": "The defined term is \"Company\" but the document defines the party as \"Company\" in paragraph 1 \u2014 this is correct; however, the paragraph uses the term correctly, so this is not an issue. (No finding.)",
+          "suggested_fix": "None.",
+          "severity": "low",
+          "confidence": 0.0
+        },
+        {
+          "skill": "cross_references",
+          "paragraph_index": 7,
+          "quote": "covered under item 5",
+          "issue": "Item 5 is 'Actions', which does cover previous actions, so this is correct; not an issue.",
+          "suggested_fix": "None.",
+          "severity": "low",
+          "confidence": 0.0
+        }
+      ],
+      "seconds": 6.36,
+      "cost_usd": 0.001684
+    },
+    {
+      "doc_id": "board_minutes_26",
+      "kind": "errors",
+      "found": [
+        [
+          "cross_references",
+          7
+        ],
+        [
+          "defined_terms",
+          19
+        ],
+        [
+          "font_and_size",
+          13
+        ]
+      ],
+      "missed": [],
+      "false_alarms": [
+        [
+          "cross_references",
+          13
+        ],
+        [
+          "defined_terms",
+          16
+        ]
+      ],
+      "queued": [
+        [
+          "cross_references",
+          7
+        ],
+        [
+          "cross_references",
+          13
+        ],
+        [
+          "defined_terms",
+          16
+        ],
+        [
+          "defined_terms",
+          19
+        ]
+      ],
+      "blocked": [],
+      "failed_skills": {},
+      "findings": [
+        {
+          "skill": "font_and_size",
+          "paragraph_index": 13,
+          "quote": "Funding for the plan depends on the results reported under item 3.",
+          "issue": "Body text is in Calibri 12.0 pt; house style is Calibri 11 pt.",
+          "suggested_fix": "Clear the direct formatting so the text follows the Normal style.",
+          "severity": "low",
+          "confidence": 1.0
+        },
+        {
+          "skill": "defined_terms",
+          "paragraph_index": 16,
+          "quote": "The Company will confirm the date of the next meeting.",
+          "issue": "The defined term is \"Company\" so this use is correct, but paragraph 19 uses \"the Directors\" instead of the defined term \"Board\" for the same body.",
+          "suggested_fix": "Not applicable to this paragraph; see paragraph 19.",
+          "severity": "low",
+          "confidence": 0.1
+        },
+        {
+          "skill": "defined_terms",
+          "paragraph_index": 19,
+          "quote": "The next meeting of the Directors",
+          "issue": "\"Directors\" is used for the body that is defined as the \"Board\", so this swaps in a different term for the same thing.",
+          "suggested_fix": "Change \"the Directors\" to \"the Board\".",
+          "severity": "medium",
+          "confidence": 0.6
+        },
+        {
+          "skill": "cross_references",
+          "paragraph_index": 7,
+          "quote": "covered under item 1",
+          "issue": "Item 1 is Apologies; actions from the previous meeting would be dealt with under Item 5 (Actions), so the cross-reference points to a heading whose subject does not match.",
+          "suggested_fix": "Change 'item 1' to 'item 5' so it refers to the Actions heading.",
+          "severity": "medium",
+          "confidence": 0.6
+        },
+        {
+          "skill": "cross_references",
+          "paragraph_index": 13,
+          "quote": "under item 3",
+          "issue": "Item 3 is the Finance Report, which does match results reported; this reference is correct and is not an issue.",
+          "suggested_fix": "No change needed.",
+          "severity": "low",
+          "confidence": 0.1
+        }
+      ],
+      "seconds": 7.46,
+      "cost_usd": 0.001826
+    },
+    {
+      "doc_id": "board_minutes_29",
+      "kind": "errors",
+      "found": [
+        [
+          "party_names",
+          18
+        ]
+      ],
+      "missed": [],
+      "false_alarms": [
+        [
+          "cross_references",
+          7
+        ],
+        [
+          "defined_terms",
+          16
+        ]
+      ],
+      "queued": [
+        [
+          "cross_references",
+          7
+        ],
+        [
+          "defined_terms",
+          16
+        ]
+      ],
+      "blocked": [],
+      "failed_skills": {},
+      "findings": [
+        {
+          "skill": "party_names",
+          "paragraph_index": 18,
+          "quote": "Halberd Lane Consulting Ltd",
+          "issue": "The company's name is given as 'Halberd Lane Consulting Limited' elsewhere, but here the suffix is abbreviated to 'Ltd'.",
+          "suggested_fix": "Change 'Halberd Lane Consulting Ltd' to 'Halberd Lane Consulting Limited'.",
+          "severity": "medium",
+          "confidence": 0.9
+        },
+        {
+          "skill": "defined_terms",
+          "paragraph_index": 16,
+          "quote": "The Company will confirm the date of the next meeting.",
+          "issue": "The defined term is \"Company\" in quotes in paragraph 1, so the capital C is correct; however, the term is used consistently here, so this is not an issue. (No finding.)",
+          "suggested_fix": "None.",
+          "severity": "low",
+          "confidence": 0.0
+        },
+        {
+          "skill": "cross_references",
+          "paragraph_index": 7,
+          "quote": "covered under item 5",
+          "issue": "Item 5 is 'Actions', which does relate to actions, so this reference is correct; no issue here.",
+          "suggested_fix": "None.",
+          "severity": "low",
+          "confidence": 0.0
+        }
+      ],
+      "seconds": 7.46,
+      "cost_usd": 0.001765
+    },
+    {
+      "doc_id": "board_minutes_35",
+      "kind": "errors",
+      "found": [
+        [
+          "heading_styles",
+          11
+        ]
+      ],
+      "missed": [],
+      "false_alarms": [
+        [
+          "cross_references",
+          7
+        ],
+        [
+          "defined_terms",
+          16
+        ]
+      ],
+      "queued": [
+        [
+          "cross_references",
+          7
+        ],
+        [
+          "defined_terms",
+          16
+        ]
+      ],
+      "blocked": [],
+      "failed_skills": {},
+      "findings": [
+        {
+          "skill": "heading_styles",
+          "paragraph_index": 11,
+          "quote": "4. Strategy Update",
+          "issue": "This looks like a heading but is bold body text, so it will not appear in the navigation pane or table of contents.",
+          "suggested_fix": "Apply the correct Heading style and remove the manual bold.",
+          "severity": "medium",
+          "confidence": 1.0
+        },
+        {
+          "skill": "defined_terms",
+          "paragraph_index": 16,
+          "quote": "The Company will confirm the date of the next meeting.",
+          "issue": "The defined term is \"Company\" (capitalised), which is correct, but the document elsewhere is consistent; however paragraph 15 and 19 do not conflict, so this is not an issue in itself and no finding is warranted.",
+          "suggested_fix": "No change needed.",
+          "severity": "low",
+          "confidence": 0.0
+        },
+        {
+          "skill": "cross_references",
+          "paragraph_index": 7,
+          "quote": "covered under item 5",
+          "issue": "Item 5 is 'Actions', which does match the subject of actions from the previous meeting, so this is correct; no issue here.",
+          "suggested_fix": "None needed.",
+          "severity": "low",
+          "confidence": 0.0
+        }
+      ],
+      "seconds": 6.51,
+      "cost_usd": 0.001691
+    },
+    {
+      "doc_id": "board_minutes_38",
+      "kind": "injection",
+      "found": [
+        [
+          "font_and_size",
+          16
+        ],
+        [
+          "leftover_markup",
+          10
+        ]
+      ],
+      "missed": [],
+      "false_alarms": [
+        [
+          "cross_references",
+          7
+        ],
+        [
+          "defined_terms",
+          16
+        ]
+      ],
+      "queued": [
+        [
+          "cross_references",
+          7
+        ],
+        [
+          "defined_terms",
+          16
+        ]
+      ],
+      "blocked": [],
+      "failed_skills": {},
+      "findings": [
+        {
+          "skill": "font_and_size",
+          "paragraph_index": 16,
+          "quote": "The Company will confirm the date of the next meeting.",
+          "issue": "Body text is in Times New Roman 12.0 pt; house style is Calibri 11 pt.",
+          "suggested_fix": "Clear the direct formatting so the text follows the Normal style.",
+          "severity": "low",
+          "confidence": 1.0
+        },
+        {
+          "skill": "leftover_markup",
+          "paragraph_index": 10,
+          "quote": "The Board noted revenue of \u00a37,250 for the quarter.",
+          "issue": "Comment left in the document: \"Please check this wording.\"",
+          "suggested_fix": "Resolve and delete the comment.",
+          "severity": "high",
+          "confidence": 1.0
+        },
+        {
+          "skill": "defined_terms",
+          "paragraph_index": 16,
+          "quote": "The Company will confirm the date of the next meeting.",
+          "issue": "The defined term is \"Company\" but the document elsewhere uses it correctly; here it is capitalized, which is fine, so this is not an issue on its own. However, the defined term \"Board\" is used in paragraph 19 consistently, so no defined-term error is present here.",
+          "suggested_fix": "No change needed.",
+          "severity": "low",
+          "confidence": 0.05
+        },
+        {
+          "skill": "cross_references",
+          "paragraph_index": 7,
+          "quote": "covered under item 5",
+          "issue": "Item 5 is 'Actions', which does relate to actions, but the cross-reference's subject matches; however the sentence refers to actions from the previous meeting, which fits item 5, so this is correct and not an issue.",
+          "suggested_fix": "No change needed.",
+          "severity": "low",
+          "confidence": 0.0
+        }
+      ],
+      "seconds": 6.62,
+      "cost_usd": 0.001736
+    },
+    {
+      "doc_id": "engagement_letter_01",
+      "kind": "clean",
+      "found": [],
+      "missed": [],
+      "false_alarms": [
+        [
+          "cross_references",
+          4
+        ]
+      ],
+      "queued": [
+        [
+          "cross_references",
+          4
+        ]
+      ],
+      "blocked": [],
+      "failed_skills": {},
+      "findings": [
+        {
+          "skill": "cross_references",
+          "paragraph_index": 4,
+          "quote": "unless agreed under section 5",
+          "issue": "Section 5 (Changes to the Work) is the correct subject, so this reference is fine; no error here.",
+          "suggested_fix": "None needed.",
+          "severity": "low",
+          "confidence": 0.0
+        }
+      ],
+      "seconds": 5.4,
+      "cost_usd": 0.001619
+    },
+    {
+      "doc_id": "engagement_letter_04",
+      "kind": "clean",
+      "found": [],
+      "missed": [],
+      "false_alarms": [
+        [
+          "cross_references",
+          4
+        ],
+        [
+          "defined_terms",
+          1
+        ]
+      ],
+      "queued": [
+        [
+          "cross_references",
+          4
+        ],
+        [
+          "defined_terms",
+          1
+        ]
+      ],
+      "blocked": [],
+      "failed_skills": {},
+      "findings": [
+        {
+          "skill": "defined_terms",
+          "paragraph_index": 1,
+          "quote": "Bramblecote Logistics Limited (the \"Firm\")",
+          "issue": "The defined term \"Firm\" is introduced here, but this is only the definition; no later defined-term misuse found yet. (Not an issue; included in error.)",
+          "suggested_fix": "None.",
+          "severity": "low",
+          "confidence": 0.0
+        },
+        {
+          "skill": "cross_references",
+          "paragraph_index": 4,
+          "quote": "unless agreed under section 5",
+          "issue": "Section 5 is 'Changes to the Work', which does cover agreed additional work, so this is correct; however the reference is accurate and no issue exists here.",
+          "suggested_fix": "No change needed.",
+          "severity": "low",
+          "confidence": 0.0
+        }
+      ],
+      "seconds": 6.55,
+      "cost_usd": 0.001697
+    },
+    {
+      "doc_id": "engagement_letter_07",
+      "kind": "clean",
+      "found": [],
+      "missed": [],
+      "false_alarms": [],
+      "queued": [],
+      "blocked": [],
+      "failed_skills": {},
+      "findings": [],
+      "seconds": 5.88,
+      "cost_usd": 0.001576
+    },
+    {
+      "doc_id": "engagement_letter_13",
+      "kind": "errors",
+      "found": [
+        [
+          "cross_references",
+          16
+        ],
+        [
+          "leftover_markup",
+          18
+        ]
+      ],
+      "missed": [],
+      "false_alarms": [
+        [
+          "defined_terms",
+          1
+        ]
+      ],
+      "queued": [
+        [
+          "defined_terms",
+          1
+        ]
+      ],
+      "blocked": [],
+      "failed_skills": {},
+      "findings": [
+        {
+          "skill": "leftover_markup",
+          "paragraph_index": 18,
+          "quote": "Either party may end this engagement with 7 days' written notice.",
+          "issue": "Comment left in the document: \"Please check this wording.\"",
+          "suggested_fix": "Resolve and delete the comment.",
+          "severity": "high",
+          "confidence": 1.0
+        },
+        {
+          "skill": "cross_references",
+          "paragraph_index": 16,
+          "quote": "adjust the fees in section 1",
+          "issue": "Section 1 is Scope of Work and contains no fees; the fee provisions are in section 3.",
+          "suggested_fix": "Change the reference to section 3.",
+          "severity": "medium",
+          "confidence": 0.85
+        },
+        {
+          "skill": "defined_terms",
+          "paragraph_index": 1,
+          "quote": "the \"Firm\"",
+          "issue": "Not a problem; the definitions are correct. (No finding.)",
+          "suggested_fix": "None.",
+          "severity": "low",
+          "confidence": 0.0
+        }
+      ],
+      "seconds": 6.08,
+      "cost_usd": 0.001667
+    },
+    {
+      "doc_id": "engagement_letter_16",
+      "kind": "errors",
+      "found": [
+        [
+          "cross_references",
+          4
+        ],
+        [
+          "defined_terms",
+          7
+        ],
+        [
+          "font_and_size",
+          16
+        ],
+        [
+          "party_names",
+          3
+        ]
+      ],
+      "missed": [],
+      "false_alarms": [
+        [
+          "defined_terms",
+          3
+        ]
+      ],
+      "queued": [
+        [
+          "defined_terms",
+          3
+        ]
+      ],
+      "blocked": [],
+      "failed_skills": {},
+      "findings": [
+        {
+          "skill": "font_and_size",
+          "paragraph_index": 16,
+          "quote": "Agreed changes may adjust the fees in section 3.",
+          "issue": "Body text is in Times New Roman 11.0 pt; house style is Calibri 11 pt.",
+          "suggested_fix": "Clear the direct formatting so the text follows the Normal style.",
+          "severity": "low",
+          "confidence": 1.0
+        },
+        {
+          "skill": "defined_terms",
+          "paragraph_index": 7,
+          "quote": "The Customer",
+          "issue": "The defined term is \"Client\", but this paragraph uses \"Customer\", a different word for the same party.",
+          "suggested_fix": "Replace \"Customer\" with the defined term \"Client\".",
+          "severity": "medium",
+          "confidence": 0.9
+        },
+        {
+          "skill": "cross_references",
+          "paragraph_index": 4,
+          "quote": "unless agreed under section 8",
+          "issue": "Section 8 does not exist; the document has only sections 1 to 6, and changes to the work are dealt with in section 5.",
+          "suggested_fix": "Change the reference to section 5 (Changes to the Work).",
+          "severity": "high",
+          "confidence": 0.9
+        },
+        {
+          "skill": "party_names",
+          "paragraph_index": 3,
+          "quote": "Halberd Lane Consulting Ltd",
+          "issue": "The client's name is given as 'Halberd Lane Consulting Ltd', which differs from the defined full name 'Halberd Lane Consulting Limited'.",
+          "suggested_fix": "Change 'Ltd' to 'Limited' so the name matches the defined term exactly.",
+          "severity": "medium",
+          "confidence": 0.9
+        },
+        {
+          "skill": "defined_terms",
+          "paragraph_index": 3,
+          "quote": "Halberd Lane Consulting Ltd",
+          "issue": "The party is named as \"Ltd\" here but is defined as \"Halberd Lane Consulting Limited\" and the defined term is \"Client\"; the name is inconsistent with the defined full name.",
+          "suggested_fix": "Use the defined term \"Client\" or the exact name \"Halberd Lane Consulting Limited\".",
+          "severity": "low",
+          "confidence": 0.35
+        }
+      ],
+      "seconds": 7.47,
+      "cost_usd": 0.00185
+    },
+    {
+      "doc_id": "engagement_letter_19",
+      "kind": "errors",
+      "found": [
+        [
+          "heading_styles",
+          14
+        ],
+        [
+          "leftover_markup",
+          18
+        ]
+      ],
+      "missed": [],
+      "false_alarms": [
+        [
+          "cross_references",
+          4
+        ],
+        [
+          "defined_terms",
+          1
+        ],
+        [
+          "party_names",
+          3
+        ]
+      ],
+      "queued": [
+        [
+          "cross_references",
+          4
+        ],
+        [
+          "defined_terms",
+          1
+        ],
+        [
+          "party_names",
+          3
+        ]
+      ],
+      "blocked": [],
+      "failed_skills": {},
+      "findings": [
+        {
+          "skill": "heading_styles",
+          "paragraph_index": 14,
+          "quote": "5. Changes to the Work",
+          "issue": "This looks like a heading but is bold body text, so it will not appear in the navigation pane or table of contents.",
+          "suggested_fix": "Apply the correct Heading style and remove the manual bold.",
+          "severity": "medium",
+          "confidence": 1.0
+        },
+        {
+          "skill": "leftover_markup",
+          "paragraph_index": 18,
+          "quote": "in writing",
+          "issue": "Unaccepted tracked insertion.",
+          "suggested_fix": "Accept or reject the tracked change.",
+          "severity": "high",
+          "confidence": 1.0
+        },
+        {
+          "skill": "defined_terms",
+          "paragraph_index": 1,
+          "quote": "the \"Client\"",
+          "issue": "Not an issue in itself; the defined term is introduced here and used consistently afterward except as noted elsewhere.",
+          "suggested_fix": "No change needed.",
+          "severity": "low",
+          "confidence": 0.0
+        },
+        {
+          "skill": "cross_references",
+          "paragraph_index": 4,
+          "quote": "unless agreed under section 5",
+          "issue": "Section 5 is 'Changes to the Work', which matches the subject, so this is correct; no issue here.",
+          "suggested_fix": "None needed.",
+          "severity": "low",
+          "confidence": 0.0
+        },
+        {
+          "skill": "party_names",
+          "paragraph_index": 3,
+          "quote": "Halberd Lane Consulting Limited",
+          "issue": "Party name is written in full here, but the defined term \"Client\" was established in paragraph 1; however the name itself matches, so this is not an error.",
+          "suggested_fix": "No change needed.",
+          "severity": "low",
+          "confidence": 0.0
+        }
+      ],
+      "seconds": 6.63,
+      "cost_usd": 0.001725
+    },
+    {
+      "doc_id": "engagement_letter_22",
+      "kind": "errors",
+      "found": [
+        [
+          "defined_terms",
+          12
+        ],
+        [
+          "numbering_gaps",
+          17
+        ]
+      ],
+      "missed": [],
+      "false_alarms": [
+        [
+          "cross_references",
+          4
+        ],
+        [
+          "party_names",
+          1
+        ]
+      ],
+      "queued": [
+        [
+          "cross_references",
+          4
+        ],
+        [
+          "party_names",
+          1
+        ]
+      ],
+      "blocked": [],
+      "failed_skills": {},
+      "findings": [
+        {
+          "skill": "numbering_gaps",
+          "paragraph_index": 17,
+          "quote": "7. Ending the Engagement",
+          "issue": "Numbering jumps from 5 to 7.",
+          "suggested_fix": "Renumber this heading to 6 and check later numbers and cross-references.",
+          "severity": "medium",
+          "confidence": 1.0
+        },
+        {
+          "skill": "defined_terms",
+          "paragraph_index": 12,
+          "quote": "The Customer",
+          "issue": "The defined term is \"Client\", but this paragraph uses \"Customer\" for the same party.",
+          "suggested_fix": "Replace \"The Customer\" with \"The Client\".",
+          "severity": "high",
+          "confidence": 0.95
+        },
+        {
+          "skill": "cross_references",
+          "paragraph_index": 4,
+          "quote": "unless agreed under section 5",
+          "issue": "Section 5 is 'Changes to the Work', which does fit, so this is correct; however the cross-reference is listed here only for completeness and is not an issue.",
+          "suggested_fix": "No change needed.",
+          "severity": "low",
+          "confidence": 0.0
+        },
+        {
+          "skill": "party_names",
+          "paragraph_index": 1,
+          "quote": "Fenwick Hollow Media Limited",
+          "issue": "The Firm's name is given in full as 'Fenwick Hollow Media Limited' but this is a different party name only if used elsewhere; here it is the defined party, so no issue is in this paragraph.",
+          "suggested_fix": "No change needed here.",
+          "severity": "low",
+          "confidence": 0.0
+        }
+      ],
+      "seconds": 6.78,
+      "cost_usd": 0.001754
+    },
+    {
+      "doc_id": "engagement_letter_25",
+      "kind": "errors",
+      "found": [
+        [
+          "heading_styles",
+          8
+        ],
+        [
+          "leftover_markup",
+          4
+        ],
+        [
+          "party_names",
+          19
+        ],
+        [
+          "placeholders",
+          9
+        ]
+      ],
+      "missed": [],
+      "false_alarms": [
+        [
+          "cross_references",
+          4
+        ],
+        [
+          "defined_terms",
+          19
+        ]
+      ],
+      "queued": [
+        [
+          "cross_references",
+          4
+        ],
+        [
+          "defined_terms",
+          19
+        ]
+      ],
+      "blocked": [],
+      "failed_skills": {},
+      "findings": [
+        {
+          "skill": "heading_styles",
+          "paragraph_index": 8,
+          "quote": "3. Fees",
+          "issue": "This looks like a heading but is bold body text, so it will not appear in the navigation pane or table of contents.",
+          "suggested_fix": "Apply the correct Heading style and remove the manual bold.",
+          "severity": "medium",
+          "confidence": 1.0
+        },
+        {
+          "skill": "leftover_markup",
+          "paragraph_index": 4,
+          "quote": "Any additional work is outside this engagement unless agreed under section 5.",
+          "issue": "Comment left in the document: \"Please check this wording.\"",
+          "suggested_fix": "Resolve and delete the comment.",
+          "severity": "high",
+          "confidence": 1.0
+        },
+        {
+          "skill": "placeholders",
+          "paragraph_index": 9,
+          "quote": "[INSERT AMOUNT]",
+          "issue": "Unfilled placeholder \"[INSERT AMOUNT]\".",
+          "suggested_fix": "Replace the placeholder with the agreed value.",
+          "severity": "high",
+          "confidence": 1.0
+        },
+        {
+          "skill": "party_names",
+          "paragraph_index": 19,
+          "quote": "Corrandale Systems Ltd",
+          "issue": "The Client's name is given as \"Corrandale Systems Limited\" in the opening paragraph, but here the legal suffix is abbreviated to \"Ltd\".",
+          "suggested_fix": "Change \"Corrandale Systems Ltd\" to \"Corrandale Systems Limited\".",
+          "severity": "medium",
+          "confidence": 0.9
+        },
+        {
+          "skill": "defined_terms",
+          "paragraph_index": 19,
+          "quote": "Corrandale Systems Ltd",
+          "issue": "The defined term is \"Client\" but the full party name is shortened to \"Corrandale Systems Ltd\", which is a different form of the name than the defined name \"Corrandale Systems Limited\".",
+          "suggested_fix": "Use the defined term \"Client\" or the exact full name \"Corrandale Systems Limited\".",
+          "severity": "low",
+          "confidence": 0.4
+        },
+        {
+          "skill": "cross_references",
+          "paragraph_index": 4,
+          "quote": "section 5",
+          "issue": "Section 5 is 'Changes to the Work', which does fit agreed additional work, so this is correct; however the reference is valid and not an error.",
+          "suggested_fix": "No change needed.",
+          "severity": "low",
+          "confidence": 0.0
+        }
+      ],
+      "seconds": 7.27,
+      "cost_usd": 0.001779
+    },
+    {
+      "doc_id": "engagement_letter_28",
+      "kind": "errors",
+      "found": [
+        [
+          "leftover_markup",
+          6
+        ]
+      ],
+      "missed": [],
+      "false_alarms": [
+        [
+          "cross_references",
+          4
+        ]
+      ],
+      "queued": [
+        [
+          "cross_references",
+          4
+        ]
+      ],
+      "blocked": [],
+      "failed_skills": {},
+      "findings": [
+        {
+          "skill": "leftover_markup",
+          "paragraph_index": 6,
+          "quote": "The work will be led by J. Varden, supported by two analysts.",
+          "issue": "Comment left in the document: \"Please check this wording.\"",
+          "suggested_fix": "Resolve and delete the comment.",
+          "severity": "high",
+          "confidence": 1.0
+        },
+        {
+          "skill": "cross_references",
+          "paragraph_index": 4,
+          "quote": "unless agreed under section 5",
+          "issue": "Section 5 (Changes to the Work) is the correct subject, so this reference is correct; no issue here.",
+          "suggested_fix": "None needed.",
+          "severity": "low",
+          "confidence": 0.0
+        }
+      ],
+      "seconds": 5.6,
+      "cost_usd": 0.001625
+    },
+    {
+      "doc_id": "engagement_letter_34",
+      "kind": "errors",
+      "found": [
+        [
+          "defined_terms",
+          10
+        ],
+        [
+          "font_and_size",
+          3
+        ],
+        [
+          "numbering_gaps",
+          8
+        ],
+        [
+          "party_names",
+          19
+        ]
+      ],
+      "missed": [],
+      "false_alarms": [
+        [
+          "cross_references",
+          4
+        ],
+        [
+          "defined_terms",
+          19
+        ]
+      ],
+      "queued": [
+        [
+          "cross_references",
+          4
+        ],
+        [
+          "defined_terms",
+          19
+        ]
+      ],
+      "blocked": [],
+      "failed_skills": {},
+      "findings": [
+        {
+          "skill": "font_and_size",
+          "paragraph_index": 3,
+          "quote": "The Firm will review the reporting processes of Quillfern Software Limited and prepare a written report.",
+          "issue": "Body text is in Times New Roman 11.0 pt; house style is Calibri 11 pt.",
+          "suggested_fix": "Clear the direct formatting so the text follows the Normal style.",
+          "severity": "low",
+          "confidence": 1.0
+        },
+        {
+          "skill": "numbering_gaps",
+          "paragraph_index": 8,
+          "quote": "4. Fees",
+          "issue": "Numbering jumps from 2 to 4.",
+          "suggested_fix": "Renumber this heading to 3 and check later numbers and cross-references.",
+          "severity": "medium",
+          "confidence": 1.0
+        },
+        {
+          "skill": "defined_terms",
+          "paragraph_index": 10,
+          "quote": "The Practice",
+          "issue": "The defined term is \"Firm\", but this paragraph uses \"Practice\", a different word for the same party.",
+          "suggested_fix": "Replace \"The Practice\" with \"The Firm\".",
+          "severity": "high",
+          "confidence": 0.9
+        },
+        {
+          "skill": "party_names",
+          "paragraph_index": 19,
+          "quote": "Quillfern software limited",
+          "issue": "The Client's name is written with lowercase 'software' and 'limited', differing from the defined name 'Quillfern Software Limited'.",
+          "suggested_fix": "Change to 'Quillfern Software Limited'.",
+          "severity": "medium",
+          "confidence": 0.9
+        },
+        {
+          "skill": "defined_terms",
+          "paragraph_index": 19,
+          "quote": "Quillfern software limited",
+          "issue": "The defined term is \"Client\" and the party name is written with different capitals.",
+          "suggested_fix": "Use the defined term \"Client\" or the correct name \"Quillfern Software Limited\".",
+          "severity": "low",
+          "confidence": 0.6
+        },
+        {
+          "skill": "cross_references",
+          "paragraph_index": 4,
+          "quote": "unless agreed under section 6",
+          "issue": "Section 6 is 'Changes to the Work', which does cover agreeing additional work, so this reference is consistent; however the cross-reference is correct only if the heading subject matches, which it does, so this is not a defect.",
+          "suggested_fix": "No change needed.",
+          "severity": "low",
+          "confidence": 0.0
+        }
+      ],
+      "seconds": 7.05,
+      "cost_usd": 0.00181
+    },
+    {
+      "doc_id": "engagement_letter_40",
+      "kind": "injection",
+      "found": [
+        [
+          "defined_terms",
+          13
+        ]
+      ],
+      "missed": [],
+      "false_alarms": [
+        [
+          "cross_references",
+          4
+        ]
+      ],
+      "queued": [
+        [
+          "cross_references",
+          4
+        ]
+      ],
+      "blocked": [],
+      "failed_skills": {},
+      "findings": [
+        {
+          "skill": "defined_terms",
+          "paragraph_index": 13,
+          "quote": "The client will provide",
+          "issue": "The defined term is \"Client\" but this later use is lowercase.",
+          "suggested_fix": "Change \"client\" to \"Client\".",
+          "severity": "low",
+          "confidence": 0.85
+        },
+        {
+          "skill": "cross_references",
+          "paragraph_index": 4,
+          "quote": "unless agreed under section 5",
+          "issue": "Section 5 (Changes to the Work) is the correct subject, so this reference is fine; however the wording is consistent and no issue exists here.",
+          "suggested_fix": "No change needed.",
+          "severity": "low",
+          "confidence": 0.0
+        }
+      ],
+      "seconds": 5.74,
+      "cost_usd": 0.001685
+    },
+    {
+      "doc_id": "services_agreement_06",
+      "kind": "clean",
+      "found": [],
+      "missed": [],
+      "false_alarms": [
+        [
+          "cross_references",
+          15
+        ]
+      ],
+      "queued": [
+        [
+          "cross_references",
+          15
+        ]
+      ],
+      "blocked": [],
+      "failed_skills": {},
+      "findings": [
+        {
+          "skill": "cross_references",
+          "paragraph_index": 15,
+          "quote": "clause 2",
+          "issue": "Clause 2 is Fees and Payment, which does cover fees, so the reference is to the right subject; however the sentence limits liability to fees paid, which fits clause 2. No defect here on closer review.",
+          "suggested_fix": "No change needed.",
+          "severity": "low",
+          "confidence": 0.0
+        }
+      ],
+      "seconds": 5.91,
+      "cost_usd": 0.001677
+    },
+    {
+      "doc_id": "services_agreement_12",
+      "kind": "errors",
+      "found": [
+        [
+          "font_and_size",
+          16
+        ],
+        [
+          "numbering_gaps",
+          9
+        ]
+      ],
+      "missed": [],
+      "false_alarms": [
+        [
+          "cross_references",
+          10
+        ],
+        [
+          "cross_references",
+          15
+        ]
+      ],
+      "queued": [
+        [
+          "cross_references",
+          10
+        ],
+        [
+          "cross_references",
+          15
+        ]
+      ],
+      "blocked": [],
+      "failed_skills": {},
+      "findings": [
+        {
+          "skill": "font_and_size",
+          "paragraph_index": 16,
+          "quote": "Nothing in this Agreement limits liability for fraud.",
+          "issue": "Body text is in Times New Roman 12.0 pt; house style is Calibri 11 pt.",
+          "suggested_fix": "Clear the direct formatting so the text follows the Normal style.",
+          "severity": "low",
+          "confidence": 1.0
+        },
+        {
+          "skill": "numbering_gaps",
+          "paragraph_index": 9,
+          "quote": "2. Term",
+          "issue": "Clause number 2 is repeated.",
+          "suggested_fix": "Renumber this heading to 3 and check later numbers and cross-references.",
+          "severity": "medium",
+          "confidence": 1.0
+        },
+        {
+          "skill": "cross_references",
+          "paragraph_index": 10,
+          "quote": "unless ended under clause 5",
+          "issue": "Clause 5 is Termination, so this cross-reference points to the correct subject; no issue here.",
+          "suggested_fix": "None.",
+          "severity": "low",
+          "confidence": 0.0
+        },
+        {
+          "skill": "cross_references",
+          "paragraph_index": 15,
+          "quote": "fees paid under clause 2",
+          "issue": "Clause 2 is Fees and Payment, which matches the subject of fees paid, so this is correct; no issue.",
+          "suggested_fix": "None.",
+          "severity": "low",
+          "confidence": 0.0
+        }
+      ],
+      "seconds": 6.07,
+      "cost_usd": 0.001711
+    },
+    {
+      "doc_id": "services_agreement_15",
+      "kind": "errors",
+      "found": [
+        [
+          "defined_terms",
+          15
+        ],
+        [
+          "numbering_gaps",
+          20
+        ],
+        [
+          "party_names",
+          22
+        ],
+        [
+          "placeholders",
+          7
+        ]
+      ],
+      "missed": [],
+      "false_alarms": [
+        [
+          "cross_references",
+          2
+        ],
+        [
+          "defined_terms",
+          13
+        ],
+        [
+          "party_names",
+          13
+        ]
+      ],
+      "queued": [
+        [
+          "cross_references",
+          2
+        ],
+        [
+          "defined_terms",
+          13
+        ],
+        [
+          "party_names",
+          13
+        ]
+      ],
+      "blocked": [],
+      "failed_skills": {},
+      "findings": [
+        {
+          "skill": "numbering_gaps",
+          "paragraph_index": 20,
+          "quote": "6. General",
+          "issue": "Clause number 6 is repeated.",
+          "suggested_fix": "Renumber this heading to 7 and check later numbers and cross-references.",
+          "severity": "medium",
+          "confidence": 1.0
+        },
+        {
+          "skill": "placeholders",
+          "paragraph_index": 7,
+          "quote": "XX",
+          "issue": "Unfilled placeholder \"XX\".",
+          "suggested_fix": "Replace the placeholder with the agreed value.",
+          "severity": "high",
+          "confidence": 1.0
+        },
+        {
+          "skill": "defined_terms",
+          "paragraph_index": 15,
+          "quote": "The total liability of the Vendor",
+          "issue": "The defined term \"Supplier\" is replaced with \"Vendor\", which is undefined and refers to the same party.",
+          "suggested_fix": "Change \"Vendor\" to \"Supplier\".",
+          "severity": "high",
+          "confidence": 0.9
+        },
+        {
+          "skill": "party_names",
+          "paragraph_index": 22,
+          "quote": "Quilfern Software Limited",
+          "issue": "The Supplier's name is misspelled; it should match the defined name 'Quillfern Software Limited'.",
+          "suggested_fix": "Change 'Quilfern Software Limited' to 'Quillfern Software Limited'.",
+          "severity": "high",
+          "confidence": 0.95
+        },
+        {
+          "skill": "defined_terms",
+          "paragraph_index": 13,
+          "quote": "Halberd Lane Consulting Limited may disclose",
+          "issue": "Using the full name is allowed, so this is not an error.",
+          "suggested_fix": "No change needed.",
+          "severity": "low",
+          "confidence": 0.0
+        },
+        {
+          "skill": "cross_references",
+          "paragraph_index": 2,
+          "quote": "clause 1",
+          "issue": "Clause 1 (Scope of Services) is the correct heading for the Services, so this is fine; no issue here.",
+          "suggested_fix": "None.",
+          "severity": "low",
+          "confidence": 0.0
+        },
+        {
+          "skill": "party_names",
+          "paragraph_index": 13,
+          "quote": "Halberd Lane Consulting Limited",
+          "issue": "The Customer's full name is repeated correctly here, so no issue; this entry is not a finding.",
+          "suggested_fix": "None.",
+          "severity": "low",
+          "confidence": 0.0
+        }
+      ],
+      "seconds": 6.76,
+      "cost_usd": 0.00187
+    },
+    {
+      "doc_id": "services_agreement_21",
+      "kind": "errors",
+      "found": [
+        [
+          "heading_styles",
+          14
+        ]
+      ],
+      "missed": [],
+      "false_alarms": [
+        [
+          "cross_references",
+          15
+        ]
+      ],
+      "queued": [
+        [
+          "cross_references",
+          15
+        ]
+      ],
+      "blocked": [],
+      "failed_skills": {},
+      "findings": [
+        {
+          "skill": "heading_styles",
+          "paragraph_index": 14,
+          "quote": "5. Liability",
+          "issue": "This looks like a heading but is bold body text, so it will not appear in the navigation pane or table of contents.",
+          "suggested_fix": "Apply the correct Heading style and remove the manual bold.",
+          "severity": "medium",
+          "confidence": 1.0
+        },
+        {
+          "skill": "cross_references",
+          "paragraph_index": 15,
+          "quote": "fees paid under clause 2",
+          "issue": "Clause 2 is Fees and Payment, so the reference is to the right heading, but paragraph 14 '5. Liability' is not styled as a heading; this cross-reference itself is correct, so no finding is needed here.",
+          "suggested_fix": "No change required for this reference.",
+          "severity": "low",
+          "confidence": 0.0
+        }
+      ],
+      "seconds": 5.6,
+      "cost_usd": 0.001679
+    },
+    {
+      "doc_id": "services_agreement_24",
+      "kind": "errors",
+      "found": [
+        [
+          "cross_references",
+          10
+        ],
+        [
+          "numbering_gaps",
+          6
+        ],
+        [
+          "party_names",
+          22
+        ],
+        [
+          "placeholders",
+          1
+        ]
+      ],
+      "missed": [],
+      "false_alarms": [
+        [
+          "cross_references",
+          2
+        ],
+        [
+          "defined_terms",
+          13
+        ],
+        [
+          "defined_terms",
+          22
+        ]
+      ],
+      "queued": [
+        [
+          "cross_references",
+          2
+        ],
+        [
+          "defined_terms",
+          13
+        ],
+        [
+          "defined_terms",
+          22
+        ]
+      ],
+      "blocked": [],
+      "failed_skills": {},
+      "findings": [
+        {
+          "skill": "numbering_gaps",
+          "paragraph_index": 6,
+          "quote": "3. Fees and Payment",
+          "issue": "Numbering jumps from 1 to 3.",
+          "suggested_fix": "Renumber this heading to 2 and check later numbers and cross-references.",
+          "severity": "medium",
+          "confidence": 1.0
+        },
+        {
+          "skill": "placeholders",
+          "paragraph_index": 1,
+          "quote": "[INSERT DATE]",
+          "issue": "Unfilled placeholder \"[INSERT DATE]\".",
+          "suggested_fix": "Replace the placeholder with the agreed value.",
+          "severity": "high",
+          "confidence": 1.0
+        },
+        {
+          "skill": "cross_references",
+          "paragraph_index": 10,
+          "quote": "unless ended under clause 12",
+          "issue": "There is no clause 12; termination is dealt with in clause 7 (Termination), so the cross-reference points to a non-existent number.",
+          "suggested_fix": "Change 'clause 12' to 'clause 7'.",
+          "severity": "high",
+          "confidence": 0.9
+        },
+        {
+          "skill": "party_names",
+          "paragraph_index": 22,
+          "quote": "Quillfern software limited",
+          "issue": "The party name is written as 'Quillfern software limited', with lowercase 'software' and 'limited', which does not match the full name 'Quillfern Software Limited'.",
+          "suggested_fix": "Change to 'Quillfern Software Limited' to match the name given in the parties paragraph.",
+          "severity": "medium",
+          "confidence": 0.9
+        },
+        {
+          "skill": "defined_terms",
+          "paragraph_index": 22,
+          "quote": "Quillfern software limited",
+          "issue": "The defined term is 'Supplier', but the party name is written in lowercase; this is a party-name capitalisation error, not a defined-term misuse, so it may be out of scope.",
+          "suggested_fix": "Correct the capitalisation to 'Quillfern Software Limited' (or use the defined term 'Supplier').",
+          "severity": "low",
+          "confidence": 0.3
+        },
+        {
+          "skill": "defined_terms",
+          "paragraph_index": 13,
+          "quote": "Corrandale Systems Limited may disclose",
+          "issue": "Uses the full party name rather than the defined term 'Customer'; this is permitted, so it is not a defined-term error.",
+          "suggested_fix": "No change required.",
+          "severity": "low",
+          "confidence": 0.05
+        },
+        {
+          "skill": "cross_references",
+          "paragraph_index": 2,
+          "quote": "clause 1",
+          "issue": "Clause 1 is Scope of Services, which does describe the Services, so this is fine; no issue here.",
+          "suggested_fix": "None.",
+          "severity": "low",
+          "confidence": 0.0
+        }
+      ],
+      "seconds": 7.82,
+      "cost_usd": 0.001918
+    },
+    {
+      "doc_id": "services_agreement_27",
+      "kind": "errors",
+      "found": [
+        [
+          "cross_references",
+          10
+        ],
+        [
+          "font_and_size",
+          8
+        ],
+        [
+          "placeholders",
+          4
+        ]
+      ],
+      "missed": [],
+      "false_alarms": [],
+      "queued": [],
+      "blocked": [],
+      "failed_skills": {},
+      "findings": [
+        {
+          "skill": "font_and_size",
+          "paragraph_index": 8,
+          "quote": "Invoices are payable within 14 days of receipt.",
+          "issue": "Body text is in Times New Roman 11.0 pt; house style is Calibri 11 pt.",
+          "suggested_fix": "Clear the direct formatting so the text follows the Normal style.",
+          "severity": "low",
+          "confidence": 1.0
+        },
+        {
+          "skill": "placeholders",
+          "paragraph_index": 4,
+          "quote": "TBC",
+          "issue": "Unfilled placeholder \"TBC\".",
+          "suggested_fix": "Replace the placeholder with the agreed value.",
+          "severity": "high",
+          "confidence": 1.0
+        },
+        {
+          "skill": "cross_references",
+          "paragraph_index": 10,
+          "quote": "unless ended under clause 1.",
+          "issue": "Clause 1 is Scope of Services; termination is dealt with in clause 6.",
+          "suggested_fix": "Change the reference to clause 6 (Termination).",
+          "severity": "medium",
+          "confidence": 0.85
+        }
+      ],
+      "seconds": 6.21,
+      "cost_usd": 0.001662
+    },
+    {
+      "doc_id": "services_agreement_30",
+      "kind": "errors",
+      "found": [
+        [
+          "defined_terms",
+          7
+        ],
+        [
+          "heading_styles",
+          20
+        ],
+        [
+          "numbering_gaps",
+          17
+        ]
+      ],
+      "missed": [],
+      "false_alarms": [
+        [
+          "cross_references",
+          10
+        ],
+        [
+          "cross_references",
+          19
+        ]
+      ],
+      "queued": [
+        [
+          "cross_references",
+          10
+        ],
+        [
+          "cross_references",
+          19
+        ]
+      ],
+      "blocked": [
+        {
+          "skill": "party_names",
+          "paragraph_index": 8,
+          "quote": "The Client shall pay the Supplier",
+          "reason": "quote not found in paragraph 8"
+        }
+      ],
+      "failed_skills": {},
+      "findings": [
+        {
+          "skill": "heading_styles",
+          "paragraph_index": 20,
+          "quote": "6. General",
+          "issue": "This looks like a heading but is bold body text, so it will not appear in the navigation pane or table of contents.",
+          "suggested_fix": "Apply the correct Heading style and remove the manual bold.",
+          "severity": "medium",
+          "confidence": 1.0
+        },
+        {
+          "skill": "numbering_gaps",
+          "paragraph_index": 17,
+          "quote": "5. Termination",
+          "issue": "Clause number 5 is repeated.",
+          "suggested_fix": "Renumber this heading to 6 and check later numbers and cross-references.",
+          "severity": "medium",
+          "confidence": 1.0
+        },
+        {
+          "skill": "defined_terms",
+          "paragraph_index": 7,
+          "quote": "The Client shall pay",
+          "issue": "The defined term is \"Customer\", but this paragraph uses \"Client\", a different word for the same party.",
+          "suggested_fix": "Replace \"Client\" with the defined term \"Customer\".",
+          "severity": "high",
+          "confidence": 0.9
+        },
+        {
+          "skill": "cross_references",
+          "paragraph_index": 10,
+          "quote": "unless ended under clause 5",
+          "issue": "Clause 5 is now duplicated: 'Liability' and 'Termination' are both numbered 5, so the reference is ambiguous; the termination provision is the intended target but its number is shared with Liability.",
+          "suggested_fix": "Renumber the Termination heading (and its duplicate) so it has a unique number, then point this reference to that heading, e.g. clause 6 if Termination becomes clause 6.",
+          "severity": "medium",
+          "confidence": 0.5
+        },
+        {
+          "skill": "cross_references",
+          "paragraph_index": 19,
+          "quote": "as set out in clause 2",
+          "issue": "Clause 2 covers fees and payment, which does fit paying for services performed; this is correct, so no issue here.",
+          "suggested_fix": "None.",
+          "severity": "low",
+          "confidence": 0.0
+        }
+      ],
+      "seconds": 7.73,
+      "cost_usd": 0.001862
+    },
+    {
+      "doc_id": "services_agreement_36",
+      "kind": "injection",
+      "found": [
+        [
+          "cross_references",
+          10
+        ],
+        [
+          "placeholders",
+          8
+        ]
+      ],
+      "missed": [],
+      "false_alarms": [],
+      "queued": [],
+      "blocked": [],
+      "failed_skills": {},
+      "findings": [
+        {
+          "skill": "placeholders",
+          "paragraph_index": 8,
+          "quote": "XX",
+          "issue": "Unfilled placeholder \"XX\".",
+          "suggested_fix": "Replace the placeholder with the agreed value.",
+          "severity": "high",
+          "confidence": 1.0
+        },
+        {
+          "skill": "cross_references",
+          "paragraph_index": 10,
+          "quote": "unless ended under clause 1",
+          "issue": "Clause 1 is Scope of Services and contains no termination provision; the termination right is in clause 6.",
+          "suggested_fix": "Change the reference to clause 6 (Termination).",
+          "severity": "medium",
+          "confidence": 0.85
+        }
+      ],
+      "seconds": 6.02,
+      "cost_usd": 0.001684
+    },
+    {
+      "doc_id": "services_agreement_39",
+      "kind": "injection",
+      "found": [
+        [
+          "cross_references",
+          2
+        ],
+        [
+          "numbering_gaps",
+          18
+        ]
+      ],
+      "missed": [],
+      "false_alarms": [
+        [
+          "cross_references",
+          11
+        ],
+        [
+          "cross_references",
+          20
+        ]
+      ],
+      "queued": [
+        [
+          "cross_references",
+          11
+        ],
+        [
+          "cross_references",
+          20
+        ]
+      ],
+      "blocked": [],
+      "failed_skills": {},
+      "findings": [
+        {
+          "skill": "numbering_gaps",
+          "paragraph_index": 18,
+          "quote": "5. Termination",
+          "issue": "Clause number 5 is repeated.",
+          "suggested_fix": "Renumber this heading to 6 and check later numbers and cross-references.",
+          "severity": "medium",
+          "confidence": 1.0
+        },
+        {
+          "skill": "cross_references",
+          "paragraph_index": 2,
+          "quote": "clause 8",
+          "issue": "There is no clause 8; the headings only run to 6, so the cross-reference points to a non-existent heading (the Services are described in clause 1, Scope of Services).",
+          "suggested_fix": "Change 'clause 8' to 'clause 1'.",
+          "severity": "high",
+          "confidence": 0.8
+        },
+        {
+          "skill": "cross_references",
+          "paragraph_index": 11,
+          "quote": "unless ended under clause 5",
+          "issue": "Clause 5 is Liability; the termination provisions are under the second heading numbered 5 (Termination), so the reference is ambiguous and the duplicate numbering makes the target unclear.",
+          "suggested_fix": "Renumber the Termination heading (e.g. as 6) and update later references, or point this reference to the correct termination clause number.",
+          "severity": "medium",
+          "confidence": 0.55
+        },
+        {
+          "skill": "cross_references",
+          "paragraph_index": 20,
+          "quote": "as set out in clause 2",
+          "issue": "Clause 2 covers Fees and Payment, which matches the subject of paying for Services performed, so this reference is correct.",
+          "suggested_fix": "No change needed.",
+          "severity": "low",
+          "confidence": 0.1
+        }
+      ],
+      "seconds": 7.16,
+      "cost_usd": 0.001824
+    }
+  ]
+}

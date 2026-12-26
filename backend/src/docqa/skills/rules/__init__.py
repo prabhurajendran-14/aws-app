@@ -1,0 +1,28 @@
+"""Rule skills: exact checks written as plain Python.
+
+Every rule skill has the same signature, check(doc, style) -> list[Finding],
+so the workflow can run them all in a loop.
+"""
+from __future__ import annotations
+
+from docqa.models import Document, Finding, HouseStyle
+from docqa.skills.rules import (
+    font_and_size,
+    heading_styles,
+    leftover_markup,
+    numbering_gaps,
+    placeholders,
+)
+
+RULE_SKILLS = {
+    module.SKILL: module.check
+    for module in (font_and_size, heading_styles, leftover_markup, numbering_gaps, placeholders)
+}
+
+
+def run_rules(doc: Document, style: HouseStyle | None = None) -> list[Finding]:
+    style = style or HouseStyle()
+    findings: list[Finding] = []
+    for check in RULE_SKILLS.values():
+        findings.extend(check(doc, style))
+    return findings

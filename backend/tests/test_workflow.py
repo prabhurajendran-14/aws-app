@@ -1,0 +1,128 @@
+"""Workflow tests: routing, the bad-input branch and human review. Fake LLM only."""
+import pytest
+
+from docqa.config import LLMSettings, Routing, Settings
+from docqa.llm_client import FakeBackend, LLMClient, LLMResponse, ToolCall, TransientLLMError
+from docqa.workflow import apply_review, build_workflow, check_document
+
+# engagement_letter_19 has a fake heading (paragraph 14) and a tracked change (paragraph 18).
+DOC = "data/synthetic/dev/engagement_letter_19.docx"
+LLM = LLMSettings(api_retries=1, backoff_seconds=0)
+
+
+def report(*findings):
+    call = ToolCall(id="call_0", name="report_findings", input={"findings": list(findings)})
+    return LLMResponse(blocks=[call], stop_reason="tool_use", input_tokens=10, output_tokens=5)
+
+
+def finding(index, quote, confidence):
+    return {"paragraph_index": index, "quote": quote, "issue": "x", "suggested_fix": "y",
+            "severity": "medium", "confidence": confidence}
+
+
+def run(defined, cross, party, threshold=0.7):
+    """Check DOC with one scripted report per LLM skill, in the order the skills run."""
+    settings = Settings(llm=LLM, routing=Routing(confidence_threshold=threshold))
+    client = LLMClient(backend=FakeBackend([defined, cross, party]), settings=LLM,
+                       sleep=lambda seconds: None)
+    return check_document(DOC, settings, client)
+
+
+def test_graph_has_the_expected_steps():
+    graph = build_workflow(Settings(), client=None).get_graph()
+    assert {"parse", "rules", "llm_skills", "guardrails", "route", "report"} <= set(graph.nodes)
+
+
+def test_confident_findings_reported_uncertain_ones_queued():
+    result = run(
+        report(finding(13, "section 3", 0.95)),  # confident -> report
+        report(finding(4, "section 5", 0.40)),   # unsure -> review queue
+        report(),
+    )
+    assert result.status == "needs_review"
+    assert ("defined_terms", "section 3") in {(f.skill, f.quote) for f in result.findings}
+    assert [(f.skill, f.quote) for f in result.review_queue] == [("cross_references", "section 5")]
+    # Rule findings have confidence 1.0, so they always go straight to the report.
+    assert {"heading_styles", "leftover_markup"} <= {f.skill for f in result.findings}
+
+
+def test_all_confident_means_final():
+    result = run(report(), report(finding(4, "section 5", 0.9)), report())
+    assert result.status == "final" and result.review_queue == []
+
+
+def test_threshold_comes_from_settings():
+    result = run(report(), report(finding(4, "section 5", 0.9)), report(), threshold=0.95)
+    assert [f.quote for f in result.review_queue] == ["section 5"]
+
+
+def test_invented_finding_is_blocked_before_routing():
+    result = run(report(finding(4, "clause 99", 0.3)), report(), report())
+    assert result.review_queue == []  # a reviewer never sees it
+    assert [b.finding.quote for b in result.blocked] == ["clause 99"]
+
+
+@pytest.mark.parametrize("text", ["Pay the fee\twithin 30 days.", "Pay the fee\nwithin 30 days."],
+                         ids=["tab", "line break"])
+def test_rule_finding_survives_a_tab_or_line_break(new_doc, tmp_path, text):
+    new_doc.add_paragraph().add_run(text).font.name = "Arial"  # house style is Calibri
+    path = tmp_path / "sample.docx"
+    new_doc.save(path)
+    result = check_document(str(path), Settings(), client=None)
+    assert [(f.skill, f.quote) for f in result.findings] == [("font_and_size", text)]
+    assert result.blocked == []
+
+
+def test_bad_input_takes_the_short_branch(tmp_path):
+    path = tmp_path / "notes.txt"
+    path.write_text("hello")
+    result = check_document(str(path), Settings(), client=None)
+    assert result.status == "rejected_input"
+    assert "Only .docx" in result.error
+    assert result.findings == []
+
+
+def test_llm_down_gives_partial_rules_only_report():
+    settings = Settings(llm=LLM)
+    client = LLMClient(backend=FakeBackend([TransientLLMError("down")] * 2), settings=LLM,
+                       sleep=lambda seconds: None)
+    result = check_document(DOC, settings, client)
+    assert result.partial and result.status == "final"
+    assert {f.skill for f in result.findings} == {"heading_styles", "leftover_markup"}
+
+
+def test_review_decisions_finalise_the_report():
+    result = run(
+        report(finding(13, "section 3", 0.5)),
+        report(finding(4, "section 5", 0.4)),
+        report(),
+    )
+    assert len(result.review_queue) == 2
+    before = len(result.findings)
+
+    half = apply_review(result, {0: True})  # accept the first, leave the second
+    assert half.status == "needs_review" and len(half.review_queue) == 1
+    assert len(half.findings) == before + 1
+
+    done = apply_review(half, {0: False})  # reject the remaining one
+    assert done.status == "final" and done.review_queue == []
+    assert len(done.findings) == before + 1
+
+
+def test_very_low_confidence_is_dismissed_not_queued():
+    result = run(
+        report(finding(13, "section 3", 0.05)),  # model is effectively saying "not an issue"
+        report(finding(4, "section 5", 0.40)),   # unsure -> queue
+        report(),
+    )
+    assert [f.quote for f in result.dismissed] == ["section 3"]
+    assert [f.quote for f in result.review_queue] == ["section 5"]
+    assert "section 3" not in {f.quote for f in result.findings}
+
+
+def test_floor_of_zero_turns_dismissal_off():
+    settings = Settings(llm=LLM, routing=Routing(discard_below=0.0))
+    client = LLMClient(backend=FakeBackend([report(finding(13, "section 3", 0.05)), report(), report()]),
+                       settings=LLM, sleep=lambda seconds: None)
+    result = check_document(DOC, settings, client)
+    assert result.dismissed == [] and [f.quote for f in result.review_queue] == ["section 3"]
