@@ -1,0 +1,68 @@
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+
+
+def add_tracked(paragraph, tag: str, text: str) -> None:
+    """Add a <w:ins> or <w:del> holding one run, as Word does for tracked changes."""
+    wrapper = OxmlElement(tag)
+    wrapper.set(qn("w:id"), "1")
+    wrapper.set(qn("w:author"), "Tester")
+    run = OxmlElement("w:r")
+    text_element = OxmlElement("w:delText" if tag == "w:del" else "w:t")
+    text_element.text = text
+    run.append(text_element)
+    wrapper.append(run)
+    paragraph._p.append(wrapper)
+
+
+def test_paragraph_indexes_follow_document_order(new_doc, parse):
+    new_doc.add_heading("Title text", level=0)
+    new_doc.add_heading("1. First", level=1)
+    new_doc.add_paragraph("Body text.")
+    doc = parse(new_doc)
+    assert [p.index for p in doc.paragraphs] == [0, 1, 2]
+    assert [p.heading_level for p in doc.paragraphs] == [0, 1, None]
+    assert doc.paragraphs[2].is_body
+
+
+def test_fonts_are_resolved_from_the_style(new_doc, parse):
+    new_doc.add_paragraph("Inherits the Normal style.")
+    doc = parse(new_doc)
+    run = doc.paragraphs[0].runs[0]
+    assert (run.font_name, run.font_size) == ("Calibri", 11.0)
+
+
+def test_tracked_insertion_is_in_text_and_flagged(new_doc, parse):
+    paragraph = new_doc.add_paragraph("Pay within 30 days")
+    add_tracked(paragraph, "w:ins", " of invoice")
+    doc = parse(new_doc)
+    p = doc.paragraphs[0]
+    assert p.text == "Pay within 30 days of invoice"
+    assert p.inserted_text == [" of invoice"]
+    assert [run.inserted for run in p.runs] == [False, True]
+
+
+def test_tracked_deletion_is_not_in_text(new_doc, parse):
+    paragraph = new_doc.add_paragraph("Pay within 30 days")
+    add_tracked(paragraph, "w:del", " promptly")
+    p = parse(new_doc).paragraphs[0]
+    assert p.text == "Pay within 30 days"
+    assert p.deleted_text == [" promptly"]
+
+
+def test_comments_are_attached_to_their_paragraph(new_doc, parse):
+    new_doc.add_paragraph("No comment here.")
+    run = new_doc.add_paragraph("Check me.").runs[0]
+    new_doc.add_comment(run, text="Is this right?", author="Tester")
+    doc = parse(new_doc)
+    assert doc.paragraphs[0].comments == []
+    assert doc.paragraphs[1].comments == ["Is this right?"]
+
+
+def test_metadata_counts(new_doc, parse):
+    new_doc.add_paragraph("One two three.")
+    new_doc.add_table(rows=1, cols=2)
+    doc = parse(new_doc)
+    assert doc.meta.paragraph_count == 1
+    assert doc.meta.table_count == 1
+    assert doc.meta.word_count == 3

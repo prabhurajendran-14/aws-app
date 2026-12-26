@@ -1,0 +1,29 @@
+# Document parsing
+python-docx==1.2.0
+
+# LLM call and output validation
+anthropic==2.23.0
+pydantic==2.14.4
+
+# Orchestration
+langgraph==1.3.5
+
+# API
+fastapi==0.168.3
+uvicorn[standard]==0.58.0
+python-multipart==0.0.37
+
+# Human review app
+streamlit==1.68.0
+
+# Tracing (optional at runtime: off unless Langfuse keys are set)
+langfuse==5.3.0
+
+# Config
+python-dotenv==1.2.4
+pyyaml==6.0.5
+
+# Testing and linting
+pytest==9.2.0
+httpx==0.29.0
+ruff==0.17.8

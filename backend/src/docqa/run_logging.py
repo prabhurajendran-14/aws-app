@@ -1,0 +1,115 @@
+"""Structured run logging: one record per checked document.
+
+Every run is written twice:
+  logs/runs.jsonl  one JSON object per line: easy to grep, tail or load into pandas
+  SQLite runs      queryable, and what the metrics page charts
+
+Plain JSON lines rather than free-text log messages, so every field can be
+counted and charted later. That is what makes it observability, not just logging.
+"""
+from __future__ import annotations
+
+import json
+import time
+import uuid
+from datetime import UTC, datetime
+from pathlib import Path
+
+from docqa import storage, tracing
+from docqa.config import Settings
+from docqa.llm_client import LLMClient
+from docqa.models import RunLog, RunTotals, SkillStats
+from docqa.skills.llm import LLM_SKILLS
+from docqa.skills.rules import RULE_SKILLS
+from docqa.workflow import Report, check_document
+
+
+def build_run_log(report: Report, client: LLMClient | None, settings: Settings,
+                  latency_seconds: float, run_id: str | None = None) -> RunLog:
+    skills = {name: SkillStats() for name in list(RULE_SKILLS) + list(LLM_SKILLS)}
+
+    for finding in report.findings:
+        skills[finding.skill].reported += 1
+    for finding in report.review_queue:
+        skills[finding.skill].queued += 1
+    for finding in report.dismissed:
+        skills[finding.skill].dismissed += 1
+    for blocked in report.blocked:
+        skills[blocked.finding.skill].blocked += 1
+    for name, reason in report.failed_skills.items():
+        skills[name].failed = reason
+
+    if client is not None:
+        for call in client.calls:
+            stats = skills[call.skill]
+            stats.calls += 1
+            stats.input_tokens += call.input_tokens
+            stats.output_tokens += call.output_tokens
+            stats.cost_usd += call.cost_usd
+            stats.latency_seconds += call.latency_seconds
+
+    totals = RunTotals(
+        **{key: sum(getattr(s, key) for s in skills.values())
+           for key in ("reported", "queued", "dismissed", "blocked", "calls",
+                       "input_tokens", "output_tokens")},
+        cost_usd=round(sum(s.cost_usd for s in skills.values()), 6),
+    )
+    meta = report.meta
+    return RunLog(
+        run_id=run_id or str(uuid.uuid4()),
+        timestamp=datetime.now(UTC).isoformat(timespec="seconds"),
+        document=report.document,
+        status=report.status,
+        partial=report.partial,
+        error=report.error,
+        paragraph_count=meta.paragraph_count if meta else None,
+        table_count=meta.table_count if meta else None,
+        word_count=meta.word_count if meta else None,
+        model=settings.llm.model if client is not None else None,
+        prompt_versions=settings.prompt_versions if client is not None else {},
+        confidence_threshold=settings.routing.confidence_threshold,
+        discard_below=settings.routing.discard_below,
+        latency_seconds=round(latency_seconds, 3),
+        skills=skills,
+        totals=totals,
+        errors=[{"skill": e.skill, "kind": e.kind, "attempt": e.attempt}
+                for e in (client.errors if client is not None else [])],
+    )
+
+
+def write_jsonl(log: RunLog, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(json.dumps(log.model_dump()) + "\n")
+
+
+def check_and_log(path: str | Path, settings: Settings, client: LLMClient | None,
+                  write: bool = True, tags: list[str] | None = None,
+                  session_id: str | None = None) -> tuple[Report, RunLog]:
+    """Check a document, time it, and record the run in the JSON log and SQLite.
+
+    With tracing on, the whole run is one trace; its ID and URL go into the run log so the
+    API, the review app and the database all link to it.
+    """
+    run_id = str(uuid.uuid4())
+    tracer = tracing.current()
+    with tracer.span("check_document", metadata={"run_id": run_id, "document": Path(path).name},
+                     tags=tags, session_id=session_id) as root:
+        trace_id = tracer.trace_id()
+        start = time.perf_counter()
+        report = check_document(str(path), settings, client)
+        log = build_run_log(report, client, settings, time.perf_counter() - start, run_id=run_id)
+        log.trace_id, log.trace_url = trace_id, tracer.trace_url(trace_id)
+        root.update(output={"status": log.status, "partial": log.partial,
+                            "reported": log.totals.reported, "queued": log.totals.queued,
+                            "dismissed": log.totals.dismissed, "blocked": log.totals.blocked,
+                            "cost_usd": log.totals.cost_usd})
+    if write:
+        write_jsonl(log, settings.storage.log_path())
+        conn = storage.connect(settings.storage.database())
+        try:
+            storage.save_run(conn, log)
+            storage.save_findings(conn, log.run_id, report)
+        finally:
+            conn.close()
+    return report, log
