@@ -464,7 +464,7 @@ class ReviewService:
 - A fix that overlaps an accepted change loses `accept` from its `actions`, so Accept all leaves it out.
 - `ReviewUnavailable` covers a refused file, a run without choices, and a run with no saved original: "This document was checked before fixes could be approved. Upload it again."
 
-- [ ] **1. Write the failing tests.**
+- [x] **1. Write the failing tests.**
 
 | Test | Checks |
 |---|---|
@@ -481,8 +481,8 @@ class ReviewService:
 | `test_broken_fix_becomes_a_flag_with_a_reason` | A saved replacement `x` gives `kind="flag"`, and `accept` is refused |
 | `test_run_that_cannot_be_reviewed` | The three `ReviewUnavailable` cases, and `RunNotFound` |
 
-- [ ] **2. Run them.** Expected: fail.
-- [ ] **3. Implement, run the full suite, then commit** `feat: accept, reject, type and undo changes`.
+- [x] **2. Run them.** Expected: fail.
+- [x] **3. Implement, run the full suite, then commit** `feat: accept, reject, type and undo changes`.
 
 ### Task 6: The corrected document and its three checks
 

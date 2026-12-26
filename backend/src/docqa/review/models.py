@@ -1,9 +1,9 @@
 """The data shapes of a review."""
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 from docqa.models import CheckChoices
 
@@ -84,3 +84,61 @@ class PlaceholderBlock(BaseModel):
     type: Literal["table", "not_shown"]
     rows: int | None = None  # tables only
     columns: int | None = None
+
+
+class Decision(BaseModel):
+    """The decision that counts now for one finding."""
+
+    action: Action
+    text: str | None
+    reviewer: str
+    at: str
+
+
+class ReviewFinding(BaseModel):
+    """Everything the review screen needs to show one finding."""
+
+    id: int
+    skill: str
+    severity: Literal["low", "medium", "high"]
+    quote: str
+    issue: str
+    suggested_fix: str
+    uncertain: bool  # the AI was not sure
+    paragraph_index: int
+    start: int
+    end: int
+    exact: bool
+    kind: Literal["fix", "flag"]
+    after: str | None  # the quote after the fix
+    reason: str | None  # why no fix is offered, or why the words cannot be typed over
+    actions: list[Action]  # what the user can do now
+    conflicts_with: list[int]  # accepted changes to the same text
+    decision: Decision | None
+
+
+class Review(BaseModel):
+    run_id: str
+    document: str
+    blocks: list[ParagraphBlock | PlaceholderBlock]
+    findings: list[ReviewFinding]
+    fixes_per_check: dict[str, int]  # what "Accept all fixes" would accept
+
+
+class DecisionRequest(BaseModel):
+    """One action on one or more findings. Accept all and undo all are lists too."""
+
+    action: Action
+    finding_ids: list[int] = Field(min_length=1)
+    reviewer: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+    text: str | None = None  # the typed text, for "replace" only
+
+    @model_validator(mode="after")
+    def is_well_formed(self) -> DecisionRequest:
+        if len(set(self.finding_ids)) != len(self.finding_ids):
+            raise ValueError("A finding is in the list twice.")
+        if (self.action == "replace") != (self.text is not None):
+            raise ValueError("Typed text belongs to a replacement, and a replacement needs it.")
+        if self.action == "replace" and len(self.finding_ids) != 1:
+            raise ValueError("Only one finding can be replaced at a time.")
+        return self

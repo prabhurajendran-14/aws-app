@@ -6,6 +6,7 @@ import re
 from collections import Counter
 
 from docx import Document as open_docx
+from docx.document import Document
 from docx.enum.style import WD_STYLE_TYPE
 from docx.oxml.ns import qn
 
@@ -17,9 +18,12 @@ PARAGRAPH, TABLE = qn("w:p"), qn("w:tbl")
 
 
 def read_blocks(original: bytes) -> list[ParagraphBlock | PlaceholderBlock]:
+    return blocks_of(open_docx(io.BytesIO(original)))
+
+
+def blocks_of(document: Document) -> list[ParagraphBlock | PlaceholderBlock]:
     """Every paragraph in order, with a placeholder for each table and for anything else that
     holds text the app does not read. Reads no fonts, so it is much faster than parse_docx."""
-    document = open_docx(io.BytesIO(original))
     levels = {style.style_id: heading_level(style.name) for style in document.styles
               if style.type == WD_STYLE_TYPE.PARAGRAPH}
     default = document.styles.default(WD_STYLE_TYPE.PARAGRAPH)
