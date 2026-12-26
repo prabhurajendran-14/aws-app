@@ -98,3 +98,13 @@ def test_choices_are_saved_with_the_run(settings, choices):
     saved = storage.run_report(conn, log.run_id)["choices"]
     conn.close()
     assert saved == ({"document_type": "european", "font": "arial_10"} if choices else None)
+
+
+def test_new_checks_appear_in_the_run_log(settings):
+    choices = CheckChoices(document_type="us", font="arial_10")
+    report, log = check_and_log(DOC, settings, client=None, choices=choices)
+    found = [f for f in report.findings if f.skill == "non_breaking_spaces"]
+    assert found and log.skills["non_breaking_spaces"].reported == len(found)
+
+    _, log = check_and_log(DOC, settings, client=None)
+    assert "non_breaking_spaces" not in log.skills  # it did not run, so it must not look clean

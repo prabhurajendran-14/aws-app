@@ -20,14 +20,17 @@ from docqa.config import Settings
 from docqa.llm_client import LLMClient
 from docqa.models import CheckChoices, RunLog, RunTotals, SkillStats
 from docqa.skills.llm import LLM_SKILLS
-from docqa.skills.rules import RULE_SKILLS
+from docqa.skills.rules import CHECKLIST_SKILLS, RULE_SKILLS
 from docqa.workflow import Report, check_document
 
 
 def build_run_log(report: Report, client: LLMClient | None, settings: Settings,
                   latency_seconds: float, run_id: str | None = None,
                   choices: CheckChoices | None = None) -> RunLog:
-    skills = {name: SkillStats() for name in list(RULE_SKILLS) + list(LLM_SKILLS)}
+    # The checklist runs only with choices. Leaving it out otherwise keeps a check that
+    # did not run from looking like one that found nothing.
+    names = [*RULE_SKILLS, *(CHECKLIST_SKILLS if choices else ()), *LLM_SKILLS]
+    skills = {name: SkillStats() for name in names}
 
     for finding in report.findings:
         skills[finding.skill].reported += 1

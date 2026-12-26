@@ -24,7 +24,7 @@ from docqa.guardrails import BlockedFinding, InputError, evidence_check
 from docqa.llm_client import LLMClient
 from docqa.models import CheckChoices, Document, DocumentMeta, Finding
 from docqa.pipeline import load_document, run_llm_skills
-from docqa.skills.rules import run_rules
+from docqa.skills.rules import run_checklist, run_rules
 
 Status = Literal["rejected_input", "needs_review", "final"]
 
@@ -79,7 +79,10 @@ def build_workflow(settings: Settings, client: LLMClient | None,
         return END if "error" in state else ["rules", "llm_skills"]
 
     def rules(state: CheckState) -> dict:
-        return {"rule_findings": run_rules(state["document"], style)}
+        findings = run_rules(state["document"], style)
+        if choices:
+            findings += run_checklist(state["document"])
+        return {"rule_findings": findings}
 
     def llm_skills(state: CheckState) -> dict:
         findings, failed = run_llm_skills(state["document"], client, settings)

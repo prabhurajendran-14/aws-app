@@ -10,6 +10,7 @@ from docqa.skills.rules import (
     font_and_size,
     heading_styles,
     leftover_markup,
+    non_breaking_spaces,
     numbering_gaps,
     placeholders,
 )
@@ -19,6 +20,10 @@ RULE_SKILLS = {
     for module in (font_and_size, heading_styles, leftover_markup, numbering_gaps, placeholders)
 }
 
+# Checks that run only when the user has made their choices. They stay out of RULE_SKILLS
+# because the evaluation labels do not cover them.
+CHECKLIST_SKILLS = (non_breaking_spaces.SKILL,)
+
 
 def run_rules(doc: Document, style: HouseStyle | None = None) -> list[Finding]:
     style = style or HouseStyle()
@@ -26,3 +31,7 @@ def run_rules(doc: Document, style: HouseStyle | None = None) -> list[Finding]:
     for check in RULE_SKILLS.values():
         findings.extend(check(doc, style))
     return findings
+
+
+def run_checklist(doc: Document) -> list[Finding]:
+    return non_breaking_spaces.check(doc)

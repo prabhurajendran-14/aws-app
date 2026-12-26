@@ -106,6 +106,18 @@ def test_without_choices_the_config_font_is_used(new_doc, tmp_path, font, size, 
     assert font_findings(new_doc, tmp_path, font, size) == expected
 
 
+@pytest.mark.parametrize("choices, expected", [
+    (CheckChoices(document_type="us", font="arial_10"), ["30 days."]),
+    (None, []),
+], ids=["choices", "no choices"])
+def test_new_checks_need_choices(new_doc, tmp_path, choices, expected):
+    new_doc.add_paragraph("Pay within 30 days.")
+    path = tmp_path / "sample.docx"
+    new_doc.save(path)
+    result = check_document(str(path), Settings(), client=None, choices=choices)
+    assert [f.quote for f in result.findings if f.skill == "non_breaking_spaces"] == expected
+
+
 def test_bad_input_takes_the_short_branch(tmp_path):
     path = tmp_path / "notes.txt"
     path.write_text("hello")

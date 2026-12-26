@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 Spec: [../specs/smart-checklist.md](../specs/smart-checklist.md) (approved 26 December 2026)
-Status: Tasks 1 and 2 are built. Task 3 is approved. Tasks 4 and 5 wait for the owner's go-ahead.
+Status: Tasks 1 to 3 are built. Tasks 4 and 5 wait for the owner's go-ahead.
 
 **Goal:** the user chooses a document type and a font, and the report shows missing non-breaking spaces (check 1) and wrong spacing (check 2).
 
@@ -222,7 +222,7 @@ def run_checklist(doc: Document) -> list[Finding]                 # Task 4 adds 
 - **Later numbers in a reference:** in `clauses 4 and 5 time is`, the 5 also belongs to the reference. Before any other unit it is a quantity, as in `Section 4 and 30 days after`.
 - **Month or quantity:** `In May 30 days` is not a date.
 - **Percentages:** `this section 5% interest` is not a reference.
-- **Pronoun or article:** `A` or `I` is not a reference when one of the words listed above, such as `this` or `the`, comes before the keyword.
+- **Pronoun:** `I` is not a reference when one of the words listed above, such as `this` or `the`, comes before the keyword. `A` still is, as in `the Series A Preferred`.
 - **Labels in a reference:** a label is not a list number when it belongs to a bracketed reference, as in `paragraphs (a) and (b)`.
 - **Copyright:** `(c)` followed by a four-digit year is left alone.
 
@@ -231,6 +231,7 @@ def run_checklist(doc: Document) -> list[Finding]                 # Task 4 adds 
 | Should change | Becomes |
 |---|---|
 | `See Section 4 below.` | `See Section°4 below.` |
+| `the Series A Preferred` | `the Series°A Preferred` |
 | `SECTION 4`, `Schedule B`, `Article IV` | `SECTION°4`, `Schedule°B`, `Article°IV` |
 | `Sections 4 and 5` | `Sections°4 and 5` |
 | `under paragraph (a) the Supplier` | `under paragraph°(a) the Supplier` |
@@ -265,7 +266,7 @@ def run_checklist(doc: Document) -> list[Finding]                 # Task 4 adds 
 | `Section⇥4`, `(a)⇥the Supplier` | A tab, not a space |
 | `(c) 2026 Acme` | Copyright notice |
 
-- [ ] **1. Write the failing tests.** One parametrised test per table, using a small test helper that applies the edits to the text. Every row is a case, and each "should not change" row expects `suggest(text) == []`. Add:
+- [x] **1. Write the failing tests.** One parametrised test per table, using a small test helper that applies the edits to the text. Every row is a case, and each "should not change" row expects `suggest(text) == []`. Add:
 
 | Test | Checks |
 |---|---|
@@ -275,10 +276,10 @@ def run_checklist(doc: Document) -> list[Finding]                 # Task 4 adds 
 | `test_new_checks_need_choices` (`test_workflow.py`) | `within 30 days` gives a finding with choices, and none without |
 | `test_new_checks_appear_in_the_run_log` (`test_run_logging.py`) | The log counts the new skill with choices, and does not list it without |
 
-- [ ] **2. Run** `pytest -q tests/test_spacing_rules.py`. Expected: fail, because the module does not exist.
-- [ ] **3. Implement.** The `rules` node adds `run_checklist(...)` when there are choices. `build_run_log` adds `CHECKLIST_SKILLS` in the same case.
-- [ ] **4. Run the full suite.** Expected: all pass. The evaluation test and `test_every_rule_quote_is_in_its_paragraph` pass unedited.
-- [ ] **5. Commit** `feat: suggest non-breaking spaces`.
+- [x] **2. Run** `pytest -q tests/test_spacing_rules.py`. Expected: fail, because the module does not exist.
+- [x] **3. Implement.** The `rules` node adds `run_checklist(...)` when there are choices. `build_run_log` adds `CHECKLIST_SKILLS` in the same case.
+- [x] **4. Run the full suite.** Expected: all pass. The evaluation test and `test_every_rule_quote_is_in_its_paragraph` pass unedited.
+- [x] **5. Commit** `feat: suggest non-breaking spaces`.
 
 ### Task 4: Check 2, spacing
 
@@ -392,6 +393,7 @@ Decimals, times and web addresses contain no spaces, so they are never touched.
 - A sentence ending in an abbreviation or a single letter, such as `Schedule B. The fee`, is not corrected for US documents. Missing one is safer than a wrong suggestion.
 - `In March 12 people attended` is wrongly suggested as `March°12`. A person can reject it in step 2.
 - `the 5th day` and `the 1st time` are not changed. Only a plain number counts before a unit.
+- `conditions (a) and (b) are met` is suggested as `(a)°and (b)°are`, because the labels look like list numbers.
 - `send Schedule 30 days before` is read as a reference to Schedule 30, because nothing shows that it is an ordinary noun.
 - The font finding still advises clearing direct formatting, which does not help when the Normal style itself has the wrong font. Changing the wording would change the saved evaluation findings, so it waits for step 3.
 - A finding does not store its position. `SpaceEdit` has it, and step 2 will need to save it.
@@ -407,4 +409,5 @@ Given on 26 December 2026, before Task 3.
 
 ## Problems we hit
 
-None yet.
+- **Task 3:** trying the finished check on harder text showed that `(a)(i) the Supplier` and `the Series A Preferred` were missed. Both now have tests. The second came from an exception in this plan that was too broad.
+- **Task 3:** a paragraph of 50,000 words took several seconds. Each rule now looks at the cheaper side of the gap first, which brings it to about a third of a second.
