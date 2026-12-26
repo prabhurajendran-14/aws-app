@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 Spec: [../specs/smart-checklist.md](../specs/smart-checklist.md) (approved 26 December 2026)
-Status: All five tasks are built and approved, with a last round of small fixes. The pull request waits for the owner.
+Status: Built and merged. Build step 2 is planned in [smart-checklist-step-2.md](smart-checklist-step-2.md).
 
 **Goal:** the user chooses a document type and a font, and the report shows missing non-breaking spaces (check 1) and wrong spacing (check 2).
 

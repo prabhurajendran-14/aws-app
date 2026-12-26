@@ -1,7 +1,7 @@
 # Smart checklist with approved fixes
 
 Status: Approved
-Approved by and date: project owner, 26 December 2026. The owner extended sections 3 and 4 the same day.
+Approved by and date: project owner, 26 December 2026. The owner extended sections 3 and 4 the same day, then approved the review screen, typed replacements, a stricter "Same words" check and the two answers for a flag (sections 2 and 5 to 10).
 
 ## The problem
 
@@ -32,7 +32,7 @@ The font and size are worked out the way Word does it: formatting by hand, then 
 
 ### 2. Run the checklist on the body text
 
-**Fix** means the app suggests a correction and a person approves it. **Flag** means the app shows the problem and a person corrects it in Word.
+**Fix** means the app suggests a correction and a person approves it. **Flag** means the app shows the problem and a person corrects it in Word. For the three AI checks, the person can also type the correction in the app (section 5).
 
 | # | Check | Action | State |
 |---|---|---|---|
@@ -47,9 +47,9 @@ The font and size are worked out the way Word does it: formatting by hand, then 
 | 9 | Headings stay with the text below them | Fix | New |
 | 10 | Clause numbers in order | Flag | Exists |
 | 11 | Tracked changes, comments or highlighting left in | Flag | Exists |
-| 12 | Defined terms consistent (AI) | Flag | Exists |
-| 13 | Cross-references correct (AI) | Flag | Exists |
-| 14 | Party names consistent (AI) | Flag | Exists |
+| 12 | Defined terms consistent (AI) | Flag, or type a replacement | Exists as a flag |
+| 13 | Cross-references correct (AI) | Flag, or type a replacement | Exists as a flag |
+| 14 | Party names consistent (AI) | Flag, or type a replacement | Exists as a flag |
 
 A bold paragraph that contains a web address is not reported by check 8.
 
@@ -111,21 +111,31 @@ These apply to body text only, not to headings.
 - The user can untick any fix before confirming.
 - Accept all never touches flagged items, because each one needs a decision.
 
+**Typing a replacement.** For defined terms, cross-references and party names, the user can type new text for the highlighted words.
+
+- It counts as an approved change, and can be undone like any other.
+- Only the highlighted words can be replaced. The user cannot edit anything else.
+- The new text keeps the formatting of the words it replaces.
+- The app sets the spaces in the new text by the rules for the document type, and shows the final text before the user confirms.
+- The new text cannot be empty, and has at most 500 characters.
+
+**Marking a flag.** The user can mark any flag as **correct in Word**, a real problem to correct there, or as **not a problem**.
+
 ### 6. Let the user undo at any time
 
 - The uploaded file is never changed. The app saves the list of decisions, and builds the corrected document from the original plus the accepted fixes.
-- **Undo** on any accepted fix, in any order, without affecting the others.
+- **Undo** on any accepted fix or typed replacement, in any order, without affecting the others.
 - **Undo all** for one check, or for the whole document.
 - Undo still works after a refresh or after closing the page, until the document is deleted (see How long documents are kept).
 - A file already downloaded does not change. The user downloads a new copy after an undo.
-- The history records each accept, reject and undo, with the reviewer's name and the time.
+- The history records each accept, reject, typed replacement, marked flag and undo, with the reviewer's name and the time.
 
 ### 7. Check each fix before offering it
 
 The app tries every fix on a temporary copy first. It is offered only if both checks pass:
 
 1. **Right place.** The text to change is still exactly where the finding says it is.
-2. **Only the intended change.** Nothing changes except the spaces, quote marks or formatting that the rule covers. No word, number or other punctuation changes.
+2. **Only the intended change.** Nothing changes except the spaces, quote marks or formatting that the rule covers. No word, number or other punctuation changes. For a typed replacement, nothing changes outside the highlighted words.
 
 If either fails, the item becomes a Flag with the reason, so a person looks at it.
 
@@ -133,11 +143,11 @@ If either fails, the item becomes a Flag with the reason, so a person looks at i
 
 After the fixes are applied, the corrected copy must pass three checks:
 
-1. **Same words.** Ignoring spaces and quote style, its text is identical to the original.
+1. **Same words.** Its text is identical to the original, except for the changes the user typed. Spaces and quote marks may differ only where an accepted fix changed them.
 2. **Same document.** It opens, has the same number of paragraphs and tables, and keeps bold, italics and other formatting that no fix was meant to change.
 3. **Checklist again.** The rule checks run on the new copy. Every accepted fix is gone from the results, and no new problem has appeared.
 
-If any check fails, the download is blocked and the app names the check and the fix involved. The user can undo that fix and try again.
+If any check fails, the download is blocked and the app names the check and the fix involved. For "Same words" it gives the place, the original text, the new text and the fix that caused it. The user can undo that fix and try again.
 
 ### 9. Show whether the document is ready
 
@@ -147,7 +157,14 @@ If any check fails, the download is blocked and the app names the check and the 
 | **Draft** | All three checks passed, but some items are still undecided or a check could not run. Can be downloaded, and the app lists what is left |
 | **Blocked** | One of the three checks failed. Cannot be downloaded |
 
-A flag is decided when a person marks it as a real problem to correct in Word, or as not a problem. The final summary lists the real ones still to correct.
+A flag is decided when a person marks it "correct in Word" or "not a problem", or types a replacement. The final summary lists the ones still to correct in Word.
+
+### 10. Show the document on the review screen
+
+- The document text is in the centre, with every finding highlighted.
+- The API returns every paragraph in order, and the findings with their positions.
+- Where the document has a table, the screen shows a placeholder.
+- The text can be read but not edited, except by typing a replacement as described in section 5.
 
 ## What it won't do
 
@@ -163,6 +180,7 @@ Left for future development:
 
 - Page numbers, margins, section breaks, table of contents and the order of definitions
 - Correcting flagged items automatically
+- Editing any other text in the app
 - Accepting or rejecting tracked changes
 
 ## How we will know it works
@@ -176,6 +194,9 @@ Left for future development:
 - A deliberately broken fix that changes a word is caught before it is offered, and again before the download.
 - Two fixes in the same place, such as `Dr. Smith`, do not damage each other.
 - A document with undecided items shows Draft, never Ready.
+- A typed replacement changes only the highlighted words, keeps their formatting, and can be undone.
+- Bold, links and tracked changes survive a fix that crosses them.
+- The review data holds every paragraph in order, with a placeholder for each table.
 - The original file is identical before and after.
 - After deletion, no document text or file name is left in storage, the database or the logs.
 - The existing tests still pass, and the evaluation results for the existing checks do not get worse.
@@ -187,7 +208,7 @@ Left for future development:
 
 ### How long documents are kept
 
-- The uploaded file, the corrected copy and any text quoted from them are deleted automatically about 24 hours after upload.
+- The uploaded file, the corrected copy, any text quoted from them and any text the user typed are deleted automatically about 24 hours after upload.
 - **Delete now** removes them straight away.
 - The upload page says this before the user chooses a file.
 - Only information without document text is kept: the date, the number of findings per check, the decisions, the cost and the time taken. The file name is removed too.
@@ -199,8 +220,10 @@ Left for future development:
 Each step is its own pull request.
 
 1. The two choices, plus checks 1 and 2.
-2. Accept, reject, accept all, undo, the safety checks, and the corrected download.
+2. The review data, accept, reject, accept all, typed replacements, undo, the safety checks, and the corrected download.
 3. Font as a fix, then checks 3, 6, 7 and 9.
+
+Deleting documents (see How long documents are kept) is a small pull request of its own, straight after step 2. Until it is merged, the app keeps uploaded files and must not be put online.
 
 ## Questions
 
