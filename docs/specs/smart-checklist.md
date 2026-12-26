@@ -26,6 +26,8 @@ The advice on a wrong font depends on the cause:
 - The paragraph's style or a character style has the wrong font or size: the style is named with the chosen font, as in "Change the Normal style to Times New Roman 12 pt."
 - All of these that apply.
 
+A font name that is a CSS word, such as "inherit" or "initial", is not a real font. The finding says "This text has no real font name, probably because it was pasted from a web page", with the same advice.
+
 The font and size are worked out the way Word does it: formatting by hand, then the character style, then the paragraph style and the styles it is based on, then the document defaults. Theme fonts count at every level.
 
 ### 2. Run the checklist on the body text

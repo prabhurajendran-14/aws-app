@@ -495,6 +495,12 @@ Added on the same day, after a test showed that a document whose font comes only
 - [x] Styles that are based on each other no longer make the parser run for ever.
 - [x] The parsed text and every rule finding on the 40 samples are the same before and after. The test documents were compared, not scored.
 
+### Fixes after testing with a file saved by Word
+
+Asked for by the owner on 26 December 2026. One commit each, tested with made-up text.
+
+- [x] **1. CSS words as font names.** `inherit`, `initial` and similar words, and general names such as `sans-serif`, are reported as text without a real font name. The advice does not change.
+
 ## Known limits after this step
 
 - A US sentence ending in a listed abbreviation or a single letter, such as `Schedule B. The fee`, is not corrected. For the same reason `signed by J.··Smith` is not reduced to one space in a US document. Missing one is safer than a wrong suggestion.
