@@ -335,6 +335,13 @@ SPACING_EXAMPLES = [
     ("Acme Ltd.···The Supplier", "Acme Ltd.·The Supplier", "Acme Ltd.·The Supplier"),
     ("Schedule°B.··The fee", "Schedule°B.··The fee", "Schedule°B.·The fee"),
     ("5 p.m.··The meeting", "5 p.m.··The meeting", "5 p.m.·The meeting"),
+    # ordinary and non-breaking spaces mixed count as a run of spaces
+    ("sold worldwide.°·We ship", "sold worldwide.°·We ship", "sold worldwide.·We ship"),
+    ("sold worldwide.·°We ship", "sold worldwide.·°We ship", "sold worldwide.·We ship"),
+    ("sold worldwide.·°·We ship", "sold worldwide.··We ship", "sold worldwide.·We ship"),
+    ("the°·fee", "the·fee", "the·fee"),
+    ("e.g.°·this", "e.g.·this", "e.g.·this"),
+    ("1.°·The Supplier", "1.·The Supplier", "1.·The Supplier"),
     # next to a tab or line break
     ("The··fee.··\nThe··term", "The·fee.··\nThe·term", "The·fee.··\nThe·term"),
 ]
@@ -429,6 +436,10 @@ SPACING_LEFT_ALONE = [
     "The fee··",
     "The fee··\tis",
     "due.°The",  # someone put the non-breaking space there on purpose
+    "the°fee",
+    "the°°fee",  # nothing ordinary in it, so it is no mix
+    "°·The fee",
+    "It ends.°·",
     "",
     "···",
 ]
@@ -443,6 +454,8 @@ def test_spacing_is_left_alone(text, document_type):
 @pytest.mark.parametrize("text, corrected", [
     ("Section··4", "Section°4"),
     ("Dr.··Smith", "Dr.°Smith"),
+    ("Section°·4", "Section°4"),
+    ("within 30·°days", "within 30°days"),
     ("30··business days", "30°business days"),
     ("condition (a)··is met", "condition (a)°is met"),
 ])

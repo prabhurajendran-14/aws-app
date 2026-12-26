@@ -86,8 +86,8 @@ def suggest(text: str, document_type: DocumentType) -> list[SpaceEdit]:
             continue  # the end of a line or paragraph, or a tab
         if start == 0 or text[start - 1] == "\n":
             continue  # an indent made with spaces
-        if NBSP in text[start:end]:
-            continue  # someone chose a non-breaking space
+        if " " not in text[start:end]:
+            continue  # only non-breaking spaces, so someone chose them
         allowed = us_spaces(left, right) if document_type == "us" else ONE
         if end - start not in allowed and not keeps_together(left, right):
             edits.append(SpaceEdit(start, end, " " * allowed[0]))

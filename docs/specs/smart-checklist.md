@@ -93,6 +93,7 @@ These apply to body text only, not to headings.
 - **European, financial or marketing:** one space.
 - When a blank of underscores directly follows a colon, as in "By: ____ (the Supplier)", US documents have one space.
 - Any other run of two or more spaces becomes one.
+- A gap that mixes ordinary and non-breaking spaces counts as a run of spaces. A single non-breaking space is left alone.
 - Abbreviations, initials, decimals, times and web addresses do not end a sentence, as in "e.g. this", "No. 5", "J. Smith", "Acme Ltd. shall", "10:30" and "4.2".
 - Some text can be read both ways in a US document, such as "Acme Ltd. The Supplier" or "Schedule B. The fee". One space and two spaces are both accepted there.
 - Tabs, line breaks, spaces at the start of a line or paragraph and spaces at the end of a line or paragraph are left alone.
