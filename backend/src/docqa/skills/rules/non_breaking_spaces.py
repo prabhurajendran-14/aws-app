@@ -38,9 +38,9 @@ STARTS_PRONOUN = re.compile(r"I(?!\w)")
 IN_FIRST_REFERENCE = re.compile(rf"(?P<noun>{KEYWORD}){GAP}{REFERENCE}\Z")
 IN_LATER_REFERENCE = re.compile(rf"{KEYWORD}{GAP}{REFERENCE}(?:{SEPARATOR}{REFERENCE})+\Z")
 
-# --- Numbers and units: 30 days, thirty (30) days ---------------------------------
+# --- Numbers and units: 30 days, thirty (30) days, 30 business days ----------------
 
-PERIOD = r"(?i:days?|weeks?|months?|years?|hours?)"
+PERIOD = rf"(?i:(?:(?:business|calendar|working){GAP})?days?|weeks?|months?|years?|hours?)"
 UNIT = rf"(?:{PERIOD}|(?i:million|billion)|times?)\b"  # "5 Times Square" is a place
 # Always a quantity, even after a keyword: send Schedule 30 days before.
 PERIOD_QUANTITY = re.compile(rf"\d[\d,.]*{GAP}(?:{PERIOD}|times)\b")
@@ -122,9 +122,7 @@ def is_list_number(left: str, right: str) -> bool:
         return True
     if not AFTER_LETTER_LABEL.search(left):
         return False
-    if left.endswith("(c)") and COPYRIGHT_YEAR.match(right):
-        return False
-    return not IN_FIRST_REFERENCE.search(left)  # paragraph (a) the Supplier
+    return not (left.endswith("(c)") and COPYRIGHT_YEAR.match(right))
 
 
 def keeps_together(left: str, right: str) -> bool:

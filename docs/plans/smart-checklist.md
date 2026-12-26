@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 Spec: [../specs/smart-checklist.md](../specs/smart-checklist.md) (approved 26 December 2026)
-Status: Tasks 1 to 3 are built, with the changes the owner asked for after Task 3. Tasks 4 and 5 wait for the owner's go-ahead.
+Status: Tasks 1 to 3 are built and approved, with the changes the owner asked for after Task 3. Task 5 waits for the owner's go-ahead.
 
 **Goal:** the user chooses a document type and a font, and the report shows missing non-breaking spaces (check 1) and wrong spacing (check 2).
 
@@ -213,17 +213,17 @@ def run_checklist(doc: Document) -> list[Finding]                 # Task 4 adds 
 | Name | `Mr.`, `Mrs.`, `Ms.`, `Dr.` | A letter |
 | Name without a full stop | `Mr`, `Mrs`, `Ms`, `Dr` | A capital letter |
 | List number | A bracketed letter or Roman numeral. A bracketed digit counts only at the start, or after `:` `;` `,` `.` `and` `or` | Any text |
-| Number and unit | Digits, with or without brackets, that are not part of a reference | `day`, `week`, `month`, `year`, `hour` and their plurals, `million` or `billion`, in any case. `time` or `times`, in lower case only |
+| Number and unit | Digits, with or without brackets, that are not part of a reference | `day`, `week`, `month`, `year`, `hour` and their plurals, `business`, `working` or `calendar` followed by `day` or `days`, `million` or `billion`, in any case. `time` or `times`, in lower case only |
 
 **Exceptions**
 - **Reference or quantity:** a number straight after a keyword belongs to the reference, so `clause 5 time` gives `clause°5` and nothing else. There are two exceptions:
-  - A day, week, month, year or hour (or the plural), or `times`, follows the number. It is then always a quantity, as in `send Schedule 30 days before`.
-  - `million`, `billion`, `minute(s)`, `business`, `calendar` or `working` follows the number, and the keyword is an ordinary noun: it is plural, or comes after `the`, `this`, `that`, `a`, `an`, `each`, `every`, `any`, `such`, `its`, `their`, `our` or `your`. The last four of these words never get a non-breaking space themselves.
+  - A day, week, month, year or hour (or the plural), business, working or calendar days, or `times`, follows the number. It is then always a quantity, as in `send Schedule 30 days before`.
+  - `million`, `billion`, `minute(s)`, `business`, `calendar` or `working` follows the number, and the keyword is an ordinary noun: it is plural, or comes after `the`, `this`, `that`, `a`, `an`, `each`, `every`, `any`, `such`, `its`, `their`, `our` or `your`. `minute(s)` never gets a non-breaking space itself, and `business`, `calendar` and `working` get one only before `day` or `days`.
 - **Later numbers in a reference:** in `clauses 4 and 5 time is`, the 5 also belongs to the reference. Before any other unit it is a quantity, as in `Section 4 and 30 days after`.
 - **Month or quantity:** `In May 30 days` is not a date.
 - **Percentages:** `this section 5% interest` is not a reference.
 - **Pronoun:** `I` is not a reference when one of the words listed above, such as `this` or `the`, comes before the keyword. `A` still is, as in `the Series A Preferred`.
-- **Labels that name items:** a label is not a list number when it belongs to a reference, as in `paragraph (a)`, or to a series, as in `(a) and (b)`, `(a) or (b)` and `(a) to (c)`.
+- **Joined labels:** there is no change after a label in a series, as in `(a) and (b)`, `(a) or (b)` and `(a) to (c)`. A single label keeps the space after it, also after a word such as `condition` or `paragraph`.
 - **Copyright:** `(c)` followed by a four-digit year is left alone.
 
 **Example text.** `°` is a non-breaking space, `·` an ordinary space where the count matters, and `⇥` a tab.
@@ -234,7 +234,9 @@ def run_checklist(doc: Document) -> list[Finding]                 # Task 4 adds 
 | `the Series A Preferred` | `the Series°A Preferred` |
 | `SECTION 4`, `Schedule B`, `Article IV` | `SECTION°4`, `Schedule°B`, `Article°IV` |
 | `Sections 4 and 5` | `Sections°4 and 5` |
-| `under paragraph (a) the Supplier` | `under paragraph°(a) the Supplier` |
+| `under paragraph (a) the Supplier` | `under paragraph°(a)°the Supplier` |
+| `condition (a) is met`, `item (b) applies` | `condition (a)°is met`, `item (b)°applies` |
+| `paragraph (c) sets out` | `paragraph°(c)°sets out` |
 | `on January 5, 2026`, `January 5th` | `on January°5, 2026`, `January°5th` |
 | `on 5 January 2026`, `5th January`, `31 May` | `on 5°January 2026`, `5th°January`, `31°May` |
 | `Dr. Smith and Mrs. de Souza` | `Dr.°Smith and Mrs.°de Souza` |
@@ -249,6 +251,8 @@ def run_checklist(doc: Document) -> list[Finding]                 # Task 4 adds 
 | `the Supplier may 5 times a year` | `the Supplier may 5°times a year`. The space before `5` stays |
 | `send the schedule 30 days before` | `send the schedule 30°days before` |
 | `send Schedule 30 days before` | `send Schedule 30°days before` |
+| `30 business days`, `thirty (30) business days` | `30°business days`, `thirty (30)°business days` |
+| `send Schedule 30 business days before` | `send Schedule 30°business days before` |
 | `clause 5 time is of the essence` | `clause°5 time is of the essence` |
 | `paragraphs (a) to (c)` | `paragraphs°(a) to (c)` |
 | `clauses 4 and 5 time is` | `clauses°4 and 5 time is` |
@@ -266,8 +270,9 @@ def run_checklist(doc: Document) -> list[Finding]                 # Task 4 adds 
 | `10 minutes` | Not on the owner's list |
 | `the Mr and Mrs titles`, `a Dr will attend` | No capitalised name follows |
 | `two (2) copies` | Not a list number |
-| `conditions (a) and (b) are met`, `(a) or (b)` | They name items and do not start one |
-| `thirty days`, `30-day`, `30 calendar days` | No digit and space directly before "days" |
+| `conditions (a) and (b) are met`, `(a) or (b)` | Joined labels |
+| `thirty days`, `30-day`, `thirty business days` | No digit and space before the unit |
+| `30 business meetings` | Only business days count |
 | `Section⇥4`, `(a)⇥the Supplier` | A tab, not a space |
 | `(c) 2026 Acme` | Copyright notice |
 
@@ -296,6 +301,13 @@ Asked for by the owner on 26 December 2026.
 - [x] **2. Grouping.** `storage.run_report` returns `font_groups`, a list of `summary`, `count` and `findings`. One group covers one wrong font and size, for example "12 paragraphs: Body text is in Arial 10.0 pt; house style is Calibri 11 pt." The separate findings also stay in `report`, unchanged. The Streamlit report shows each group as one line that opens.
 
 The grouping happens when a report is read, not when a document is checked. `Finding` and the evaluation are not affected.
+
+### After Task 3: single labels and business days
+
+Asked for by the owner on 26 December 2026, when approving Task 3.
+
+- [x] **1. Single labels.** `condition (a)`, `item (b)` and `paragraph°(c)` keep a non-breaking space after the bracket. Joined labels stay as they were.
+- [x] **2. Business, working and calendar days.** The space after the number is non-breaking. The space before "days" stays ordinary.
 
 ### Task 4: Check 2, spacing
 
@@ -408,9 +420,7 @@ Decimals, times and web addresses contain no spaces, so they are never touched.
 
 - A sentence ending in an abbreviation or a single letter, such as `Schedule B. The fee`, is not corrected for US documents. Missing one is safer than a wrong suggestion.
 - `the 5th day` and `the 1st time` are not changed. Only a plain number counts before a unit.
-- `condition (a) is met` is suggested as `(a)°is`. A single label looks the same as a list number, as in `anyone who (a) is a resident`.
 - `under clause 5 days means` is suggested as `5°days`, because days after a number always count as a quantity.
-- `send Schedule 30 business days before` is read as a reference to Schedule 30.
 - The font finding still advises clearing direct formatting, which does not help when the Normal style itself has the wrong font. Changing the wording would change the saved evaluation findings, so it waits for step 3.
 - A finding does not store its position. `SpaceEdit` has it, and step 2 will need to save it.
 

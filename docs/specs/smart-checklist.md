@@ -53,10 +53,11 @@ In the examples, `°` stands for a non-breaking space.
 | Between a month and a day (1 to 31), in either order | `January°5`, `5°January`, `5th°January` |
 | After Mr., Mrs., Ms. and Dr. | `Dr.°Smith` |
 | After Mr, Mrs, Ms and Dr without a full stop, when a capitalised name follows | `Mr°Smith` |
-| After a list number inside a paragraph | `(a)°the Supplier` |
+| After a single bracketed label, including after a word such as condition, item, paragraph or clause | `(a)°the Supplier`, `condition (a)°is met`, `paragraph°(c)°sets out` |
 | Between a number and day, week, month, year, hour or time, or their plurals | `30°days`, `2°weeks`, `24°hours` |
+| Between a number and business days, working days or calendar days | `30°business days` |
 | Between a number and million or billion | `$25°billion` |
-| The same when the number is in brackets | `thirty (30)°days`, `five (5)°years` |
+| The same when the number is in brackets | `thirty (30)°days`, `five (5)°years`, `thirty (30)°business days` |
 
 No change is suggested where the word is used normally, such as "this section explains".
 
@@ -64,8 +65,8 @@ No change is suggested where the word is used normally, such as "this section ex
 - Any number from 1 to 31 after a month counts as a day, so "In March 12 people attended" becomes "In March°12 people attended".
 - A year is not a day. "January 2026" and "2026 January" are not changed.
 - A number that belongs to a reference is not a quantity. "Clause 5 time is of the essence" becomes "Clause°5 time is of the essence".
-- When days, weeks, months, years, hours or "times" follow the number, it is a quantity. "Send Schedule 30 days before" becomes "send Schedule 30°days before".
-- A bracketed letter or number that names an item does not start one. Nothing changes after the brackets in "conditions (a) and (b) are met", "(a) or (b)" and "paragraphs (a) to (c)".
+- When days, weeks, months, years, hours or "times" follow the number, it is a quantity. "Send Schedule 30 days before" becomes "send Schedule 30°days before", and "send Schedule 30 business days before" becomes "send Schedule 30°business days before".
+- Labels joined by "and", "or" or "to" are left alone. Nothing changes after the brackets in "conditions (a) and (b) are met", "(a) or (b)" and "paragraphs (a) to (c)".
 - A number means digits. "Thirty days" is not changed.
 - "Time" and "times" count in lower case only. "5 Times Square" is not changed.
 - "May" is a month only when it is used as one. "The Supplier may 5 times a year" becomes "the Supplier may 5°times a year", and the space before the 5 stays as it is.
