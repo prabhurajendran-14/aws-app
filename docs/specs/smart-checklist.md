@@ -38,13 +38,13 @@ The font and size are worked out the way Word does it: formatting by hand, then 
 |---|---|---|---|
 | 1 | Non-breaking spaces | Fix | New |
 | 2 | Spacing between sentences and words | Fix | New |
-| 3 | Quotes all curly or all straight | Fix | New |
+| 3 | Quotes all curly or all straight | Fix | Later, once the app is live |
 | 4 | Placeholders left in | Flag | Exists |
 | 5 | Font and size | Fix | Exists as a flag, with one fixed font |
-| 6 | Same justification throughout | Flag | New |
-| 7 | Hard page breaks | Flag | New |
+| 6 | Same justification throughout | Flag | Later, once the app is live |
+| 7 | Hard page breaks | Flag | Later, once the app is live |
 | 8 | Real heading styles used | Flag | Exists |
-| 9 | Headings stay with the text below them | Fix | New |
+| 9 | Headings stay with the text below them | Fix | Later, once the app is live |
 | 10 | Clause numbers in order | Flag | Exists |
 | 11 | Tracked changes, comments or highlighting left in | Flag | Exists |
 | 12 | Defined terms consistent (AI) | Flag, or type a replacement | Exists as a flag |
@@ -102,6 +102,14 @@ These apply to body text only, not to headings.
 
 - Every finding from checks 1 and 2 keeps its exact start and end position in the paragraph text, and the exact replacement. The same mistake twice in a paragraph gives two findings with different positions.
 
+### Rules for the font fix
+
+- One fix covers one paragraph. It sets the chosen font and size on all the wrong text in it, and changes nothing else. Bold, links and other formatting stay.
+- The font is set on the text itself. The styles in the document are not changed.
+- Bold lines that look like headings count as body text, so they are fixed too and stay bold.
+- Text in a symbol font, such as a Wingdings tick, is not reported and not changed.
+- The whole paragraph stays a flag, with the reason, if it has tracked changes, or if any of its wrong text is in an automatic cross-reference or another part that the app cannot change. The user can mark it "correct in Word".
+
 ### 5. Let the user approve fixes one by one or together
 
 - The user downloads a corrected `.docx` built from the fixes they accept.
@@ -109,7 +117,7 @@ These apply to body text only, not to headings.
 - **Accept all** for one check.
 - **Accept all fixes** for the whole document. The app first shows how many fixes each check will make and asks for confirmation.
 - The user can untick any fix before confirming.
-- Accept all never touches flagged items, because each one needs a decision.
+- Accept all never touches flagged items, because each one needs a decision. A paragraph that cannot be fixed is skipped, and the rest are still fixed.
 
 **Typing a replacement.** For defined terms, cross-references and party names, the user can type new text for the highlighted words.
 
@@ -174,6 +182,11 @@ These are not checked in this version, and every report says so:
 - Font and spacing in headings
 - Paragraphs whose font could not be read, with their number
 
+Known limits of the font fix:
+
+- Automatic list numbers and bullets keep their old font, because Word takes it from the paragraph mark or the list and not from the text. After a fix, "1." can be in the old font next to text in the new one.
+- New text typed in Word later can still get the old font, because the styles are not changed.
+
 The report also names each AI check that did not run, with the reason. This list does not change the status of the report.
 
 Left for future development:
@@ -222,9 +235,10 @@ Each step is its own pull request.
 
 1. The two choices, plus checks 1 and 2.
 2. The review data, accept, reject, accept all, typed replacements, undo, the safety checks, and the corrected download.
-3. Font as a fix, then checks 3, 6, 7 and 9.
+3. Font and size as a fix (check 5).
+4. Once the app is live: quotes, justification, page breaks and headings (checks 3, 6, 7 and 9). The owner moved these on 26 December 2026, to keep the proof of concept small.
 
-Deleting documents (see How long documents are kept) is a small pull request of its own, straight after step 2. Until it is merged, the app keeps uploaded files and must not be put online.
+Deleting documents (see How long documents are kept) comes with the S3 and DynamoDB work, after step 3 and before the app is live. The owner decided this on 26 December 2026. Until it is merged, the app keeps uploaded files and must not be put online.
 
 ## Questions
 
