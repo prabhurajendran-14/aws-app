@@ -106,6 +106,7 @@ These apply to body text only, not to headings.
 
 - One fix covers one paragraph. It sets the chosen font and size on all the wrong text in it, and changes nothing else. Bold, links and other formatting stay.
 - The font is set on the text itself. The styles in the document are not changed.
+- A fix says what it will set, such as "Set the wrong text in this paragraph to Arial 10 pt." A flag keeps the advice from section 1, for correcting it in Word.
 - Bold lines that look like headings count as body text, so they are fixed too and stay bold.
 - Text in a symbol font, such as a Wingdings tick, is not reported and not changed.
 - The whole paragraph stays a flag, with the reason, if it has tracked changes, or if any of its wrong text is in an automatic cross-reference or another part that the app cannot change. The user can mark it "correct in Word".

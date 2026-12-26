@@ -141,7 +141,7 @@ def test_positions_work_in_javascript(api):
 def test_position_of_a_problem_works_in_javascript(api, monkeypatch):
     api.start(paragraph(run("🙂 See Section 4")))
     api.decide("accept", *api.ids("accept"))
-    monkeypatch.setattr("docqa.review.service.corrected_docx", lambda original, edits: original)
+    monkeypatch.setattr("docqa.review.service.corrected_docx", lambda original, edits, fonts: original)
     [problem] = api.http.get(f"{api.run}/result").json()["problems"]
     assert javascript_slice(problem["original_text"], problem["start"], problem["end"]) == " "
     assert (problem["start"], problem["end"]) == (14, 15)
@@ -162,7 +162,7 @@ def test_blocked_download_says_why(api, monkeypatch):
     api.start(paragraph(run(f"{SECRET} See Section 4")))
     [fix] = api.ids("accept")
     api.decide("accept", fix)
-    monkeypatch.setattr("docqa.review.service.corrected_docx", lambda original, edits: docx_with(
+    monkeypatch.setattr("docqa.review.service.corrected_docx", lambda original, edits, fonts: docx_with(
         paragraph(run(f"{SECRET} See Sectionx4"))))
     blocked = api.http.get(f"{api.run}/corrected")
     says(blocked, 409, "The download is blocked, because a safety check failed")
@@ -334,3 +334,16 @@ def test_answers_are_described_in_the_api_documentation(api):
     assert "Review" in answer("get", "review") and "Review" in answer("post", "decisions")
     assert "Result" in answer("get", "result") and "HistoryEntry" in answer("get", "history")
     assert "ErrorMessage" in answer("post", "decisions", "409") and "ErrorMessage" in answer("get", "review", "404")
+
+
+def test_font_fix_through_the_api(api):
+    review = api.start(paragraph(run("The fee is "), run("due", bold=True)), font="arial_10")
+    assert review["fixes_per_check"] == {"font_and_size": 1}
+    [fix] = review["findings"]
+    assert (fix["kind"], fix["after"]) == ("fix", fix["quote"])
+    assert api.decide("accept", fix["id"]).status_code == 200
+    download = api.http.get(f"{api.run}/corrected")
+    assert download.status_code == 200
+    [p] = Document(io.BytesIO(download.content)).paragraphs
+    assert [(r.text, r.font.name, r.font.size.pt, r.bold) for r in p.runs] == [
+        ("The fee is ", "Arial", 10, None), ("due", "Arial", 10, True)]

@@ -54,7 +54,9 @@ def main(argv: Sequence[str] | None = None) -> None:
             conn.close()
 
     for fix in fixes:
-        print(f"  paragraph {fix.paragraph_index:>2}  {fix.quote!r} -> {fix.after!r}")
+        # A font fix changes no words, so its sentence says more than the text before and after.
+        change = f": {fix.suggested_fix}" if fix.after == fix.quote else f" -> {fix.after!r}"
+        print(f"  paragraph {fix.paragraph_index:>2}  {fix.quote!r}{change}")
     print(f"Accepted {len(fixes)} fixes. Result: {result.result}, {len(result.undecided)} items without a decision.")
     for problem in result.problems:
         print(f"  {problem.check}: {problem.message}")

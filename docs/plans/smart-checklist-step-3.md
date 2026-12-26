@@ -162,7 +162,7 @@ def check_font(p, finding: SavedFinding, fix: FontFix, fields_open: int = 0) -> 
 
 **Files**
 - Modify: `review/service.py`, `scripts/correct_one.py`, `backend/tests/test_decisions.py`, `backend/tests/test_corrected_document.py`, `backend/tests/test_review_api.py`, `README.md`, `docs/decisions/README.md`
-- Create: `docs/decisions/0005-set-fonts-on-the-text.md`
+- Create: `docs/decisions/0006-set-fonts-on-the-text.md`
 
 **Consumes:** everything above.
 
@@ -187,7 +187,7 @@ def check_font(p, finding: SavedFinding, fix: FontFix, fields_open: int = 0) -> 
 
 - [ ] **2. Run them.** Expected: fail.
 - [ ] **3. Implement, then run the full suite.**
-- [ ] **4. Update the documents.** `README.md`: font is now a fix. Decision 0005: fonts are set on the text and not in the styles, what that costs, and that it adds one exception to 0004.
+- [ ] **4. Update the documents.** `README.md`: font is now a fix. Decision 0006: fonts are set on the text and not in the styles, what that costs, and that it adds one exception to 0004.
 - [ ] **5. Try it for real.** Run `correct_one.py` with `--font arial_10` on a made-up document with bold text, a link, a theme font, a Wingdings symbol and a tracked change. **The owner opens the result in Word**, because the tests cannot prove what Word shows.
 - [ ] **6. Commit** `feat: accept a font fix and download it`. Open the pull request only when the owner asks.
 

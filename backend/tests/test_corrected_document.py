@@ -10,7 +10,7 @@ from docx import Document
 from docx.oxml.ns import qn
 from docx.shared import Pt, RGBColor
 from review_setup import Checked
-from word_xml import docx_with, in_font, inserted, link, paragraph, real, run, save, show
+from word_xml import docx_with, field, in_font, inserted, link, paragraph, real, run, run_with, save, show
 
 from docqa.review import service
 from docqa.review.models import FontFix, HistoryEntry, TextEdit
@@ -67,6 +67,19 @@ def test_accept_all_on_a_sample(check, name, document_type):
     assert again.ids(action="accept") == []  # nothing left to fix
 
 
+@pytest.mark.parametrize("name", ["board_minutes_02", "engagement_letter_19", "services_agreement_06"])
+def test_accept_all_with_fonts_on_a_sample(check, name):
+    checked = check((DEV / f"{name}.docx").read_bytes(), font="arial_10", ai=None)
+    fixes = checked.ids(action="accept")
+    assert set(checked.ids("font_and_size", "accept")) <= set(fixes)
+    assert len(checked.ids("font_and_size", "accept")) > 3
+    checked.decide("accept", *fixes)
+    result, corrected = download(checked)
+    assert result.problems == []
+    again = check(corrected, font="arial_10", ai=None)
+    assert again.ids(action="accept") == []
+
+
 def test_accept_all_then_undo_all(check):
     original = docx_with(paragraph(*MIXED), paragraph(run("See  Section 4")))
     checked = check(original)
@@ -104,6 +117,94 @@ def test_fixes_next_to_each_other(check):
     checked.decide("accept", name)
     checked.decide("undo", label)
     assert shown(download(checked)[1]) == ["[Ask Dr.°Smith (a) the fee]"]
+
+
+def fonts_shown(data):
+    """The text and font of every run that has text, with bold marked."""
+    return [("B" if r.bold else "", r.text.replace("\u00a0", "°"), r.font.name, r.font.size and r.font.size.pt)
+            for p in Document(io.BytesIO(data)).paragraphs for r in p.runs if r.text]
+
+
+@pytest.mark.parametrize("undone", ["font_and_size", "spacing", "defined_terms"])
+def test_font_space_and_typed_fix_in_one_paragraph(check, undone):
+    checked = check(paragraph(in_font("Georgia", 9, "Pay  "), run("the Provider", bold=True),
+                              in_font("Georgia", 9, " now")), ai={"defined_terms": [(0, "the Provider")]})
+    [font], [space], [term] = (checked.ids(skill) for skill in ("font_and_size", "spacing", "defined_terms"))
+    ids = {"font_and_size": font, "spacing": space, "defined_terms": term}
+    checked.decide("accept", font)
+    checked.decide("accept", space)
+    checked.decide("replace", term, text="the Supplier")
+
+    def expected(without=None):
+        look = ("Georgia", 9) if without == "font_and_size" else ("Calibri", 11)
+        words = "the Provider" if without == "defined_terms" else "the Supplier"
+        return [("", "Pay  " if without == "spacing" else "Pay ", *look), ("B", words, None, None),
+                ("", " now", *look)]
+
+    result, corrected = download(checked)
+    assert (result.result, fonts_shown(corrected)) == ("ready", expected())
+    checked.decide("undo", ids[undone])
+    result, corrected = download(checked)
+    assert (result.result, fonts_shown(corrected)) == ("draft", expected(without=undone))
+    checked.decide("undo", *(id for skill, id in ids.items() if skill != undone))
+    assert download(checked)[1] == checked.data
+
+
+def test_typed_text_in_the_wrong_font_gets_the_right_one(check):
+    checked = check(paragraph(in_font("Georgia", 9, "Pay the Provider now")),
+                    ai={"defined_terms": [(0, "the Provider")]})
+    [font], [term] = checked.ids("font_and_size"), checked.ids("defined_terms")
+    checked.decide("replace", term, text="the Supplier")
+    checked.decide("accept", font)
+    assert fonts_shown(download(checked)[1]) == [("", "Pay the Supplier now", "Calibri", 11)]
+    checked.decide("undo", term)
+    assert fonts_shown(download(checked)[1]) == [("", "Pay the Provider now", "Calibri", 11)]
+    checked.decide("replace", term, text="the Supplier")
+    checked.decide("undo", font)
+    assert fonts_shown(download(checked)[1]) == [("", "Pay the Supplier now", "Georgia", 9)]
+
+
+def test_accept_all_skips_what_cannot_be_fixed(check):
+    checked = check(paragraph(in_font("Georgia", 9, "First")),
+                    paragraph(in_font("Georgia", 9, "Changed "), inserted(run("here"))),
+                    paragraph(in_font("Georgia", 9, "See "), field(in_font("Georgia", 9, "clause 4"))),
+                    paragraph(in_font("Georgia", 9, "Last")))
+    fonts = checked.ids("font_and_size")
+    assert checked.ids(action="accept") == [fonts[0], fonts[3]]
+    assert checked.review().fixes_per_check == {"font_and_size": 2}
+    checked.decide("accept", *checked.ids(action="accept"))
+    result, corrected = download(checked)
+    assert (result.result, result.problems) == ("draft", [])
+    assert [p.runs[0].font.name for p in Document(io.BytesIO(corrected)).paragraphs] == [
+        "Calibri", "Georgia", "Georgia", "Calibri"]
+    checked.decide("correct_in_word", fonts[1], fonts[2])
+    assert download(checked)[0].correct_in_word == [fonts[1], fonts[2]]
+
+
+def test_bold_line_is_fixed_and_stays_bold(check):
+    bold = '<w:rFonts w:ascii="Georgia" w:hAnsi="Georgia"/><w:b/>'
+    checked = check(paragraph(run_with(bold, "2. Payment")))
+    assert len(checked.ids("heading_styles")) == 1  # it also looks like a heading
+    checked.decide("accept", *checked.ids("font_and_size"))
+    result, corrected = download(checked)
+    assert result.problems == []
+    assert fonts_shown(corrected) == [("B", "2. Payment", "Calibri", 11)]
+
+
+def test_symbol_in_a_fixed_paragraph(check):
+    symbol = in_font("Wingdings", 14, "\u00fc")
+    checked = check(paragraph(in_font("Georgia", 9, "Agreed "), symbol))
+    checked.decide("accept", *checked.ids(action="accept"))
+    result, corrected = download(checked)
+    assert result.result == "ready"
+    assert fonts_shown(corrected) == [("", "Agreed ", "Calibri", 11), ("", "\u00fc", "Wingdings", 14)]
+
+
+def test_undecided_font_does_not_block(check):
+    checked = check(paragraph(in_font("Georgia", 9, "See  Section")))
+    checked.decide("accept", *checked.ids("spacing"))
+    result, _ = download(checked)
+    assert (result.result, result.problems) == ("draft", [])
 
 
 def test_original_file_is_never_changed(check):
@@ -145,6 +246,14 @@ def test_command_line_script_writes_a_corrected_file(tmp_path, capsys):
     assert sample.read_bytes() == before
     with pytest.raises(FileExistsError):  # never overwrites a file
         correct_one.main([str(sample), str(target)])
+
+
+def test_command_line_script_shows_a_font_fix(tmp_path, capsys):
+    source, target = tmp_path / "made-up.docx", tmp_path / "corrected.docx"
+    source.write_bytes(docx_with(paragraph(run("The fee is due."))))
+    correct_one.main([str(source), str(target), "--font", "arial_10"])
+    assert "'The fee is due.': Set the wrong text in this paragraph to Arial 10 pt." in capsys.readouterr().out
+    assert fonts_shown(target.read_bytes()) == [("", "The fee is due.", "Arial", 10)]
 
 
 def test_typed_text_is_in_the_corrected_document(check):
@@ -194,8 +303,8 @@ def test_change_that_no_fix_explains():
 
 
 def test_lost_bold_blocks_the_download(check, monkeypatch):
-    def careless(original, edits):
-        document = Document(io.BytesIO(corrected_docx(original, edits)))
+    def careless(original, edits, fonts):
+        document = Document(io.BytesIO(corrected_docx(original, edits, fonts)))
         for bold in list(document.element.body.iter(qn("w:b"))):
             bold.getparent().remove(bold)
         return save(document)
@@ -208,6 +317,34 @@ def test_lost_bold_blocks_the_download(check, monkeypatch):
     assert (result.result, corrected) == ("blocked", None)
     [problem] = result.problems
     assert (problem.check, problem.finding_id, problem.paragraph_index) == ("same_document", fix, 0)
+
+
+def test_broken_font_fix_blocks_the_download(check, monkeypatch):
+    checked = check(paragraph(in_font("Georgia", 9, "See "), run_with("<w:b/>", "the fee")))
+    [fix] = checked.ids(action="accept")
+    checked.decide("accept", fix)
+    assert download(checked)[0].result == "ready"
+
+    def lose_bold(document):
+        document.paragraphs[0].runs[1].bold = None
+
+    def change_word(document):
+        document.paragraphs[0].runs[1].text = "the sum"
+
+    def change_style(document):
+        document.styles["Normal"].font.name = "Arial"
+
+    for change, found_by in [(lose_bold, "same_document"), (change_word, "same_words"),
+                             (change_style, "same_document")]:
+        def careless(original, edits, fonts, change=change):
+            document = Document(io.BytesIO(corrected_docx(original, edits, fonts)))
+            change(document)
+            return save(document)
+
+        monkeypatch.setattr(service, "corrected_docx", careless)
+        result, corrected = download(checked)
+        assert (result.result, corrected) == ("blocked", None)
+        assert [p.check for p in result.problems] == [found_by]
 
 
 def test_damage_outside_the_fixes_is_noticed():
