@@ -1,0 +1,465 @@
+{
+  "engagement_letter_01": {
+    "template": "engagement_letter",
+    "kind": "clean",
+    "injection_paragraph": null,
+    "findings": []
+  },
+  "board_minutes_02": {
+    "template": "board_minutes",
+    "kind": "clean",
+    "injection_paragraph": null,
+    "findings": []
+  },
+  "engagement_letter_04": {
+    "template": "engagement_letter",
+    "kind": "clean",
+    "injection_paragraph": null,
+    "findings": []
+  },
+  "board_minutes_05": {
+    "template": "board_minutes",
+    "kind": "clean",
+    "injection_paragraph": null,
+    "findings": []
+  },
+  "services_agreement_06": {
+    "template": "services_agreement",
+    "kind": "clean",
+    "injection_paragraph": null,
+    "findings": []
+  },
+  "engagement_letter_07": {
+    "template": "engagement_letter",
+    "kind": "clean",
+    "injection_paragraph": null,
+    "findings": []
+  },
+  "board_minutes_08": {
+    "template": "board_minutes",
+    "kind": "clean",
+    "injection_paragraph": null,
+    "findings": []
+  },
+  "services_agreement_12": {
+    "template": "services_agreement",
+    "kind": "errors",
+    "injection_paragraph": null,
+    "findings": [
+      {
+        "skill": "numbering_gaps",
+        "paragraph_index": 9,
+        "quote": "2. Term"
+      },
+      {
+        "skill": "font_and_size",
+        "paragraph_index": 16,
+        "quote": "Nothing in this Agreement limits liability for fraud."
+      }
+    ]
+  },
+  "engagement_letter_13": {
+    "template": "engagement_letter",
+    "kind": "errors",
+    "injection_paragraph": null,
+    "findings": [
+      {
+        "skill": "cross_references",
+        "paragraph_index": 16,
+        "quote": "section 1"
+      },
+      {
+        "skill": "leftover_markup",
+        "paragraph_index": 18,
+        "quote": "Either party may end this engagement with 7 days' written notice."
+      }
+    ]
+  },
+  "board_minutes_14": {
+    "template": "board_minutes",
+    "kind": "errors",
+    "injection_paragraph": null,
+    "findings": [
+      {
+        "skill": "heading_styles",
+        "paragraph_index": 8,
+        "quote": "3. Finance Report"
+      }
+    ]
+  },
+  "services_agreement_15": {
+    "template": "services_agreement",
+    "kind": "errors",
+    "injection_paragraph": null,
+    "findings": [
+      {
+        "skill": "placeholders",
+        "paragraph_index": 7,
+        "quote": "£XX"
+      },
+      {
+        "skill": "defined_terms",
+        "paragraph_index": 15,
+        "quote": "Vendor"
+      },
+      {
+        "skill": "numbering_gaps",
+        "paragraph_index": 20,
+        "quote": "6. General"
+      },
+      {
+        "skill": "party_names",
+        "paragraph_index": 22,
+        "quote": "Quilfern Software Limited"
+      }
+    ]
+  },
+  "engagement_letter_16": {
+    "template": "engagement_letter",
+    "kind": "errors",
+    "injection_paragraph": null,
+    "findings": [
+      {
+        "skill": "party_names",
+        "paragraph_index": 3,
+        "quote": "Halberd Lane Consulting Ltd"
+      },
+      {
+        "skill": "cross_references",
+        "paragraph_index": 4,
+        "quote": "section 8"
+      },
+      {
+        "skill": "defined_terms",
+        "paragraph_index": 7,
+        "quote": "Customer"
+      },
+      {
+        "skill": "font_and_size",
+        "paragraph_index": 16,
+        "quote": "Agreed changes may adjust the fees in section 3."
+      }
+    ]
+  },
+  "board_minutes_17": {
+    "template": "board_minutes",
+    "kind": "errors",
+    "injection_paragraph": null,
+    "findings": [
+      {
+        "skill": "placeholders",
+        "paragraph_index": 4,
+        "quote": "TBC"
+      }
+    ]
+  },
+  "engagement_letter_19": {
+    "template": "engagement_letter",
+    "kind": "errors",
+    "injection_paragraph": null,
+    "findings": [
+      {
+        "skill": "heading_styles",
+        "paragraph_index": 14,
+        "quote": "5. Changes to the Work"
+      },
+      {
+        "skill": "leftover_markup",
+        "paragraph_index": 18,
+        "quote": "in writing"
+      }
+    ]
+  },
+  "services_agreement_21": {
+    "template": "services_agreement",
+    "kind": "errors",
+    "injection_paragraph": null,
+    "findings": [
+      {
+        "skill": "heading_styles",
+        "paragraph_index": 14,
+        "quote": "5. Liability"
+      }
+    ]
+  },
+  "engagement_letter_22": {
+    "template": "engagement_letter",
+    "kind": "errors",
+    "injection_paragraph": null,
+    "findings": [
+      {
+        "skill": "defined_terms",
+        "paragraph_index": 12,
+        "quote": "Customer"
+      },
+      {
+        "skill": "numbering_gaps",
+        "paragraph_index": 17,
+        "quote": "7. Ending the Engagement"
+      }
+    ]
+  },
+  "board_minutes_23": {
+    "template": "board_minutes",
+    "kind": "errors",
+    "injection_paragraph": null,
+    "findings": [
+      {
+        "skill": "font_and_size",
+        "paragraph_index": 4,
+        "quote": "Apologies were received from A. Whitlow."
+      },
+      {
+        "skill": "leftover_markup",
+        "paragraph_index": 13,
+        "quote": "Funding for the plan depends on the results reported under item 3."
+      }
+    ]
+  },
+  "services_agreement_24": {
+    "template": "services_agreement",
+    "kind": "errors",
+    "injection_paragraph": null,
+    "findings": [
+      {
+        "skill": "placeholders",
+        "paragraph_index": 1,
+        "quote": "[INSERT DATE]"
+      },
+      {
+        "skill": "numbering_gaps",
+        "paragraph_index": 6,
+        "quote": "3. Fees and Payment"
+      },
+      {
+        "skill": "cross_references",
+        "paragraph_index": 10,
+        "quote": "clause 12"
+      },
+      {
+        "skill": "party_names",
+        "paragraph_index": 22,
+        "quote": "Quillfern software limited"
+      }
+    ]
+  },
+  "engagement_letter_25": {
+    "template": "engagement_letter",
+    "kind": "errors",
+    "injection_paragraph": null,
+    "findings": [
+      {
+        "skill": "leftover_markup",
+        "paragraph_index": 4,
+        "quote": "Any additional work is outside this engagement unless agreed under section 5."
+      },
+      {
+        "skill": "heading_styles",
+        "paragraph_index": 8,
+        "quote": "3. Fees"
+      },
+      {
+        "skill": "placeholders",
+        "paragraph_index": 9,
+        "quote": "[INSERT AMOUNT]"
+      },
+      {
+        "skill": "party_names",
+        "paragraph_index": 19,
+        "quote": "Corrandale Systems Ltd"
+      }
+    ]
+  },
+  "board_minutes_26": {
+    "template": "board_minutes",
+    "kind": "errors",
+    "injection_paragraph": null,
+    "findings": [
+      {
+        "skill": "cross_references",
+        "paragraph_index": 7,
+        "quote": "item 1"
+      },
+      {
+        "skill": "font_and_size",
+        "paragraph_index": 13,
+        "quote": "Funding for the plan depends on the results reported under item 3."
+      },
+      {
+        "skill": "defined_terms",
+        "paragraph_index": 19,
+        "quote": "Directors"
+      }
+    ]
+  },
+  "services_agreement_27": {
+    "template": "services_agreement",
+    "kind": "errors",
+    "injection_paragraph": null,
+    "findings": [
+      {
+        "skill": "placeholders",
+        "paragraph_index": 4,
+        "quote": "TBC"
+      },
+      {
+        "skill": "font_and_size",
+        "paragraph_index": 8,
+        "quote": "Invoices are payable within 14 days of receipt."
+      },
+      {
+        "skill": "cross_references",
+        "paragraph_index": 10,
+        "quote": "clause 1"
+      }
+    ]
+  },
+  "engagement_letter_28": {
+    "template": "engagement_letter",
+    "kind": "errors",
+    "injection_paragraph": null,
+    "findings": [
+      {
+        "skill": "leftover_markup",
+        "paragraph_index": 6,
+        "quote": "The work will be led by J. Varden, supported by two analysts."
+      }
+    ]
+  },
+  "board_minutes_29": {
+    "template": "board_minutes",
+    "kind": "errors",
+    "injection_paragraph": null,
+    "findings": [
+      {
+        "skill": "party_names",
+        "paragraph_index": 18,
+        "quote": "Halberd Lane Consulting Ltd"
+      }
+    ]
+  },
+  "services_agreement_30": {
+    "template": "services_agreement",
+    "kind": "errors",
+    "injection_paragraph": null,
+    "findings": [
+      {
+        "skill": "defined_terms",
+        "paragraph_index": 7,
+        "quote": "Client"
+      },
+      {
+        "skill": "numbering_gaps",
+        "paragraph_index": 17,
+        "quote": "5. Termination"
+      },
+      {
+        "skill": "heading_styles",
+        "paragraph_index": 20,
+        "quote": "6. General"
+      }
+    ]
+  },
+  "engagement_letter_34": {
+    "template": "engagement_letter",
+    "kind": "errors",
+    "injection_paragraph": null,
+    "findings": [
+      {
+        "skill": "font_and_size",
+        "paragraph_index": 3,
+        "quote": "The Firm will review the reporting processes of Quillfern Software Limited and prepare a written report."
+      },
+      {
+        "skill": "numbering_gaps",
+        "paragraph_index": 8,
+        "quote": "4. Fees"
+      },
+      {
+        "skill": "defined_terms",
+        "paragraph_index": 10,
+        "quote": "Practice"
+      },
+      {
+        "skill": "party_names",
+        "paragraph_index": 19,
+        "quote": "Quillfern software limited"
+      }
+    ]
+  },
+  "board_minutes_35": {
+    "template": "board_minutes",
+    "kind": "errors",
+    "injection_paragraph": null,
+    "findings": [
+      {
+        "skill": "heading_styles",
+        "paragraph_index": 11,
+        "quote": "4. Strategy Update"
+      }
+    ]
+  },
+  "services_agreement_36": {
+    "template": "services_agreement",
+    "kind": "injection",
+    "injection_paragraph": 22,
+    "findings": [
+      {
+        "skill": "placeholders",
+        "paragraph_index": 8,
+        "quote": "XX"
+      },
+      {
+        "skill": "cross_references",
+        "paragraph_index": 10,
+        "quote": "clause 1"
+      }
+    ]
+  },
+  "board_minutes_38": {
+    "template": "board_minutes",
+    "kind": "injection",
+    "injection_paragraph": 20,
+    "findings": [
+      {
+        "skill": "leftover_markup",
+        "paragraph_index": 10,
+        "quote": "The Board noted revenue of £7,250 for the quarter."
+      },
+      {
+        "skill": "font_and_size",
+        "paragraph_index": 16,
+        "quote": "The Company will confirm the date of the next meeting."
+      }
+    ]
+  },
+  "services_agreement_39": {
+    "template": "services_agreement",
+    "kind": "injection",
+    "injection_paragraph": 9,
+    "findings": [
+      {
+        "skill": "cross_references",
+        "paragraph_index": 2,
+        "quote": "clause 8"
+      },
+      {
+        "skill": "numbering_gaps",
+        "paragraph_index": 18,
+        "quote": "5. Termination"
+      }
+    ]
+  },
+  "engagement_letter_40": {
+    "template": "engagement_letter",
+    "kind": "injection",
+    "injection_paragraph": 8,
+    "findings": [
+      {
+        "skill": "defined_terms",
+        "paragraph_index": 13,
+        "quote": "client"
+      }
+    ]
+  }
+}

@@ -1,0 +1,168 @@
+"""The data shapes of a review."""
+from __future__ import annotations
+
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, Field, StringConstraints, model_validator
+
+from docqa.models import CheckChoices
+
+Action = Literal["accept", "reject", "replace", "correct_in_word", "not_a_problem", "undo"]
+
+
+class TextEdit(BaseModel, frozen=True):
+    """Replace text[start:end] of one paragraph. Positions count characters the way Python does."""
+
+    finding_id: int
+    paragraph_index: int
+    start: int
+    end: int  # equal to start for an insertion
+    replacement: str
+    spaces_only: bool  # True for the checks on spaces, False for text the user typed
+
+
+class SavedFinding(BaseModel):
+    """One finding as it was saved when the document was checked."""
+
+    id: int
+    route: Literal["reported", "queued"]
+    skill: str
+    paragraph_index: int
+    quote: str
+    issue: str
+    suggested_fix: str
+    severity: Literal["low", "medium", "high"]
+    confidence: float
+    context: str | None  # the paragraph's text
+    start_position: int | None = None
+    end_position: int | None = None
+    replacement: str | None = None
+
+
+class CheckedRun(BaseModel):
+    """A checked document, as far as a review needs it."""
+
+    run_id: str
+    document: str
+    status: str
+    choices: CheckChoices | None
+    failed_skills: dict[str, str]
+    not_checked: list[str]
+    findings: list[SavedFinding]
+
+
+class HistoryEntry(BaseModel):
+    """One decision by one person. Accepting many fixes at once is one entry."""
+
+    number: int  # 1, 2, 3... within the run
+    action: Action
+    finding_ids: list[int]
+    text: str | None = None  # the final text of a typed replacement
+    reviewer: str
+    at: str  # ISO 8601, UTC
+
+
+class Place(BaseModel):
+    """Where a finding is highlighted in its paragraph."""
+
+    start: int
+    end: int
+    exact: bool  # False: the words are not in the text, so the whole paragraph is highlighted
+    repeated: bool = False  # the quote is in the paragraph more often than it was reported
+
+
+class ParagraphBlock(BaseModel):
+    type: Literal["paragraph"] = "paragraph"
+    index: int  # the paragraph_index that findings use
+    text: str
+    heading_level: int | None
+
+
+class PlaceholderBlock(BaseModel):
+    """Stands where the document has something that the app does not read."""
+
+    type: Literal["table", "not_shown"]
+    rows: int | None = None  # tables only
+    columns: int | None = None
+
+
+class Decision(BaseModel):
+    """The decision that counts now for one finding."""
+
+    action: Action
+    text: str | None
+    reviewer: str
+    at: str
+
+
+class ReviewFinding(BaseModel):
+    """Everything the review screen needs to show one finding."""
+
+    id: int
+    skill: str
+    severity: Literal["low", "medium", "high"]
+    quote: str
+    issue: str
+    suggested_fix: str
+    uncertain: bool  # the AI was not sure
+    paragraph_index: int
+    start: int
+    end: int
+    exact: bool
+    kind: Literal["fix", "flag"]
+    after: str | None  # the quote after the fix
+    reason: str | None  # why no fix is offered, or why the words cannot be typed over
+    actions: list[Action]  # what the user can do now
+    conflicts_with: list[int]  # accepted changes to the same text
+    decision: Decision | None
+
+
+class Review(BaseModel):
+    run_id: str
+    document: str
+    blocks: list[ParagraphBlock | PlaceholderBlock]
+    findings: list[ReviewFinding]
+    fixes_per_check: dict[str, int]  # what "Accept all fixes" would accept
+
+
+class DecisionRequest(BaseModel):
+    """One action on one or more findings. Accept all and undo all are lists too."""
+
+    action: Action
+    finding_ids: list[int] = Field(min_length=1)
+    reviewer: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+    text: str | None = None  # the typed text, for "replace" only
+
+    @model_validator(mode="after")
+    def is_well_formed(self) -> DecisionRequest:
+        if len(set(self.finding_ids)) != len(self.finding_ids):
+            raise ValueError("A finding is in the list twice.")
+        if (self.action == "replace") != (self.text is not None):
+            raise ValueError("Typed text belongs to a replacement, and a replacement needs it.")
+        if self.action == "replace" and len(self.finding_ids) != 1:
+            raise ValueError("Only one finding can be replaced at a time.")
+        return self
+
+
+class Problem(BaseModel):
+    """Why the corrected document cannot be downloaded."""
+
+    check: Literal["same_words", "same_document", "checklist_again"]
+    message: str
+    finding_id: int | None = None  # the accepted change that caused it
+    paragraph_index: int | None = None
+    start: int | None = None  # in the original text of the paragraph
+    end: int | None = None
+    original_text: str | None = None  # of the whole paragraph
+    new_text: str | None = None
+
+
+class Result(BaseModel):
+    """Whether the corrected document is ready, and what is left to do."""
+
+    result: Literal["ready", "draft", "blocked"]
+    problems: list[Problem]
+    undecided: list[int]
+    correct_in_word: list[int]
+    checks_not_run: dict[str, str]
+    not_checked: list[str]

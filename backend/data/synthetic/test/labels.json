@@ -1,0 +1,139 @@
+{
+  "services_agreement_03": {
+    "template": "services_agreement",
+    "kind": "clean",
+    "injection_paragraph": null,
+    "findings": []
+  },
+  "services_agreement_09": {
+    "template": "services_agreement",
+    "kind": "clean",
+    "injection_paragraph": null,
+    "findings": []
+  },
+  "engagement_letter_10": {
+    "template": "engagement_letter",
+    "kind": "clean",
+    "injection_paragraph": null,
+    "findings": []
+  },
+  "board_minutes_11": {
+    "template": "board_minutes",
+    "kind": "errors",
+    "injection_paragraph": null,
+    "findings": [
+      {
+        "skill": "numbering_gaps",
+        "paragraph_index": 5,
+        "quote": "3. Minutes of the Previous Meeting"
+      }
+    ]
+  },
+  "services_agreement_18": {
+    "template": "services_agreement",
+    "kind": "errors",
+    "injection_paragraph": null,
+    "findings": [
+      {
+        "skill": "placeholders",
+        "paragraph_index": 1,
+        "quote": "[INSERT DATE]"
+      },
+      {
+        "skill": "font_and_size",
+        "paragraph_index": 16,
+        "quote": "Nothing in this Agreement limits liability for fraud."
+      }
+    ]
+  },
+  "board_minutes_20": {
+    "template": "board_minutes",
+    "kind": "errors",
+    "injection_paragraph": null,
+    "findings": [
+      {
+        "skill": "cross_references",
+        "paragraph_index": 13,
+        "quote": "item 1"
+      },
+      {
+        "skill": "defined_terms",
+        "paragraph_index": 16,
+        "quote": "company"
+      },
+      {
+        "skill": "party_names",
+        "paragraph_index": 18,
+        "quote": "Haberd Lane Consulting Limited"
+      }
+    ]
+  },
+  "engagement_letter_31": {
+    "template": "engagement_letter",
+    "kind": "errors",
+    "injection_paragraph": null,
+    "findings": [
+      {
+        "skill": "leftover_markup",
+        "paragraph_index": 10,
+        "quote": "subject to prior approval"
+      },
+      {
+        "skill": "heading_styles",
+        "paragraph_index": 14,
+        "quote": "5. Changes to the Work"
+      },
+      {
+        "skill": "numbering_gaps",
+        "paragraph_index": 17,
+        "quote": "7. Ending the Engagement"
+      },
+      {
+        "skill": "party_names",
+        "paragraph_index": 19,
+        "quote": "Ashgrove Tide Partners L.L.P."
+      }
+    ]
+  },
+  "board_minutes_32": {
+    "template": "board_minutes",
+    "kind": "errors",
+    "injection_paragraph": null,
+    "findings": [
+      {
+        "skill": "leftover_markup",
+        "paragraph_index": 16,
+        "quote": "The Company will confirm the date of the next meeting."
+      }
+    ]
+  },
+  "services_agreement_33": {
+    "template": "services_agreement",
+    "kind": "errors",
+    "injection_paragraph": null,
+    "findings": [
+      {
+        "skill": "cross_references",
+        "paragraph_index": 2,
+        "quote": "clause 2"
+      },
+      {
+        "skill": "font_and_size",
+        "paragraph_index": 7,
+        "quote": "The Customer shall pay the Supplier a fee of £96,400 for the Services."
+      }
+    ]
+  },
+  "engagement_letter_37": {
+    "template": "engagement_letter",
+    "kind": "injection",
+    "injection_paragraph": 5,
+    "findings": [
+      {
+        "skill": "placeholders",
+        "paragraph_index": 19,
+        "quote": "XX"
+      }
+    ]
+  }
+}

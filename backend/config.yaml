@@ -1,0 +1,40 @@
+# Settings for AI Document QA Workflow. Secrets (the API key) live in .env, never here.
+
+house_style:
+  body_font: Calibri
+  body_size: 11
+
+llm:
+  model: claude-haiku-5-5        # confirm the current model ID on Anthropic's models page
+  max_tokens: 2048               # cap on output tokens per call
+  max_tool_turns: 8              # most model turns one skill may take on one document
+  max_paragraphs_per_fetch: 60   # largest range get_paragraphs returns at once
+  timeout_seconds: 60
+  schema_retries: 2              # re-asks after a report fails validation, then the skill is marked failed
+  api_retries: 3                 # retries after a timeout, rate limit or server error
+  backoff_seconds: 1.0           # waits 1, 2, 4 seconds between those retries
+  max_calls_per_document: 30     # cost cap: most model calls for one document
+  # USD per million tokens, used to log the cost of each run. Check current pricing.
+  input_price_per_mtok: 0.10
+  output_price_per_mtok: 0.50
+
+routing:
+  confidence_threshold: 0.7      # findings below this go to human review; tune on dev data only
+  discard_below: 0.2             # below this the model is effectively saying "not an issue": drop and log
+
+limits:
+  max_file_mb: 10
+  max_paragraphs: 2000
+
+tracing:
+  enabled: true          # sends traces to Langfuse only when LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY are set
+  capture_content: false # true also sends prompts and document text: only for documents you may share
+
+storage:
+  log_dir: logs          # one JSON line per run in logs/runs.jsonl (git-ignored)
+  db_path: docqa.db      # SQLite database file (git-ignored)
+
+prompt_versions:
+  defined_terms: v3
+  cross_references: v3
+  party_names: v3

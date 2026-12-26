@@ -1,61 +1,129 @@
 # AI Document QA Workflow on AWS
 
-A proof of concept that runs the [AI Document QA Workflow](https://github.com/prabhurajendran-14/ai-document-qa-workflow) as a web application on AWS, deployed automatically from GitHub.
+A proof of concept based on the [AI Document QA Workflow](https://github.com/prabhurajendran-14/ai-document-qa-workflow). The aim is to run it as a web application on AWS. Today this repository holds the backend and a tested sign-in from GitHub to AWS. Nothing is hosted yet.
+
+> **Do not put this app online yet.** It keeps every uploaded document, in `backend/uploads`, and quotes from it in its database. Nothing deletes them automatically. Deleting documents after about 24 hours, and a Delete now button, come in the next pull request.
 
 ## Purpose
 
 Checking a Word document by hand before it goes out is slow, and small problems are easy to miss. This application checks fonts, headings, numbering, leftover markup, placeholders, defined terms, cross-references and party names, then shows a report. Uncertain findings go to a person to accept or reject.
 
-The checks were built and evaluated in the original project. This repository adds the hosting, the deployment pipeline and a new web front end.
+Those checks were built and evaluated in the original project. This repository adds two more, for non-breaking spaces and for spacing. The user picks a document type and a font before each check through the API.
 
 ## Status
 
 | Area | State |
 |---|---|
+| Backend: checks, API and Streamlit review app | In `backend/`, runs locally |
+| Document type and font choices | Done, in the API only |
+| Non-breaking space and spacing checks | Done, in the API only |
+| Accepting fixes, typed replacements, undo and the corrected `.docx` | Done, in the API only |
 | GitHub to AWS sign-in (OIDC) | Done, tested |
 | Architecture | Options drafted, awaiting approval |
-| Application code | Not copied in yet |
 | React front end | Not started |
 | Docker images | Not started |
 | Terraform | Not started |
 | Pull request and deploy pipelines | Not started |
-| Non-breaking space check | Planned for after the first release |
 
 Update this table in the pull request that changes it.
 
-## Architecture
-
-Not final. The options and the comparison are in [`docs/architecture/`](docs/architecture/). Once one is approved, its diagram goes here.
-
 ## Tech stack
 
-| Part | Technology | State |
-|---|---|---|
-| Backend | Python, FastAPI, LangGraph | Exists in the original project |
-| LLM | Claude, through the Anthropic API | Exists in the original project |
-| Front end | React, TypeScript | Planned |
-| Packaging | Docker, Amazon ECR | Planned |
-| Hosting | AWS, London region (`eu-west-2`) | Service to be decided |
-| Infrastructure | Terraform | Planned |
-| Pipeline | GitHub Actions with OIDC | Sign-in works |
+| Part | Technology |
+|---|---|
+| Backend | Python 3.11 or newer, FastAPI, LangGraph, Pydantic |
+| Word files | python-docx |
+| LLM | Claude, through the Anthropic API |
+| Review app | Streamlit |
+| Storage | SQLite and a JSON log, on the local disk |
+| Tests | pytest and ruff |
 
 ## Repository layout
 
 | Path | What it holds |
 |---|---|
 | `AGENTS.md` | Working rules for people and AI agents |
-| `docs/architecture/` | How the system fits together |
+| `backend/src/docqa/` | The checks, the workflow and the API |
+| `backend/app/` | The Streamlit review app |
+| `backend/tests/` | Tests |
+| `backend/prompts/` | Versioned prompts for the AI checks |
+| `backend/data/`, `backend/eval/` | Made-up sample documents, the evaluation and its saved results |
+| `backend/scripts/` | Command-line tools |
+| `docs/architecture/` | Hosting options and their comparison |
 | `docs/decisions/` | Why we chose what we chose |
-| `docs/deployment/` | How it gets to AWS |
+| `docs/deployment/` | The AWS setup so far, and what is still to decide |
 | `docs/specs/` | What each feature must do |
 | `docs/plans/` | The steps to build each feature |
-| `.github/` | Workflows and the pull request template |
-
-`backend/`, `frontend/` and `infra/` are added when their code arrives.
+| `.github/` | The sign-in test workflow and the pull request template |
 
 ## Quick start
 
-There is no application code here yet. To try the checker now, use the [browser demo](https://prabhurajendran-14.github.io/ai-document-qa-workflow/app/).
+You need Python 3.11 or newer and [uv](https://docs.astral.sh/uv/). Run everything from `backend/`.
+
+### Install
+
+```bash
+cd backend
+uv venv
+source .venv/bin/activate
+uv pip install -r requirements.txt -e .
+```
+
+### Run the tests
+
+```bash
+ruff check .
+pytest -q
+```
+
+The tests use a fake LLM, so they need no API key and cost nothing.
+
+### Run the API
+
+```bash
+uvicorn docqa.api:app --reload
+```
+
+Open <http://127.0.0.1:8000/docs> and use `POST /check` to upload a `.docx`. Two choices are required:
+
+| Field | Values |
+|---|---|
+| `document_type` | `us`, or `european` for European, financial and marketing documents |
+| `font` | `arial_10`, `times_new_roman_12` or `calibri_11` |
+
+Then review the document with the `run_id` from the answer:
+
+| Endpoint | What it does |
+|---|---|
+| `GET /runs/{run_id}/review` | The document's text, with every finding, its place and what can be done with it |
+| `POST /runs/{run_id}/preview` | The final text of a typed replacement, before it is saved |
+| `POST /runs/{run_id}/decisions` | Accept, reject, replace, mark or undo one or more findings |
+| `GET /runs/{run_id}/history` | Every decision, with the reviewer's name and the time |
+| `GET /runs/{run_id}/result` | Ready, Draft or Blocked, and what is left to do |
+| `GET /runs/{run_id}/corrected` | The corrected `.docx` |
+
+- To accept or undo everything, send all the finding IDs in one request.
+- Positions count characters the way JavaScript does, so `text.slice(start, end)` gives the highlighted words.
+- An error has a `detail` in plain words, and the `finding_ids` it is about. It never contains document text.
+
+Without an API key, the rule checks run and the three AI checks are reported as not run. To use the AI checks, copy `.env.example` to `.env` and add your Anthropic API key. Each check then costs money.
+
+### Other ways to run a check
+
+```bash
+streamlit run app/review_app.py
+python scripts/check_one.py data/synthetic/dev/engagement_letter_19.docx --rules-only
+```
+
+These two do not ask for the choices. They check against Calibri 11 pt and leave out the non-breaking space and spacing checks.
+
+To get a corrected copy of a document with every suggested fix accepted:
+
+```bash
+python scripts/correct_one.py data/synthetic/dev/engagement_letter_19.docx corrected.docx --type us
+```
+
+It runs no AI checks, never changes the original and never overwrites a file.
 
 ## How changes are made
 
