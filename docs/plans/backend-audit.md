@@ -7,7 +7,7 @@ Status: Report only. No code was changed. Work starts after a spec is approved.
 
 Commit `6697d63` on `feature/import-backend` (pull request #3, still open). `develop` and this branch have no backend code yet, so **merge #3 before starting any fix**. File references below are to that commit, inside `backend/`.
 
-**Overall:** a sound base. The checks, guardrails and tests are clear and mostly well separated. One bug hides real findings and should be fixed first. Most of the rest is small, or waits for the hosting decision.
+**Overall:** a sound base. The checks, guardrails and tests are clear and mostly well separated. One bug hides real findings and should be fixed first. Most of the rest is small, or depends on the hosting, which has since been approved.
 
 | Check | Result |
 |---|---|
@@ -67,7 +67,7 @@ Paragraph text is escaped and marked as data. The outline sent first is not (`sk
 
 **9. One function checks, logs and saves.** Read. **Depends on hosting** for timing.
 `check_and_log` (`run_logging.py:86`) mixes logic and storage, against `AGENTS.md` section 6.
-*Fix:* split it when the storage choice is known, so it is changed once.
+*Fix:* split it together with the move to S3 and DynamoDB, so it is changed once.
 
 ### Low
 
@@ -81,9 +81,9 @@ Paragraph text is escaped and marked as data. The outline sent first is not (`sk
 | 15 | `pyproject.toml` lists no dependencies, and `requirements.txt` mixes runtime, test and Streamlit packages | Read |
 | 16 | No type checker is set up, although `AGENTS.md` section 6 asks for one | Read |
 
-## Depends on hosting (not approved yet)
+## Depends on hosting (approved on 26 December 2026)
 
-Most of these are already listed in [the architecture comparison](../architecture/comparison.md#what-must-change-for-aws). Do not start them before a decision. Grades assume the app is reachable from the internet.
+Most of these are already listed in [the architecture comparison](../architecture/comparison.md#code-changes-every-option-needs). The hosting is now [standard ECS on Fargate](../decisions/0005-host-on-ecs-fargate.md), but this work still needs its own approved spec. Grades assume the app is reachable from the internet.
 
 | Finding | Grade if hosted | Applies to |
 |---|---|---|
@@ -116,7 +116,7 @@ One pull request each, with a test for every behaviour.
 - [ ] 2. **Safe input** (2, 3, 8, 10, 11). Lower the limit, check size before parsing, look up styles once, escape headings, use a fixed file name.
 - [ ] 3. **Ready for React** (4, 5, 6, 7, 12). Response models, clear `partial` and "not checked" information, basic error logging.
 - [ ] 4. **Remove unused code.** The first two rows above, and Langfuse if agreed.
-- [ ] 5. **After hosting is approved** (9, 14, 15 and the hosting table). Needs its own spec.
+- [ ] 5. **Hosting work** (9, 14, 15 and the hosting table). Hosting is approved. Needs its own spec.
 
 Findings 13 and 16 can stay as notes.
 

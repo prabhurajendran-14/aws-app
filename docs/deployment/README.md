@@ -33,13 +33,19 @@ Names only. Never write values here.
 | Name | Kept in | Used for |
 |---|---|---|
 | `AWS_ROLE_ARN` | GitHub environment variable | Which role the pipeline uses |
-| Anthropic API key | AWS, exact service to be decided | LLM checks |
+| Anthropic API key | AWS Parameter Store | LLM checks |
+| Shared access code | AWS Parameter Store | Letting visitors in |
+
+## Decided, not built yet
+
+| Question | Decision |
+|---|---|
+| Hosting | [Standard ECS on Fargate](../architecture/02-ecs-fargate.md), approved on 26 December 2026 ([decision 0005](../decisions/0005-host-on-ecs-fargate.md)) |
+| How visitors get in | [One shared access code](../architecture/comparison.md#who-can-get-in), so strangers cannot spend the API credit |
+| Web address and HTTPS | The `cloudfront.net` address, no domain |
 
 ## Still to decide
 
-- Which hosting option to use
-- How visitors get in, so strangers cannot spend the API credit
-- The web address and HTTPS
 - The read-only role for `terraform plan`
 
 ## Switching it off

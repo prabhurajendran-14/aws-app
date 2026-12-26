@@ -1,106 +1,122 @@
-# Option 3: One small server (EC2 with Docker Compose)
+# Option 3: One small server (EC2)
 
-**In one sentence:** rent one small Linux server and run the existing Streamlit app on it almost as it is.
+**Status: alternative, not chosen.** Kept for comparison with [Option 2](02-ecs-fargate.md), which was approved.
 
-Shared parts (the changes to the checker, the non-breaking space check, the pipeline, cost assumptions) are in [comparison.md](comparison.md).
+**In one sentence:** rent one small Linux server and run the container on it, with the results in the existing SQLite database and the documents in a folder on its disk.
+
+Shared parts (services explained, code changes, pipeline, visitor access) are in [comparison.md](comparison.md).
+
+The first draft kept Streamlit, which made this option much less work than the others. With React replacing Streamlit, its remaining head start is that SQLite can stay.
 
 ## Diagram
 
-```mermaid
-flowchart LR
-    U["User's browser"]
-    COG["Cognito<br/>sign-in"]
-    DNS["Route 53<br/>your domain"]
-    subgraph EC2["EC2 t4g.small, always running"]
-        CAD["Caddy<br/>HTTPS certificate"]
-        ST["Streamlit app<br/>and the checker"]
-        DB[("SQLite<br/>on a separate encrypted disk")]
-    end
-    SNAP[("Daily disk snapshots")]
-    SSM["Parameter Store<br/>Anthropic key"]
-    ANT["Anthropic API"]
-    ECR["ECR<br/>one Docker image"]
-    GH["GitHub Actions"]
+![Option 3: GitHub Actions and Terraform deploy one container on an EC2 server](diagrams/03-single-ec2.png)
 
-    U -- "find address" --> DNS
-    U -- "1 HTTPS" --> CAD --> ST
-    ST -- "2 sign in" --> COG
-    ST -- "3 AI checks" --> ANT
-    ST -- "4 save findings" --> DB
-    DB -.-> SNAP
-    SSM -. "key read at start-up" .-> ST
-    GH -. "push image" .-> ECR
-    GH -. "restart through Systems Manager" .-> EC2
-    ECR -. "pull image" .-> ST
-```
-
-## Tech stack
-
-| Part | Choice | Why |
-|---|---|---|
-| Frontend | The existing Streamlit app | Upload, report, review queue and metrics already work |
-| Sign-in | Cognito through Streamlit's built-in login | Little new code |
-| Backend | Python 3.13; the checker runs inside Streamlit | No separate API needed |
-| Web server | Caddy | Gets and renews the HTTPS certificate automatically |
-| Storage | SQLite on its own encrypted disk, with daily snapshots | The existing storage code stays |
-| Image | One arm64 image in ECR, plus the public Caddy image | |
-
-This option **needs a domain name**, because the certificate is issued for one. Options 1 and 2 come with an HTTPS address from AWS.
+[Editable draw.io file](diagrams/03-single-ec2.drawio). Badges 1 to 7 are the request flow below. Badges D1 to D11 are the [deployment](#deployment-and-rollback). CloudWatch is drawn for logs only. Its alarms, and the IAM roles the running application uses, are not drawn.
 
 ## How a request flows
 
-1. The user opens the site. Caddy handles HTTPS and passes the request to Streamlit.
-2. Streamlit sends the user to Cognito to sign in.
-3. The user uploads a document. It is written to a temporary folder, checked, and deleted immediately.
-4. The findings are saved in SQLite.
-5. The page waits with a spinner, then shows the report.
+1. The user opens the address and enters the access code. Caddy handles HTTPS and passes the request to FastAPI, which serves the React page.
+2. The user picks a document type and a font, and uploads a Word document. FastAPI keeps it in a folder on the server's encrypted disk, saves a run marked `checking` and answers with a run ID.
+3. A background thread runs the existing LangGraph workflow.
+4. It saves the findings in SQLite. The document stays in the folder.
+5. The page asks "is it ready?" every two seconds, then shows the document with its findings highlighted. The user accepts or rejects fixes, types a replacement, marks the other findings, and can undo any of it.
+6. For a download, FastAPI builds the corrected copy from the original and the accepted changes, checks it, and sends it straight to the browser. If a safety check fails, there is no file and the page says why. The copy is not stored.
+7. "Delete now" removes the document, the quotes, the typed text and the file name at once. Otherwise a daily clean-up does the same for everything older than 24 hours.
 
-There is no queue and no "is it ready?" loop. Streamlit keeps a connection open, so it can simply wait. If the server restarts during a check, the check is lost and the user uploads again.
+If the server or container stops during a check, the check is lost and the user tries again. The document is still in the folder, so they don't have to upload it a second time.
 
-## Estimated monthly cost
+## Where results are stored
 
-Running all day, every day (730 hours).
+Results are in **SQLite**, in one file on the server's encrypted disk, outside the container. Releases don't touch it.
 
-| Item | Cost |
-|---|---:|
-| EC2 t4g.small (2 vCPU, 2 GB) | $13.72 |
-| Public IPv4 address | $3.65 |
-| 20 GB disk and snapshots | $2.12 |
-| Domain (about $12 a year) and DNS zone | $1.50 |
-| ECR, logs and alarms | $0.45 |
-| **AWS total** | **about $21** |
+The Word document is in **a folder on the same encrypted disk**, also outside the container. It is kept for about 24 hours, so the user can undo fixes and download a corrected copy.
 
-Running it only in working hours (about 220 hours a month) brings this to roughly $12. A t4g.micro would save about $7, but 1 GB is tight for Streamlit, pandas and LangGraph together. Anthropic usage is extra.
+- **The original is never changed.** The app saves each decision and builds the corrected copy from the original every time, so an undo only leaves a change out.
+- **"Delete now"** deletes the document, the quotes, the typed text and the file name straight away.
+- **Daily clean-up:** a scheduled job on the server does the same for documents older than 24 hours. In SQLite, it clears the quotes, the typed text and the file name. It runs once a day, so a file can last up to about 48 hours. The app must refuse to show or download anything older than 24 hours.
+- **We own the clean-up.** If the job stops working, documents pile up without anyone noticing, so it needs a test and a log message in CloudWatch.
+- **Cleared text can stay in the SQLite file** until something overwrites it. Turning on SQLite's `secure_delete` setting overwrites it at once.
+- **Kept for 30 days:** the run's status, counts and decisions, meaning which check, what was decided, by whom and when. No quotes, typed text or file name. The same job then removes them.
+- If the server is replaced, the results and documents go with it unless they are on a separate disk or have a snapshot. A snapshot would also keep copies of documents after the clean-up. For a two-week demo with made-up documents, losing them may be acceptable.
 
-## Security
+## Who may do what
 
-**Documents**
-- **Fewest copies of any option:** the upload exists only in a temporary folder during the check and never goes to S3.
-- Findings sit in SQLite on an encrypted disk. SQLite has no automatic expiry, so a daily clean-up job must delete runs older than 30 days. Snapshots need their own expiry, or deleted findings live on in them.
-- The existing app shows **every run to every user**. An owner must be added to each run and checked in every query.
-- Only ports 80 and 443 are open. There is no SSH; admin access goes through AWS Systems Manager.
+| Who | May |
+|---|---|
+| The server's role | Pull the image, read the key and the access code, take commands from Systems Manager, write logs |
+| The application container | Open the documents folder and the SQLite file, and nothing else on the disk |
 
-**Anthropic API key**
-- Stored encrypted in Parameter Store, set once by hand, and read at start-up through the server's role. It is never in Git, GitHub, Terraform state or the image, and must not be written to the server's disk.
-- **Weakest separation of the three:** the web page, the file parser, the database and the key share one machine. Anyone who takes over the server gets all of them.
+No S3 permission is needed for documents, because they never leave the server's disk except to be checked or downloaded.
 
-**Limits on abuse:** at most two checks at once, enforced in our code, plus the Anthropic workspace spend limit.
+## How the API key is protected
+
+- It is stored encrypted in Parameter Store. The owner types it in once, so it is never in Git, GitHub, the image or Terraform state.
+- The deploy script reads it through the server's role and passes it to the container. It must not be written to the server's disk.
+- **The weakest protection of the three:** the web page, the file reader, the database, the kept documents and the key share one machine. Anyone who takes over the server gets all of them.
+
+## How it gets HTTPS
+
+Caddy, a small web server, gets and renews a free certificate from Let's Encrypt.
+
+- **With a domain** (about $12 a year): a normal address and a well-tested setup.
+- **Without one:** Let's Encrypt now issues certificates for a bare IP address. The address would look like `https://203.0.113.10`, and the certificate lasts about six days, so renewal has to work. I have not tested this with Caddy.
+
+## Deployment and rollback
+
+GitHub Actions runs the pipeline. The steps every option shares (D1 to D6) are in [comparison.md](comparison.md#pipeline). Terraform creates and updates the server, its network and its permissions (D7). It does not release new versions of the application, so a script does:
+
+1. GitHub Actions asks Systems Manager to run the script on the server (D8).
+2. The script pulls the new image from ECR, reads the key, stops the old container and starts the new one (D9).
+3. It checks `/health` for up to a minute. If that fails, it starts the previous image again and reports failure (D10).
+4. The pipeline checks the live address (D11).
+
+**The rollback is our own code.** It is short, but we have to write it, test it and trust it. Each release causes a brief outage. If the server itself breaks, nothing replaces it.
+
+## Which code must change
+
+Reviewing, undo, typed replacements and the corrected download already work, in `review/` and the API, with a folder and SQLite. This option keeps both. On top of the [changes every option needs](comparison.md#code-changes-every-option-needs):
+
+| File today | Change | Size |
+|---|---|---|
+| `storage.py` | Keep SQLite. Clear the quotes, typed text and file name of one run, and turn on `secure_delete` | Small |
+| `review/stores.py` | Keep the folder, which already holds each original under its run ID. Add a delete | Small |
+| New daily job | Call the same delete for runs older than 24 hours, and remove what is left after 30 days | Small |
+| `config.py` | None: `DOCQA_DB_PATH` can already point at the server's disk, and the documents folder sits next to the database | None |
+| New deploy script | Release, health check and rollback | Medium |
+| New server set-up | Install Docker, Caddy and security updates | Medium |
+
+The parser, rules, prompts, guardrails, LangGraph workflow and review logic stay as they are.
+
+## Estimated cost
+
+One t4g.small (2 vCPU, 2 GB), always on.
+
+| Item | 2 weeks | 1 month |
+|---|---:|---:|
+| Server | $6.32 | $13.72 |
+| Public IP address | $1.68 | $3.65 |
+| 20 GB disk | $0.85 | $1.86 |
+| ECR and logs | $0.13 | $0.25 |
+| **AWS total** | **about $9** | **about $20** |
+
+Kept documents fit on the 20 GB disk, so they add nothing: 200 documents of 10 MB in one day would take 2 GB. A domain, if you want one, is extra. The cost is the same with no visitors.
 
 ## Pros
 
-- The least new code by a wide margin. The Streamlit app, review queue, metrics page and SQLite all stay.
-- Easy to picture and debug: one machine, one set of logs.
-- No time limit on a check and no start-up delay.
-- Predictable bill.
+- The fewest application code changes, because SQLite and the documents folder stay.
+- Easy to picture: one machine, one set of logs.
+- About half the price of ECS.
 
 ## Cons
 
-- You look after a server: security updates, disk space, certificates and backups.
-- If it stops, everything stops. Each deployment causes a short outage.
-- It can't grow beyond one machine without replacing SQLite.
-- Streamlit limits how the report can look and behave.
-- It shows less AWS design than the other two, which matters if this is a portfolio project.
+- The rollback is a script we own, not something AWS does.
+- You look after a server: updates, disk space, certificates and the daily clean-up.
+- Terraform describes only part of the system. The script does the rest.
+- Every release causes a short outage.
+- Weakest protection for the API key.
+- It shows the least AWS design, which matters if this is a portfolio project.
 
 ## How hard is it to build?
 
-**Low.** It is the quickest route to something usable. The effort moves to later, in looking after the server.
+**Low to medium.** The application work is the smallest, but the server set-up and the deploy script are extra work the other options don't have.
