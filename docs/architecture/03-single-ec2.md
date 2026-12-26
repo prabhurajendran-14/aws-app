@@ -1,6 +1,6 @@
 # Option 3: One small server (EC2)
 
-**Status: alternative, not proposed.** Kept for comparison with [Option 2](02-ecs-fargate.md).
+**Status: alternative, not chosen.** Kept for comparison with [Option 2](02-ecs-fargate.md), which was approved.
 
 **In one sentence:** rent one small Linux server and run the container on it, with the results in the existing SQLite database and the documents in a folder on its disk.
 

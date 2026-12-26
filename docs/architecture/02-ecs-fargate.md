@@ -1,10 +1,10 @@
 # Option 2: One container on ECS Fargate
 
-**Status: proposed, awaiting approval.** This means standard ECS, not Express Mode.
+**Status: approved on 26 December 2026.** This means standard ECS, not Express Mode.
 
 **In one sentence:** one container holds the React page, the API and the checks, AWS keeps it running, and a failed release is replaced by the previous one automatically.
 
-The reasons for choosing it are in [comparison.md](comparison.md). Shared parts (services explained, code changes, pipeline, visitor access) are there too.
+The choice is recorded in [decision 0005](../decisions/0005-host-on-ecs-fargate.md), and the full reasons are in [comparison.md](comparison.md). Shared parts (services explained, code changes, pipeline, visitor access) are there too.
 
 ## Express Mode or standard ECS?
 
@@ -60,9 +60,9 @@ This comes from the AWS documentation and the Terraform provider's source code. 
 
 ## Diagram
 
-**Proposed, awaiting approval.**
+**Approved.**
 
-![Option 2, proposed and awaiting approval: GitHub Actions and Terraform deploy one container on ECS Fargate](diagrams/02-ecs-fargate.png)
+![Option 2, approved: GitHub Actions and Terraform deploy one container on ECS Fargate](diagrams/02-ecs-fargate.png)
 
 [Editable draw.io file](diagrams/02-ecs-fargate.drawio). Badges 1 to 8 are the request flow below. Badges D1 to D10 are the [deployment](#deployment-and-rollback). CloudWatch is drawn for logs only. Its alarms, and the IAM roles the running application uses, are not drawn.
 

@@ -1,8 +1,8 @@
 # Comparison and recommendation
 
-**Status: proposed, awaiting approval.** Nothing gets built until the architecture is approved.
+**Status: approved on 26 December 2026.** The choice is recorded in [decision 0005](../decisions/0005-host-on-ecs-fargate.md). Nothing has been built on AWS yet.
 
-**Proposed: [Option 2, standard ECS on Fargate](02-ecs-fargate.md), not ECS Express Mode.** For a two-week demo it costs about $19, and it is the only option where AWS rolls back a failed release by itself.
+**Approved: [Option 2, standard ECS on Fargate](02-ecs-fargate.md), not ECS Express Mode.** For a two-week demo it costs about $19, and it is the only option where AWS rolls back a failed release by itself.
 
 The plan is to switch it off when the demo is finished. **If that changes and it stays online, [Option 1, serverless](01-serverless-lambda.md) is the better choice.** It costs about $1 a month instead of $41, protects the API key better and retries a crashed check.
 
@@ -10,7 +10,7 @@ Prices are eu-west-2 list prices from AWS's public price list, read on 25 Decemb
 
 ## Side by side
 
-| | [1. Serverless](01-serverless-lambda.md) | [2. ECS Fargate](02-ecs-fargate.md) (proposed) | [3. One EC2 server](03-single-ec2.md) |
+| | [1. Serverless](01-serverless-lambda.md) | [2. ECS Fargate](02-ecs-fargate.md) (approved) | [3. One EC2 server](03-single-ec2.md) |
 |---|---|---|---|
 | **AWS cost, 2 weeks** | **under $1** | **about $19** (Express $22) | **about $9** |
 | **AWS cost, 1 month** | **about $1** | **about $41** (Express $48) | **about $20** |
@@ -201,7 +201,7 @@ The code can also send run details, including the file name, to Langfuse, a trac
 
 | Question | Decision | Status |
 |---|---|---|
-| Hosting | Standard ECS on Fargate | **Proposed, awaiting approval** |
+| Hosting | Standard ECS on Fargate | Approved, [decision 0005](../decisions/0005-host-on-ecs-fargate.md) |
 | Uploaded documents | Keep for about 24 hours, then delete with the quotes, typed text and file name. The app refuses anything older than 24 hours | Chosen by the owner |
 | "Delete now" | In every option | Chosen by the owner |
 | Status, counts and decisions | Keep for 30 days, without document text | Chosen by the owner |
@@ -209,7 +209,7 @@ The code can also send run details, including the file name, to Langfuse, a trac
 | After the demo | Switch it off | Chosen by the owner |
 | Web address | The `cloudfront.net` address, no domain | Chosen by the owner |
 
-The other choices also fit Option 1. Option 3 can't use a `cloudfront.net` address as designed, so the web address would need another look. Once the hosting is approved, record the choice in [`docs/decisions/`](../decisions/README.md).
+The other choices also fit Option 1. Option 3 can't use a `cloudfront.net` address as designed, so the web address would need another look.
 
 ## Sources
 

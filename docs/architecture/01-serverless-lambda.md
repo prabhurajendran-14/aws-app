@@ -1,6 +1,6 @@
 # Option 1: Serverless (Lambda)
 
-**Status: alternative, not proposed.** Kept for comparison with [Option 2](02-ecs-fargate.md).
+**Status: alternative, not chosen.** Kept for comparison with [Option 2](02-ecs-fargate.md), which was approved.
 
 **In one sentence:** the React page is static files, the checks run only when a document arrives, and nothing is left running in between.
 
