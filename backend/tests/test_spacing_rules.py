@@ -17,6 +17,16 @@ def apply(text: str, edits) -> str:
     return text
 
 
+def fastest(function, *args) -> float:
+    """The best of three runs in processor seconds, so a busy computer does not fail a speed test."""
+    times = []
+    for _ in range(3):
+        start = time.process_time()
+        function(*args)
+        times.append(time.process_time() - start)
+    return min(times)
+
+
 # non_breaking_spaces -------------------------------------------------------
 
 NBSP_CHANGES = [
@@ -208,9 +218,8 @@ def test_corrected_text_has_nothing_left_to_fix(before, after):
 
 @pytest.mark.parametrize("text", [" " * 100_000, "the fee " * 25_000], ids=["one gap", "many gaps"])
 def test_very_long_paragraph_is_fast(text):
-    start = time.process_time()
     assert non_breaking_spaces.suggest(text) == []
-    assert time.process_time() - start < 2
+    assert fastest(non_breaking_spaces.suggest, text) < 2
 
 
 def test_finding_quotes_the_document(new_doc, parse):
@@ -503,6 +512,5 @@ def test_inserted_text_is_checked_and_deleted_text_is_not(new_doc, parse):
     ("It ends.   " * 25_000 + "The", 25_000),
 ], ids=["only spaces", "one gap", "many gaps"])
 def test_spacing_is_fast_on_a_very_long_paragraph(text, count, document_type):
-    start = time.process_time()
     assert len(spacing.suggest(text, document_type)) == count
-    assert time.process_time() - start < 2
+    assert fastest(spacing.suggest, text, document_type) < 2

@@ -27,7 +27,7 @@ SENTENCE_END = re.compile(rf"(?P<mark>[.:?])(?P<closers>{CLOSERS})\Z")
 
 NUMBER = r"\(?(?:\d{1,3}(?:\.\w{1,3})*|[A-Za-z]|[ivx]+|[IVX]+)\)?\."  # 1. 2.1. a. iv. (a).
 LINE_START = rf"(?:\A|\n)[ {NBSP}]*"
-ENDS_NUMBER = re.compile(rf"{NUMBER}\Z")
+ENDS_NUMBER = re.compile(rf"(?<!\w){NUMBER}\Z")  # quick to rule out, so it is tried first
 PARAGRAPH_NUMBER = re.compile(rf"{LINE_START}{NUMBER}\Z")
 # Section 1. The Supplier, or a list inside a paragraph: as follows: 1. The Supplier
 POSSIBLE_NUMBER = re.compile(rf"(?:{LINE_START}{KEYWORD}{GAP}|[:;]\s*(?:(?:and|or)\s+)?){NUMBER}\Z")
