@@ -13,10 +13,11 @@ const TYPES: { value: DocumentType; name: string; rule: string }[] = [
   { value: 'us', name: 'US', rule: 'Two spaces after a sentence' },
   { value: 'european', name: 'European, financial or marketing', rule: 'One space after a sentence' },
 ]
-const FONTS: { value: FontChoice; name: string; face: string }[] = [
-  { value: 'arial_10', name: 'Arial 10', face: 'font-arial' },
-  { value: 'times_new_roman_12', name: 'Times 12', face: 'font-document' },
-  { value: 'calibri_11', name: 'Calibri 11', face: 'font-calibri' },
+// The example is shown at twice the size it has in Word.
+const FONTS: { value: FontChoice; name: string; face: string; size: string }[] = [
+  { value: 'arial_10', name: 'Arial 10', face: 'font-arial', size: 'text-[20px]' },
+  { value: 'times_new_roman_12', name: 'Times 12', face: 'font-document', size: 'text-[24px]' },
+  { value: 'calibri_11', name: 'Calibri 11', face: 'font-calibri', size: 'text-[22px]' },
 ]
 
 function Choices({ legend, children }: { legend: string; children: ReactNode }) {
@@ -28,12 +29,24 @@ function Choices({ legend, children }: { legend: string; children: ReactNode }) 
   )
 }
 
-function Choice({ name, value, width, children }: { name: string; value: string; width: string; children: ReactNode }) {
+type ChoiceProps = {
+  name: string
+  value: string
+  chosen: string | undefined
+  onChoose: () => void
+  width: string
+  children: ReactNode
+}
+
+function Choice({ name, value, chosen, onChoose, width, children }: ChoiceProps) {
   return (
     <label
       className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-md border border-edge-light bg-white px-3.5 py-2.5 has-checked:border-primary has-checked:bg-panel ${width}`}
     >
-      <input type="radio" name={name} value={value} required className="size-5 flex-none accent-primary" />
+      <input
+        type="radio" name={name} value={value} checked={value === chosen} onChange={onChoose} required
+        className="size-5 flex-none accent-primary"
+      />
       {children}
     </label>
   )
@@ -42,6 +55,8 @@ function Choice({ name, value, width, children }: { name: string; value: string;
 export function UploadPage() {
   const [checking, setChecking] = useState(false)
   const [problem, setProblem] = useState('')
+  const [documentType, setDocumentType] = useState<DocumentType>()
+  const [font, setFont] = useState<(typeof FONTS)[number]>()
 
   // The browser itself refuses to send the form while the name or a choice is missing, and says which one.
   async function send(event: FormEvent<HTMLFormElement>) {
@@ -67,9 +82,9 @@ export function UploadPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-wrap items-stretch">
+    <div className="min-h-screen min-[1104px]:grid min-[1104px]:grid-cols-[664px_minmax(0,1fr)]">
       <title>Check a Word document - AI Document QA</title>
-      <main className="flex min-w-0 flex-[1_1_560px] flex-col gap-7 px-[clamp(20px,5vw,72px)] pt-10 pb-12">
+      <main className="flex min-w-0 flex-col gap-7 px-[clamp(20px,5vw,72px)] pt-10 pb-12">
         <p className="font-semibold">AI Document QA</p>
         <div className="flex flex-col gap-2.5">
           <h1 className="text-[40px]/[1.1] font-semibold tracking-tight text-balance">Check a Word document</h1>
@@ -82,14 +97,18 @@ export function UploadPage() {
           <div className="flex max-w-[520px] flex-col gap-2">
             <Label htmlFor="reviewer">Your name</Label>
             <Input
-              id="reviewer" name="reviewer" defaultValue={reviewerName()} placeholder="Shown in the history"
+              id="reviewer" name="reviewer" defaultValue={reviewerName()} aria-describedby="reviewer-hint"
               autoComplete="off" required maxLength={100} pattern=".*\S.*" title="Enter your name."
             />
+            <p id="reviewer-hint" className="text-sm text-ink-soft">Saved with every change you approve.</p>
           </div>
 
           <Choices legend="Document type">
             {TYPES.map(({ value, name, rule }) => (
-              <Choice key={value} name="document_type" value={value} width="flex-[1_1_220px]">
+              <Choice
+                key={value} name="document_type" value={value} width="flex-[1_1_220px]"
+                chosen={documentType} onChoose={() => setDocumentType(value)}
+              >
                 <span className="flex flex-col gap-0.5">
                   <span className="font-medium">{name}</span>
                   <span className="text-sm text-ink-soft">{rule}</span>
@@ -99,9 +118,12 @@ export function UploadPage() {
           </Choices>
 
           <Choices legend="Body font">
-            {FONTS.map(({ value, name, face }) => (
-              <Choice key={value} name="font" value={value} width="flex-[1_1_150px]">
-                <span className={face}>{name}</span>
+            {FONTS.map((choice) => (
+              <Choice
+                key={choice.value} name="font" value={choice.value} width="flex-[1_1_150px]"
+                chosen={font?.value} onChoose={() => setFont(choice)}
+              >
+                <span className={choice.face}>{choice.name}</span>
               </Choice>
             ))}
           </Choices>
@@ -133,7 +155,7 @@ export function UploadPage() {
           running this app. Text for the AI checks is sent to Anthropic, which may keep it for a limited time.
         </p>
       </main>
-      <ExamplePage />
+      <ExamplePage documentType={documentType} face={font && `${font.face} ${font.size}`} />
     </div>
   )
 }

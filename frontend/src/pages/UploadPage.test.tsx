@@ -28,6 +28,64 @@ test('nothing is chosen in advance', () => {
   expect(screen.getAllByRole<HTMLInputElement>('radio').map((radio) => radio.checked)).toEqual(Array(5).fill(false))
 })
 
+test('the name field says what the name is for', () => {
+  render(<App />)
+  expect(screen.getByRole('textbox', { name: 'Your name', description: 'Saved with every change you approve.' })).toBeTruthy()
+})
+
+const example = (part: 'Before' | 'After') => screen.getByText(part).closest('figure')!.querySelector('p')!
+const changed = (part: 'Before' | 'After') => [...example(part).querySelectorAll('mark')].map((mark) => mark.textContent)
+const invitation = () => screen.queryByText('Choose a type and font to see the difference')
+
+test('before anything is chosen the example is the US one', () => {
+  render(<App />)
+  expect(screen.getByRole('heading', { name: 'What we fix' })).toBeTruthy()
+  expect(invitation()).toBeTruthy()
+  expect(example('Before').textContent).toBe('Payment·is·due·within·30·days.·Late·payments·carry·interest.')
+  expect(example('After').textContent).toBe('Payment·is·due·within·30°days.··Late·payments·carry·interest.')
+  expect(changed('Before')).toEqual(['·', '·'])
+  expect(changed('After')).toEqual(['°', '··'])
+})
+
+test('the example follows the document type', async () => {
+  render(<App />)
+  await user.click(type(/^European/))
+  expect(example('Before').textContent).toBe('Payment·is·due·within·30·days.··Late·payments·carry·interest.')
+  expect(example('After').textContent).toBe('Payment·is·due·within·30°days.·Late·payments·carry·interest.')
+  expect(changed('Before')).toEqual(['·', '··'])
+  expect(changed('After')).toEqual(['°', '·'])
+  await user.click(type(/^US/))
+  expect(changed('After')).toEqual(['°', '··'])
+})
+
+test.each([
+  [/^Arial 10/, 'font-arial'],
+  [/^Times 12/, 'font-document'],
+  [/^Calibri 11/, 'font-calibri'],
+])('the example uses the chosen font %s', async (name, face) => {
+  render(<App />)
+  await user.click(type(name))
+  expect(example('Before').classList).toContain(face)
+  expect(example('After').classList).toContain(face)
+})
+
+test('the invitation to choose goes away once both are chosen', async () => {
+  render(<App />)
+  await user.click(type(/^US/))
+  expect(invitation()).toBeTruthy()
+  await user.click(type(/^Arial 10/))
+  expect(invitation()).toBeNull()
+})
+
+test('the example explains its signs, and what a fix and a flag are', () => {
+  render(<App />)
+  const text = screen.getByRole('complementary').textContent
+  for (const line of ['° keeps words together on one line', '· is one space',
+    'You approve it and we make the change.', 'It needs your judgement, so you decide.']) {
+    expect(text).toContain(line)
+  }
+})
+
 test('the page says what happens to the document', () => {
   render(<App />)
   expect(screen.getByText(

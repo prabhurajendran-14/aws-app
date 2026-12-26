@@ -94,6 +94,7 @@ Checked against all six screens.
 | "Undo everything" acts at once, and there is no undo for one check | Asks first, as the owner decided, with the same ticks per check |
 | "Change text" acts at once. The spec shows the final text first | "Change text" shows the final text, then "Confirm" |
 | Wrong fonts have no line per font with a count | The checklist gives the count. A font finding says how many others have the same problem, from `font_groups` |
+| The upload screen shows part of an agreement | "What we fix": one made-up clause before and after, which follows the chosen type and font, as the owner asked. It is fixed text and checks nothing |
 | The upload screen has choices already selected | Nothing is chosen in advance, because a missed choice would give wrong results |
 
 ## Decisions
@@ -117,7 +118,7 @@ Checked against all six screens.
 | `src/types/api.ts` | The shapes the API sends, copied from `review/models.py` |
 | `src/lib/` | Page addresses, the reviewer's name, highlighted pieces, visible spaces |
 | `src/pages/` | `UploadPage`, `ReviewPage`, `DownloadPage` |
-| `src/components/` | `Paper` (the document), `ExamplePage` (beside the upload form), `Message`, and the parts of the Review page |
+| `src/components/` | `Paper` (the document), `ExamplePage` (the example beside the upload form), `VisibleSpaces`, `Message`, and the parts of the Review page |
 | `src/components/ui/` | The shadcn/ui parts, only those in use |
 
 Tests sit next to the file they test, as `*.test.ts(x)`. `client.ts` gains each function in the task that first uses it:
