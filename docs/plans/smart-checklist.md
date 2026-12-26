@@ -239,6 +239,7 @@ def run_checklist(doc: Document) -> list[Finding]                 # Task 4 adds 
 | `on 5 January 2026`, `5th January`, `31 May` | `on 5°January 2026`, `5th°January`, `31°May` |
 | `Dr. Smith and Mrs. de Souza` | `Dr.°Smith and Mrs.°de Souza` |
 | `Dr.··Smith` | `Dr.°Smith` |
+| `In March 12 people attended` | `In March°12 people attended`. The owner wants this one |
 | `Mr Smith`, `Mrs Jones`, `Ms Lee`, `Dr Élan` | `Mr°Smith`, `Mrs°Jones`, `Ms°Lee`, `Dr°Élan` |
 | `shall (a) deliver under Section 4 and (b) invoice` | `shall (a)°deliver under Section°4 and (b)°invoice` |
 | `within 30 days`, `a 12 month term` | `within 30°days`, `a 12°month term` |
@@ -259,6 +260,7 @@ def run_checklist(doc: Document) -> list[Finding]                 # Task 4 adds 
 | `this section (the "Fees")`, `this Section I will` | Not a reference |
 | `Section°4`, `30°days` | Already correct |
 | `January 2026`, `2026 January` | A year, not a day |
+| `In this paragraph I confirm`, `30-day period` | Normal use, and no space to change |
 | `32 January`, `January 45` | Not a day |
 | `5 Times Square` | `time` and `times` count in lower case only |
 | `10 minutes` | Not on the owner's list |
@@ -394,7 +396,6 @@ Decimals, times and web addresses contain no spaces, so they are never touched.
 ## Known limits after this step
 
 - A sentence ending in an abbreviation or a single letter, such as `Schedule B. The fee`, is not corrected for US documents. Missing one is safer than a wrong suggestion.
-- `In March 12 people attended` is wrongly suggested as `March°12`. A person can reject it in step 2.
 - `the 5th day` and `the 1st time` are not changed. Only a plain number counts before a unit.
 - `condition (a) is met` is suggested as `(a)°is`. A single label looks the same as a list number, as in `anyone who (a) is a resident`.
 - `under clause 5 days means` is suggested as `5°days`, because days after a number always count as a quantity.

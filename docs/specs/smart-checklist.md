@@ -57,6 +57,7 @@ In the examples, `°` stands for a non-breaking space.
 No change is suggested where the word is used normally, such as "this section explains".
 
 - Headings are checked as well as body text.
+- Any number from 1 to 31 after a month counts as a day, so "In March 12 people attended" becomes "In March°12 people attended".
 - A year is not a day. "January 2026" and "2026 January" are not changed.
 - A number that belongs to a reference is not a quantity. "Clause 5 time is of the essence" becomes "Clause°5 time is of the essence".
 - When days, weeks, months, years, hours or "times" follow the number, it is a quantity. "Send Schedule 30 days before" becomes "send Schedule 30°days before".

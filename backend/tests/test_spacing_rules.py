@@ -21,6 +21,9 @@ def apply(text: str, edits) -> str:
 NBSP_CHANGES = [
     # references
     ("See Section 4 below.", "See Section°4 below."),
+    ("Section··4", "Section°4"),
+    ("Section 4.2(a)", "Section°4.2(a)"),
+    ("Schedule A", "Schedule°A"),
     ("SECTION 4", "SECTION°4"),
     ("Schedule B", "Schedule°B"),
     ("Article IV", "Article°IV"),
@@ -35,7 +38,9 @@ NBSP_CHANGES = [
     ("on January 5, 2026", "on January°5, 2026"),
     ("January 5th", "January°5th"),
     ("on 5 January 2026", "on 5°January 2026"),
+    ("5 January 2027", "5°January 2027"),
     ("5th January", "5th°January"),
+    ("In March 12 people attended", "In March°12 people attended"),  # the owner wants this one
     ("31 May", "31°May"),
     ("On 5 March 10 people attended", "On 5°March 10 people attended"),
     ("In May 30 days passed", "In May 30°days passed"),
@@ -64,6 +69,8 @@ NBSP_CHANGES = [
     ("24 hours", "24°hours"),
     ("3 years", "3°years"),
     ("1,000 hours", "1,000°hours"),
+    ("1,000 days", "1,000°days"),
+    ("$2.5 million", "$2.5°million"),
     ("within thirty (30) days", "within thirty (30)°days"),
     ("five (5) years", "five (5)°years"),
     ("$25 billion", "$25°billion"),
@@ -98,6 +105,7 @@ NBSP_LEFT_ALONE = [
     "a series of meetings",
     'this section (the "Fees")',
     "this Section I will",
+    "In this paragraph I confirm",
     "the schedule (as amended)",
     "the intersection 4",
     "Under this section 5% interest is due",
@@ -124,6 +132,7 @@ NBSP_LEFT_ALONE = [
     "the Supplier(s) shall",
     "thirty days",
     "30-day",
+    "30-day period",
     "30 calendar days",
     "the 5th day",
     "Section\t4",
@@ -165,6 +174,19 @@ def test_reference_split_across_runs_is_found(new_doc, parse):
     paragraph = new_doc.add_paragraph("See Sec")
     paragraph.add_run("tion 4").bold = True
     assert [f.quote for f in non_breaking_spaces.check(parse(new_doc))] == ["Section 4"]
+
+
+def test_reference_half_in_bold_is_found(new_doc, parse):
+    paragraph = new_doc.add_paragraph()
+    paragraph.add_run("Section").bold = True
+    paragraph.add_run(" 4")
+    assert [f.quote for f in non_breaking_spaces.check(parse(new_doc))] == ["Section 4"]
+
+
+@pytest.mark.parametrize("text", ["Section  4", "5 January 2027"])
+def test_one_suggestion_only(text):
+    [edit] = non_breaking_spaces.suggest(text)
+    assert edit.replacement == "\u00a0"
 
 
 def test_same_mistake_twice_gives_two_findings(new_doc, parse):
