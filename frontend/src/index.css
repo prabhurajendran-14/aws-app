@@ -1,0 +1,40 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import '@fontsource/tinos/400.css';
+@import '@fontsource/tinos/700.css';
+
+/* The approved colours and fonts, from docs/design/screens. Components use only these names. */
+@theme {
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --font-document: Tinos, 'Times New Roman', serif;
+
+  /* Only for the font choices on the upload page */
+  --font-arial: Arial, sans-serif;
+  --font-calibri: Calibri, Carlito, sans-serif;
+
+  --color-primary: #004e98;
+  --color-primary-hover: #003a72;
+  --color-fix: #c5daee;
+  --color-panel: #e8f0f8;
+  --color-panel-light: #f8f9fe;
+  --color-flag: #b3261e;
+  --color-ink: #14171f;
+  --color-ink-soft: #4a5160;
+
+  --color-flag-pale: #fbdcd8;
+  --color-desk: #e6e9ef;
+  --color-edge: #8a92a3;
+  --color-edge-light: #b4bac7;
+  --color-divider: #d5d9e2;
+}
+
+@layer base {
+  body {
+    @apply bg-white font-sans text-ink;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+}

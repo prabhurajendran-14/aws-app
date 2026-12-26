@@ -117,7 +117,7 @@ Checked against all six screens.
 | `src/types/api.ts` | The shapes the API sends, copied from `review/models.py` |
 | `src/lib/` | Page addresses, the reviewer's name, highlighted pieces, visible spaces |
 | `src/pages/` | `UploadPage`, `ReviewPage`, `DownloadPage` |
-| `src/components/` | `Paper` (the document), `Message`, and the parts of the Review page |
+| `src/components/` | `Paper` (the document), `ExamplePage` (beside the upload form), `Message`, and the parts of the Review page |
 | `src/components/ui/` | The shadcn/ui parts, only those in use |
 
 Tests sit next to the file they test, as `*.test.ts(x)`. `client.ts` gains each function in the task that first uses it:
@@ -153,14 +153,14 @@ Inputs the request implies but does not mention. Each has a test in the task sho
 **Files:** create `frontend/` with the config, theme, `App.tsx`, `client.ts`, `api.ts`, `UploadPage`, `ReviewPage` (text only), `Paper`, `Message`.
 **Produces:** `checkDocument`, `getReview`, `ApiError`; `Paper({ blocks })`; `Message({ children })`, announced to screen readers; `reviewerName()` and `rememberReviewer(name)`.
 
-- [ ] **1. Set up the project** with Vite, Tailwind, shadcn/ui and Vitest, with the theme and fonts above and no example content. Lint, test and build pass.
-- [ ] **2. Test, then write `client.ts`** with `fetch` replaced:
+- [x] **1. Set up the project** with Vite, Tailwind, shadcn/ui and Vitest, with the theme and fonts above and no example content. Lint, test and build pass.
+- [x] **2. Test, then write `client.ts`** with `fetch` replaced:
   - `checkDocument` sends `file`, `document_type` and `font` to `/check` and returns `run_id`
   - a 400 with `error` gives that sentence; a 422 or 409 with `detail` gives that sentence and `findingIds`
   - an empty 500 or a failed connection gives "The server did not answer. Check that it is running, then try again."
   - a time limit gives "This is taking too long. Try again later."
-- [ ] **3. Test, then write `UploadPage`**, laid out as `Main.dc.html`:
-  - name, document type, body font and file are all needed, nothing is chosen in advance, and nothing is sent while one is missing
+- [x] **3. Test, then write `UploadPage`**, laid out as `Main.dc.html`:
+  - name, document type, body font and file are all needed, nothing is chosen in advance, and nothing is sent while one is missing. The browser itself points to a missing name or choice; for a missing file the page says "Choose a Word document to upload."
   - the name is remembered and filled in on the next visit
   - "Check document" shows "Checking your document…" and cannot be pressed twice
   - the message for a `.pdf` is the API's: "Only .docx files are accepted, not '.pdf'."
@@ -168,12 +168,12 @@ Inputs the request implies but does not mention. Each has a test in the task sho
   - success opens `#/review/<run id>`
   - the form can be filled in and sent with the keyboard only
   - it says: "Use made-up documents only for now. Automatic deletion is not built yet, so files stay on the computer running this app. Text for the AI checks is sent to Anthropic, which may keep it for a limited time."
-- [ ] **4. Test, then write `ReviewPage` and `Paper`, text only:**
+- [x] **4. Test, then write `ReviewPage` and `Paper`, text only:**
   - paragraphs in order, headings as headings, "Table: not checked" for a table, "Part of the document: not shown" for anything else the app cannot read
   - `<b>x</b>` appears as those characters, and double spaces and tabs are kept
   - "This view shows the text, not the exact page layout." and the reviewer's name
   - loading, "Run not found." with a link to Upload, and any other error
-- [ ] **5. Run the checks and commit:** `feat: upload a document from the React page`
+- [x] **5. Run the checks and commit:** `feat: upload a document from the React page`
 
 ### Task 2: See each finding and decide on it
 
