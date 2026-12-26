@@ -472,6 +472,12 @@ Asked for by the owner on 26 December 2026. One commit each.
 
 Accept, undo and the download are still step 2.
 
+**2. What was not checked**
+
+- [x] `storage.run_report` returns `not_checked`, a list of sentences, so the API and the Streamlit page both have it: tables with their number, headers, footers and footnotes, headings for font and spacing, and each AI check that did not run with its reason. The status stays as it was.
+- [x] A run without choices also says that non-breaking spaces and spacing were not checked. A refused file says that nothing was checked.
+- [x] The list is worked out from the run log when a report is read, so earlier runs have it too.
+
 ## Known limits after this step
 
 - A US sentence ending in a listed abbreviation or a single letter, such as `Schedule B. The fee`, is not corrected. For the same reason `signed by J.··Smith` is not reduced to one space in a US document. Missing one is safer than a wrong suggestion.

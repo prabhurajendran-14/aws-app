@@ -136,6 +136,15 @@ def test_same_wrong_fonts_are_grouped_with_a_count(new_doc, tmp_path, settings):
     assert len(saved["report"]) == 4  # the separate findings are all still there
 
 
+def test_run_without_choices_says_the_space_checks_did_not_run(settings):
+    _, log = check_and_log(DOC, settings, client=None)
+    conn = storage.connect(settings.storage.database())
+    not_checked = storage.run_report(conn, log.run_id)["not_checked"]
+    conn.close()
+    assert ("Non-breaking spaces and spacing were not checked, because no document type was chosen."
+            in not_checked)
+
+
 def test_no_font_findings_means_no_groups(settings):
     _, log = check_and_log(DOC, settings, client=None)
     conn = storage.connect(settings.storage.database())

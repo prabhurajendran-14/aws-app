@@ -26,6 +26,33 @@ def highlight(context: str | None, quote: str) -> str:
             + html.escape(context[end:]))
 
 
+def not_checked(status: str, table_count: int | None, has_choices: bool,
+                failed_skills: dict[str, str]) -> list[str]:
+    """What a reader must not take as checked, one sentence each.
+
+    Worked out from the run log when a report is read, so runs saved earlier have it too.
+    """
+    if status == "rejected_input":
+        return ["Nothing was checked, because the file was refused."]
+    if not table_count:
+        tables = "Tables are not checked."
+    elif table_count == 1:
+        tables = "1 table was not checked."
+    else:
+        tables = f"{table_count} tables were not checked."
+    lines = [
+        tables,
+        "Headers, footers and footnotes are not checked.",
+        "Headings are not checked for font or spacing.",
+    ]
+    if not has_choices:
+        lines.append("Non-breaking spaces and spacing were not checked, because no document type was chosen.")
+    for skill, reason in failed_skills.items():
+        reason = " ".join(reason.removeprefix(f"{skill}: ").split())  # on one line, name not repeated
+        lines.append(f"The AI check for {skill.replace('_', ' ')} did not run: {reason}")
+    return lines
+
+
 def group_font_findings(findings: list[dict]) -> list[dict]:
     """One line per wrong font and size, with a count and the separate findings underneath.
 

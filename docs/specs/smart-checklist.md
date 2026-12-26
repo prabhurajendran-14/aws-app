@@ -140,7 +140,10 @@ A flag is decided when a person marks it as a real problem to correct in Word, o
 
 These are not checked in this version, and every report says so:
 
-- Tables, headers, footers and footnotes
+- Tables, headers, footers and footnotes. If the document has tables, the report gives their number.
+- Font and spacing in headings
+
+The report also names each AI check that did not run, with the reason. This list does not change the status of the report.
 
 Left for future development:
 

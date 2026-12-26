@@ -116,8 +116,7 @@ if page == "Check a document":
             if result.get("trace_url"):
                 st.markdown(f"[View this run's trace in Langfuse]({result['trace_url']})")
             if result["partial"]:
-                st.warning("Partial report: some skills did not run. " +
-                           "; ".join(f"{k}: {v}" for k, v in result["failed_skills"].items()))
+                st.warning("Partial report: some checks did not run. The reasons are under Not checked.")
             st.markdown("### Report")
             if not result["report"]:
                 st.success("No issues found.")
@@ -132,6 +131,9 @@ if page == "Check a document":
                     show_finding(f)
             if result["pending_review"]:
                 st.info(f"{len(result['pending_review'])} uncertain finding(s) are in the review queue.")
+            st.markdown("### Not checked")
+            for line in result["not_checked"]:
+                st.markdown(f"- {line}")
 
 
 # --- Page 2: review queue -----------------------------------------------------

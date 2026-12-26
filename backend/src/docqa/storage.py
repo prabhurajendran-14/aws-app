@@ -19,7 +19,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from docqa.display import group_font_findings
+from docqa.display import group_font_findings, not_checked
 from docqa.models import RunLog, SpaceFinding
 
 if TYPE_CHECKING:
@@ -170,6 +170,7 @@ def run_report(conn: sqlite3.Connection, run_id: str) -> dict | None:
         return None
     findings = get_findings(conn, run_id)
     log = json.loads(run["data"])
+    failed_skills = {name: s["failed"] for name, s in log["skills"].items() if s["failed"]}
     report = [f for f in findings if f["route"] == "reported"
               or (f["route"] == "queued" and f["accepted"] == 1)]
     return {
@@ -179,7 +180,9 @@ def run_report(conn: sqlite3.Connection, run_id: str) -> dict | None:
         "partial": bool(run["partial"]),
         "error": log.get("error"),
         "choices": log.get("choices"),  # None for runs saved before choices existed
-        "failed_skills": {name: s["failed"] for name, s in log["skills"].items() if s["failed"]},
+        "failed_skills": failed_skills,
+        "not_checked": not_checked(run["status"], log.get("table_count"), bool(log.get("choices")),
+                                   failed_skills),
         "report": report,
         "font_groups": group_font_findings(report),  # the font findings again, grouped for display
         "pending_review": [f for f in findings if f["route"] == "queued" and f["accepted"] is None],

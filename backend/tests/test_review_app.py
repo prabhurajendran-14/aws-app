@@ -88,6 +88,28 @@ def test_report_shows_wrong_fonts_as_one_line_with_the_findings_underneath(db):
     assert sum("**font_and_size**" in m.value for m in at.main.markdown) == len(fonts)  # not listed twice
 
 
+def test_report_page_says_what_was_not_checked(db, new_doc, tmp_path):
+    db_path, _ = db
+    settings = Settings(storage=Storage(db_path=str(db_path), log_dir=str(db_path.parent / "logs")))
+    new_doc.add_paragraph("The fee is due.")
+    new_doc.add_table(rows=1, cols=1)
+    new_doc.add_table(rows=1, cols=1)
+    path = tmp_path / "tables.docx"
+    new_doc.save(path)
+    _, log = check_and_log(path, settings, client=None)
+
+    at = AppTest.from_file(APP, default_timeout=30)
+    at.session_state["last_run"] = log.run_id
+    at.run()
+    assert not at.exception
+    page = "\n".join(m.value for m in at.main.markdown)
+    for text in ("### Not checked", "2 tables were not checked.", "Headers, footers and footnotes",
+                 "Headings are not checked for font or spacing.",
+                 "The AI check for party names did not run: LLM not configured"):
+        assert text in page
+    assert "**Status:** 🟢 final" in page
+
+
 def test_metrics_page_shows_numbers(db):
     at = open_app()
     at.sidebar.radio(key="page").set_value("Runs and metrics").run()
