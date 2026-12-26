@@ -257,7 +257,7 @@ def to_javascript(text: str, position: int) -> int
 3. The quote with any spacing and either quote style, as the evidence check allows.
 4. The whole paragraph, with `exact=False`. This covers deleted text and comments.
 
-- [ ] **1. Write the failing tests.**
+- [x] **1. Write the failing tests.**
 
 | Test | Checks |
 |---|---|
@@ -268,8 +268,8 @@ def to_javascript(text: str, position: int) -> int
 | `test_deleted_text_highlights_the_whole_paragraph` | `exact` is `False`, from 0 to the end |
 | `test_positions_count_like_javascript` | In `🙂 Section 4`, Python position 9 becomes 10. Without an emoji nothing changes. Slicing the UTF-16 text gives the same words |
 
-- [ ] **2. Run them.** Expected: fail.
-- [ ] **3. Implement, run the full suite, then commit** `feat: return the document text with every finding placed`.
+- [x] **2. Run them.** Expected: fail.
+- [x] **3. Implement, run the full suite, then commit** `feat: return the document text with every finding placed`.
 
 ### Task 3: Check a fix before offering it, and typed replacements
 

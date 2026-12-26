@@ -1,6 +1,8 @@
 """The data shapes of a review."""
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel
 
 
@@ -13,3 +15,45 @@ class TextEdit(BaseModel, frozen=True):
     end: int  # equal to start for an insertion
     replacement: str
     spaces_only: bool  # True for the checks on spaces, False for text the user typed
+
+
+class SavedFinding(BaseModel):
+    """One finding as it was saved when the document was checked."""
+
+    id: int
+    route: Literal["reported", "queued"]
+    skill: str
+    paragraph_index: int
+    quote: str
+    issue: str
+    suggested_fix: str
+    severity: Literal["low", "medium", "high"]
+    confidence: float
+    context: str | None  # the paragraph's text
+    start_position: int | None = None
+    end_position: int | None = None
+    replacement: str | None = None
+
+
+class Place(BaseModel):
+    """Where a finding is highlighted in its paragraph."""
+
+    start: int
+    end: int
+    exact: bool  # False: the words are not in the text, so the whole paragraph is highlighted
+    repeated: bool = False  # the quote is in the paragraph more often than it was reported
+
+
+class ParagraphBlock(BaseModel):
+    type: Literal["paragraph"] = "paragraph"
+    index: int  # the paragraph_index that findings use
+    text: str
+    heading_level: int | None
+
+
+class PlaceholderBlock(BaseModel):
+    """Stands where the document has something that the app does not read."""
+
+    type: Literal["table", "not_shown"]
+    rows: int | None = None  # tables only
+    columns: int | None = None
