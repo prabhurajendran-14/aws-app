@@ -83,7 +83,7 @@ Paragraph text is escaped and marked as data. The outline sent first is not (`sk
 
 ## Depends on hosting (approved on 26 December 2026)
 
-Most of these are already listed in [the architecture comparison](../architecture/comparison.md#what-must-change-for-aws). The hosting is now [standard ECS on Fargate](../decisions/0005-host-on-ecs-fargate.md), but this work still needs its own approved spec. Grades assume the app is reachable from the internet.
+Most of these are already listed in [the architecture comparison](../architecture/comparison.md#code-changes-every-option-needs). The hosting is now [standard ECS on Fargate](../decisions/0005-host-on-ecs-fargate.md), but this work still needs its own approved spec. Grades assume the app is reachable from the internet.
 
 | Finding | Grade if hosted | Applies to |
 |---|---|---|
