@@ -1,7 +1,7 @@
 # Smart checklist with approved fixes
 
 Status: Approved
-Approved by and date: project owner, 26 December 2026
+Approved by and date: project owner, 26 December 2026. The number rules in section 3 were extended by the owner the same day.
 
 ## The problem
 
@@ -49,11 +49,15 @@ In the examples, `°` stands for a non-breaking space.
 | After a month when a day follows | `January°5` |
 | After Mr., Mrs., Ms. and Dr. | `Dr.°Smith` |
 | After a list number inside a paragraph | `(a)°the Supplier` |
-| Before day, days, month or months after a number | `30°days` |
-| The same when the number is in brackets | `thirty (30)°days` |
-| Before million or billion after a number | `$25°billion` |
+| Between a number and day, week, month, year, hour or time, or their plurals | `30°days`, `2°weeks`, `24°hours` |
+| Between a number and million or billion | `$25°billion` |
+| The same when the number is in brackets | `thirty (30)°days`, `five (5)°years` |
 
 No change is suggested where the word is used normally, such as "this section explains".
+
+- "Time" and "times" count in lower case only. "5 Times Square" is not changed.
+- "May" is a month only when it is used as one. "The Supplier may 5 times a year" becomes "the Supplier may 5°times a year", and the space before the 5 stays as it is.
+- No other words are on this list. "10 minutes" is not changed.
 
 ### 4. Rules for spacing
 

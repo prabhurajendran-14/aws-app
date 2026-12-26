@@ -1,0 +1,393 @@
+# Smart checklist: plan for build step 1
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+Spec: [../specs/smart-checklist.md](../specs/smart-checklist.md) (approved 26 December 2026)
+Status: The owner asked for Tasks 1 and 2 to be built now. Tasks 3 to 5 wait for a separate go-ahead.
+
+**Goal:** the user chooses a document type and a font, and the report shows missing non-breaking spaces (check 1) and wrong spacing (check 2).
+
+**Architecture:** the parser is fixed first, so a paragraph's text is exactly its runs joined together. Each new check is a pure function from text to a list of suggested edits, wrapped into the existing `Finding` model. The checks run only when the two choices are supplied. The evaluation supplies none, so it behaves as it does today.
+
+**Tech stack:** Python 3.11+, python-docx, Pydantic, FastAPI, pytest. Nothing new to install.
+
+## What is and isn't in this step
+
+| In | Not in |
+|---|---|
+| The two choices, on `POST /check` | Accept, reject, undo and download (step 2) |
+| Check 1 and check 2, as findings | Changing any document (step 2) |
+| Font check uses the chosen font | Font as a fix (step 3) |
+| Tab and line break fix in the parser | Pass / To fix / Needs a person results, and any front end |
+
+Until the React page exists, the choices are tried through the form at `/docs`. The Streamlit app and `check_one.py` stay as they are, with Calibri 11 and without the new checks.
+
+## Facts measured before planning
+
+Run on commit `12be889`. No repository files were changed.
+
+| Fact | Result |
+|---|---|
+| Existing checks | 98 tests pass, ruff passes |
+| Sample documents | 40 documents, 844 paragraphs |
+| Tabs, line breaks and non-breaking hyphens in them | None |
+| Paragraph text already equals its joined run text | In all 40 |
+| Rules-only evaluation on dev, compared with the saved `run_A_dev.json` | Same scores and same findings |
+| Ordinary spaces in text such as `30 days`, where check 1 wants a non-breaking one | 78, in all 40 |
+
+The last row is why the new checks must stay out of the evaluation. The labels do not cover them, so each finding would count as a false alarm.
+
+Commit `4d855d9` stopped findings being lost in text with tabs. It did not fix the parser: `parser.py:71` still reads `fee<tab>within` as `feewithin`.
+
+## Global constraints
+
+- Work on `feature/checklist-spacing`, one pull request into `develop`. The owner merges it.
+- No new packages, no AI calls, no AWS changes. Test text is made up.
+- Before every commit, from `backend/`: `ruff check .` and `pytest -q`.
+- Do not change `config.yaml`, `eval/`, `prompts/`, the sample documents, or the fields of `Finding`. The evaluation saves `Finding` as it is.
+- Do not run `run_eval.py --run A`. It would overwrite the saved results. The tests below evaluate in memory.
+- Do not score the held-out test documents. Task 1 reads only their text.
+
+## Review focus
+
+Inputs the spec implies but does not mention. Each has a test in the task shown.
+
+1. Word splits `Section 4` across several runs: still found (Task 3).
+2. The same mistake twice in one paragraph: two findings (Task 3).
+3. Text inside a tracked insertion is checked, and tracked deletions are ignored (Task 4).
+4. An upload without the choices, or with an unknown one: refused with 422, and no run is saved (Task 5).
+5. A paragraph of 100,000 spaces: finishes in under 2 seconds (Task 4).
+
+## How the evaluation keeps its results
+
+1. The evaluation font stays in `config.yaml` as Calibri 11 pt, read through `settings.house_style`. Neither file changes.
+2. The user's choices travel separately, as an optional `choices` argument that defaults to `None`. `run_eval.py` never passes it.
+3. With `choices=None`, only the five existing rules run, using `settings.house_style`.
+4. The new checks are listed in `CHECKLIST_SKILLS`, not `RULE_SKILLS`. The evaluation builds its tables from `RULE_SKILLS`, so it gains no rows.
+5. Task 1 proves the parsed text is unchanged. The prompts are built from that text, so the AI checks receive the same input. They are not re-run, because that costs money.
+
+Task 2 adds a test that fails if any of this breaks.
+
+## Tasks
+
+### Task 1: Keep tabs and line breaks in the parsed text
+
+**Files**
+- Modify: `backend/src/docqa/parser.py`
+- Test: `backend/tests/test_parser.py`, `backend/tests/test_rule_skills.py`
+
+**Produces:** `Paragraph.text == "".join(run.text for run in paragraph.runs)`, for every paragraph. Tasks 3 and 4 depend on it, and step 2 will use it to find the run to edit.
+
+First commit: the proof, passing on the **old** parser.
+
+- [ ] **1. Add the sample text test** to `test_parser.py`. The digest was taken from the current parser.
+
+```python
+SAMPLES = sorted(Path("data/synthetic").glob("*/*.docx"))
+SAMPLE_TEXT_SHA256 = "e48ff10545051099631a5cf3475c4d3e1e6ae59d90ed1fa2807e87b6fcde9d19"
+
+def test_text_of_all_40_samples_is_unchanged():
+    text = {f"{path.parent.name}/{path.name}": [p.text for p in parse_docx(path).paragraphs]
+            for path in SAMPLES}
+    assert len(text) == 40
+    digest = hashlib.sha256(json.dumps(text, sort_keys=True).encode()).hexdigest()
+    assert digest == SAMPLE_TEXT_SHA256
+```
+
+- [ ] **2. Run it.** `pytest -q tests/test_parser.py`. Expected: pass, with `parser.py` untouched.
+- [ ] **3. Commit** `test: pin the parsed text of the sample documents`. Git history then shows the test passing before and after the fix.
+
+Second commit: the fix.
+
+- [ ] **4. Write the failing tests.**
+
+| Test | Word content | Expected `text` |
+|---|---|---|
+| `test_tabs_and_line_breaks_are_kept` | `Pay the fee`, tab, `within`, line break, `30 days.` | `Pay the fee\twithin\n30 days.` |
+| `test_non_breaking_hyphen_is_kept` | `long`, `w:noBreakHyphen`, `term` | `long-term` |
+| `test_tab_stop_settings_are_not_text` | `Fee`, with a tab stop set on the paragraph | `Fee` |
+| `test_tab_in_tracked_insertion_is_kept` | inserted `of<tab>invoice` | `inserted_text == ["of\tinvoice"]` |
+| `test_text_is_the_runs_joined` | bold, plain, tab and inserted runs together | equals the joined run text |
+| `test_numbering_reads_a_tab_after_the_number` (`test_rule_skills.py`) | headings `1.<tab>First`, `3.<tab>Third` | one finding: "jumps from 1 to 3" |
+
+- [ ] **5. Run them.** Expected: all fail except the tab stop test, which guards against a careless fix.
+- [ ] **6. Fix `read_paragraph`.** Build `text` by joining `run.text` from the runs it already collects. Build each `inserted_text` item the same way, from the runs inside that `w:ins`. python-docx already turns tabs, breaks and hyphens into characters there. Do not search for `w:tab` directly, because tab stop settings use the same tag. Leave `deleted_text` alone: no new check reads it.
+- [ ] **7. Run the full suite.** Expected: all pass, including the sample text test with the **same** digest. If the digest differs, fix the parser, never the digest.
+- [ ] **8. Commit** `fix: keep tabs and line breaks in paragraph text`.
+
+### Task 2: The two choices
+
+**Files**
+- Modify: `backend/src/docqa/models.py`, `workflow.py`, `run_logging.py`, `storage.py`
+- Test: `backend/tests/test_eval.py`, `test_workflow.py`, `test_run_logging.py`
+
+**Produces**
+
+```python
+# models.py
+DocumentType = Literal["us", "european"]          # european = European, financial or marketing
+FontChoice = Literal["arial_10", "times_new_roman_12"]
+
+class CheckChoices(BaseModel):
+    document_type: DocumentType
+    font: FontChoice
+    def house_style(self) -> HouseStyle: ...      # Arial 10.0, or Times New Roman 12.0
+
+# RunLog gains:  choices: CheckChoices | None = None
+# workflow.py:   build_workflow(settings, client, choices: CheckChoices | None = None)
+#                check_document(path, settings, client, choices: CheckChoices | None = None)
+# run_logging.py: check_and_log(..., choices: CheckChoices | None = None), added last
+#                 build_run_log(..., choices: CheckChoices | None = None), added last
+# storage.run_report: returns "choices", None for older runs
+```
+
+- [ ] **1. Pin the evaluation first.** Add to `test_eval.py`. It must pass before and after this task.
+
+```python
+def test_evaluation_still_uses_calibri_and_gives_the_saved_results():
+    settings = load_settings()
+    assert settings.house_style == HouseStyle(body_font="Calibri", body_size=11)
+    saved = json.loads((run_eval.RESULTS_DIR / "run_A_dev.json").read_text(encoding="utf-8"))
+    now = run_eval.evaluate("dev", settings, lambda: None, run="A")
+    assert now["surfaced"] == saved["surfaced"]
+    assert [d["findings"] for d in now["documents"]] == [d["findings"] for d in saved["documents"]]
+```
+
+- [ ] **2. Write the failing tests.**
+
+| Test | Checks |
+|---|---|
+| `test_font_choice_sets_the_expected_font` | An Arial 10 paragraph passes with `arial_10` and is flagged with `times_new_roman_12`. A Times New Roman 12 paragraph gives the reverse |
+| `test_without_choices_the_config_font_is_used` | A Calibri 11 paragraph passes, and an Arial 10 paragraph is flagged |
+| `test_choices_are_saved_with_the_run` | `log.choices` and `run_report(...)["choices"]` hold both choices, or `None` when none were given |
+
+- [ ] **3. Run them.** Expected: the evaluation test passes and the new ones fail.
+- [ ] **4. Implement.** The `rules` node uses `choices.house_style()` when there are choices, otherwise `settings.house_style`. The database tables do not change: the run log is already stored as JSON.
+- [ ] **5. Run the full suite, then commit** `feat: add document type and font choices`.
+
+### Task 3: Check 1, non-breaking spaces
+
+**Files**
+- Create: `backend/src/docqa/skills/rules/spaces.py` (shared by both checks), `non_breaking_spaces.py`
+- Modify: `backend/src/docqa/skills/rules/__init__.py`, `workflow.py`, `run_logging.py`
+- Test: create `backend/tests/test_spacing_rules.py`
+
+**Produces**
+
+```python
+# spaces.py
+@dataclass(frozen=True)
+class SpaceEdit:
+    start: int          # position in Paragraph.text
+    end: int
+    replacement: str    # one non-breaking space, one space or two spaces
+
+def gaps(text: str) -> Iterator[tuple[int, int, str, str]]        # start, end, left, right
+def to_finding(skill: str, paragraph: Paragraph, edit: SpaceEdit, issue: str) -> Finding
+
+# non_breaking_spaces.py
+SKILL = "non_breaking_spaces"
+def keeps_together(left: str, right: str) -> bool                 # Task 4 uses this too
+def suggest(text: str) -> list[SpaceEdit]
+def check(doc: Document) -> list[Finding]
+
+# rules/__init__.py
+CHECKLIST_SKILLS = (non_breaking_spaces.SKILL,)                   # Task 4 adds spacing
+def run_checklist(doc: Document, choices: CheckChoices) -> list[Finding]
+```
+
+**How it works**
+- A gap is an unbroken run of ordinary and non-breaking spaces. Tabs and line breaks are not part of a gap.
+- `left` and `right` are at most 60 characters each side. This keeps long paragraphs fast.
+- If `keeps_together` is true and the gap is not already exactly one non-breaking space, suggest one.
+- Only `is_body` paragraphs are checked, as in the font check.
+- A finding quotes the word before, the gap and the word after, exactly as in the document. Severity is `low` and confidence `1.0`.
+
+**When a gap must be non-breaking**
+
+| Rule | Left of the gap | Right of the gap |
+|---|---|---|
+| Reference | A keyword from the spec or its plural (also `Appendixes`), in any case | A number, one capital letter, a Roman numeral, or a bracketed label such as `(a)`, `(iv)` or `(2)` |
+| Month | A full month name with a capital | One or two digits, not part of a longer number or a time |
+| Name | `Mr.`, `Mrs.`, `Ms.`, `Dr.` | A letter |
+| List number | A bracketed letter or Roman numeral. A bracketed digit counts only at the start, or after `:` `;` `,` `.` `and` `or` | Any text |
+| Number and unit | A digit, or digits in brackets | `day`, `week`, `month`, `year`, `hour` and their plurals, `million` or `billion`, in any case. `time` or `times`, in lower case only |
+
+**Exceptions**
+- **Quantity:** Reference and Month do not apply when the number starts a quantity, as in `the schedule 30 days before`. That means it is followed by a word from the Number and unit row except `time`, or by `minute(s)`, `business`, `calendar` or `working`. These last four only block a wrong reference. They never get a non-breaking space themselves.
+- **Clause 5 time:** `time` is left out of that exception so that `clause 5 time is of the essence` still gives `clause°5`.
+- **Pronoun or article:** `A` or `I` is not a reference when `this`, `that`, `the`, `each`, `any` or `such` comes before the keyword.
+- **Labels in a reference:** a label is not a list number when it belongs to a bracketed reference, as in `paragraphs (a) and (b)`.
+- **Copyright:** `(c)` followed by a four-digit year is left alone.
+
+**Example text.** `°` is a non-breaking space, `·` an ordinary space where the count matters, and `⇥` a tab.
+
+| Should change | Becomes |
+|---|---|
+| `See Section 4 below.` | `See Section°4 below.` |
+| `SECTION 4`, `Schedule B`, `Article IV` | `SECTION°4`, `Schedule°B`, `Article°IV` |
+| `Sections 4 and 5` | `Sections°4 and 5` |
+| `under paragraph (a) the Supplier` | `under paragraph°(a) the Supplier` |
+| `on January 5, 2026` | `on January°5, 2026` |
+| `Dr. Smith and Mrs. de Souza` | `Dr.°Smith and Mrs.°de Souza` |
+| `Dr.··Smith` | `Dr.°Smith` |
+| `shall (a) deliver under Section 4 and (b) invoice` | `shall (a)°deliver under Section°4 and (b)°invoice` |
+| `within 30 days`, `a 12 month term` | `within 30°days`, `a 12°month term` |
+| `2 weeks`, `24 hours`, `3 years` | `2°weeks`, `24°hours`, `3°years` |
+| `within thirty (30) days`, `five (5) years` | `within thirty (30)°days`, `five (5)°years` |
+| `$25 billion`, `2.5 million`, `twenty (20) million` | `$25°billion`, `2.5°million`, `twenty (20)°million` |
+| `the Supplier may 5 times a year` | `the Supplier may 5°times a year`. The space before `5` stays |
+| `send the schedule 30 days before` | `send the schedule 30°days before` |
+
+| Should not change | Why |
+|---|---|
+| `This section explains`, `a series of meetings` | Normal use of the word |
+| `this section (the "Fees")`, `this Section I will` | Not a reference |
+| `Section°4`, `30°days` | Already correct |
+| `May 2026`, `5 January` | A year, and a day before the month. The spec covers only a day after it |
+| `5 Times Square` | `time` and `times` count in lower case only |
+| `10 minutes` | Not on the owner's list |
+| `Mr Smith` | The spec lists `Mr.` with a full stop |
+| `two (2) copies` | Not a list number |
+| `thirty days`, `30-day`, `30 calendar days` | No digit and space directly before "days" |
+| `Section⇥4`, `(a)⇥the Supplier` | A tab, not a space |
+| `(c) 2026 Acme` | Copyright notice |
+
+- [ ] **1. Write the failing tests.** One parametrised test per table, using a small test helper that applies the edits to the text. Every row is a case, and each "should not change" row expects `suggest(text) == []`. Add:
+
+| Test | Checks |
+|---|---|
+| `test_reference_split_across_runs_is_found` | Runs `Sec` and `tion 4` give one finding, quoting `Section 4` |
+| `test_same_mistake_twice_gives_two_findings` | `30 days or 30 days` gives two |
+| `test_only_body_text_is_checked` | A heading containing `Section 4` and a table cell containing `30 days` give none |
+| `test_new_checks_need_choices` (`test_workflow.py`) | `within 30 days` gives a finding with choices, and none without |
+| `test_new_checks_appear_in_the_run_log` (`test_run_logging.py`) | The log counts the new skill with choices, and does not list it without |
+
+- [ ] **2. Run** `pytest -q tests/test_spacing_rules.py`. Expected: fail, because the module does not exist.
+- [ ] **3. Implement.** The `rules` node adds `run_checklist(...)` when there are choices. `build_run_log` adds `CHECKLIST_SKILLS` in the same case.
+- [ ] **4. Run the full suite.** Expected: all pass. The evaluation test and `test_every_rule_quote_is_in_its_paragraph` pass unedited.
+- [ ] **5. Commit** `feat: suggest non-breaking spaces`.
+
+### Task 4: Check 2, spacing
+
+**Files**
+- Create: `backend/src/docqa/skills/rules/spacing.py`
+- Modify: `backend/src/docqa/skills/rules/__init__.py`
+- Test: `backend/tests/test_spacing_rules.py`
+
+**Consumes:** `gaps`, `to_finding`, `SpaceEdit` and `keeps_together` from Task 3.
+
+**Produces**
+
+```python
+SKILL = "spacing"
+def suggest(text: str, document_type: DocumentType) -> list[SpaceEdit]
+def check(doc: Document, document_type: DocumentType) -> list[Finding]
+# CHECKLIST_SKILLS becomes (non_breaking_spaces.SKILL, spacing.SKILL)
+```
+
+**Order of decisions for each gap.** The first match wins.
+
+1. `keeps_together` is true: leave it to check 1.
+2. The gap contains a non-breaking space: leave it. Someone put it there on purpose.
+3. European: two or more spaces become one.
+4. US, after a protected full stop: leave it.
+5. US, after a sentence end with text following: exactly two spaces.
+6. US, anything else: two or more spaces become one.
+
+A **sentence end** is `.`, `:` or `?`, then any closing quote or bracket. A tab, a line break or the end of the paragraph is not "text following".
+
+A full stop is **protected** when any of these is true:
+- the word is in this list: `Mr Mrs Ms Dr Prof Sr Jr St Rev Hon Inc Ltd Co Corp Plc Bros etc vs cf approx est Jan Feb Mar Apr Jun Jul Aug Sep Sept Oct Nov Dec`
+- the word is in this list and a digit follows: `No Nos Art Arts Sec Secs Cl Para Paras p pp Vol Fig Ex Sch App`
+- it follows single letters, such as `S.`, `U.S.`, `e.g.` or `p.m.`
+- it is part of an ellipsis
+- it belongs to a number that starts the paragraph, such as `1.`
+- the next word starts with a small letter
+
+Decimals, times and web addresses contain no spaces, so they are never touched.
+
+**Example text**
+
+| Text | US | European |
+|---|---|---|
+| `The fee is due.·The Supplier` | `due.··The` | no change |
+| `The fee is due.··The Supplier` | no change | `due.·The` |
+| `The fee is due.···The Supplier` | `due.··The` | `due.·The` |
+| `as follows:·the Supplier` | `follows:··the` | no change |
+| `Is it due?·The fee` | `due?··The` | no change |
+| `He said "stop."·The`, `(see below.)·The` | two spaces before `The` | no change |
+| `See Section°4.·The fee` | `4.··The` | no change |
+| `shall:·(a)°deliver` | `shall:··(a)°deliver` | no change |
+| `The···Supplier shall` | `The·Supplier` | `The·Supplier` |
+| `Acme Ltd.··The Supplier` | no change | `Ltd.·The` |
+
+| Should not change, either type | Why |
+|---|---|
+| `Dr.°Smith`, `Dr.·Smith` | Check 1 decides. It reports the second one |
+| `S.·Okafor`, `U.S.·Government` | Initials |
+| `e.g.·this`, `No.·5`, `5 p.m.·The meeting` | Abbreviations |
+| `Acme Ltd.·The Supplier` | Could be an abbreviation or a sentence end, so no guess |
+| `3.5 per cent at 10:30`, `https://example.com/a:b` | Decimal, time and web address |
+| `1.·The Supplier shall` | Clause number, not a sentence |
+| `due.⇥The`, `due.` + line break + `The` | Not spaces. These were misread before Task 1 |
+| `Stop!·Now` | The spec does not list exclamation marks |
+| `due.The` | No space to correct, and it could be a web address |
+| `due.°The` | Deliberate non-breaking space |
+
+- [ ] **1. Write the failing tests.** Parametrise both tables over both document types. Add:
+
+| Test | Checks |
+|---|---|
+| `test_us_and_european_give_different_results` | One document, two choices, different spacing findings |
+| `test_checks_never_suggest_the_same_gap` | For every example in Tasks 3 and 4, no position appears in both checks |
+| `test_applying_both_checks_leaves_nothing_to_fix` | After applying the edits from both checks to every example, both suggest nothing |
+| `test_edits_change_only_spaces` | For every example, the text without spaces is the same before and after |
+| `test_tracked_text` | Double spaces are found in inserted text, and ignored in deleted text |
+| `test_very_long_run_of_spaces_is_fast` | 100,000 spaces finish in under 2 seconds with both checks |
+
+- [ ] **2. Run them.** Expected: the new tests fail.
+- [ ] **3. Implement, run the full suite, then commit** `feat: check spacing for the chosen document type`.
+
+### Task 5: Ask for the choices on upload
+
+**Files**
+- Modify: `backend/src/docqa/api.py`, `backend/tests/test_api.py`, `README.md`, `docs/decisions/README.md`
+- Create: `docs/decisions/0003-new-checks-stay-out-of-the-evaluation.md`
+
+**Produces:** `POST /check` takes two required form fields, `document_type` and `font`, with the values from Task 2. The response gains `choices`. `/docs` shows both as lists.
+
+- [ ] **1. Write the failing tests.**
+
+| Test | Checks |
+|---|---|
+| `test_upload_needs_both_choices` | Either one missing, or `font=calibri`: 422, and `GET /runs` is empty |
+| `test_choices_are_returned` | They appear in the response and in `GET /runs/{id}` |
+| `test_document_type_changes_the_spacing_result` | One generated document gives different `spacing` findings for `us` and `european` |
+
+- [ ] **2. Update the existing API tests.** The `upload` helper sends `us` and `arial_10`. In `test_check_returns_report_and_queue` and `test_works_rules_only_without_a_key`, add `font_and_size` and `non_breaking_spaces` to the expected skills. This is intended: the sample is in Calibri, which is no longer a choice, and it contains `section 5` and `45 days`. It has no spacing mistakes in its body text.
+- [ ] **3. Implement, then run the full suite.**
+- [ ] **4. Try it for real.** Start the API with `DOCQA_DB_PATH` and `DOCQA_LOG_DIR` pointing at a temporary folder and no API key. Upload one made-up document as `us`, then as `european`. Record both results in the pull request.
+- [ ] **5. Update the documents.** In `README.md`, change the "Non-breaking space check" row to say the check exists in the backend. The decision record explains why the evaluation keeps Calibri 11 and leaves out the new checks. The cost is that no evaluation score covers them, only tests.
+- [ ] **6. Commit** `feat: ask for document type and font on upload`. Open the pull request only when the owner asks.
+
+## Known limits after this step
+
+- A sentence ending in an abbreviation or a single letter, such as `Schedule B. The fee`, is not corrected for US documents. Missing one is safer than a wrong suggestion.
+- `In March 12 people attended` is wrongly suggested as `March°12`. A person can reject it in step 2.
+- `clause 5 time is of the essence` is also suggested as `5°time`, because the rule covers any number before `time`.
+- The font finding still advises clearing direct formatting, which does not help when the Normal style itself has the wrong font. Changing the wording would change the saved evaluation findings, so it waits for step 3.
+- A finding does not store its position. `SpaceEdit` has it, and step 2 will need to save it.
+
+## To confirm when you review
+
+The spec leaves these open. The plan uses the first answer to each.
+
+1. **Does "body text" include headings?** Plan: no, the same as the font check today. Including them means a small change in Tasks 3 and 4.
+2. **Should `5 January` get a non-breaking space as well?** Plan: no, because the spec says only "after a month when a day follows". European documents often put the day first, so you may want it.
+3. **Should `Mr Smith`, without a full stop, get one?** Plan: no, because the spec lists `Mr.`. This is the usual British spelling, so it is also worth a thought.
+4. **Should numbers written only as words, such as `thirty days`, count?** Plan: no. A number means digits, with or without brackets.
+
+## Problems we hit
+
+None yet.
