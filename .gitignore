@@ -38,3 +38,4 @@ backend/uploads/
 Thumbs.db
 *:Zone.Identifier
 .claude/settings.local.json
+backend/logs/
