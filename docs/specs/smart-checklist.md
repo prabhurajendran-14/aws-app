@@ -87,6 +87,8 @@ These apply to body text only, not to headings.
 - A number or letter at the start of a paragraph, such as "1. The Supplier", "2.1. Fees", "a. Payment" or "iv. Term", is not the end of a sentence. It never gets a second space.
 - If a space must also be non-breaking, the non-breaking rule wins. "Dr.°Smith" never gets a second space. The two checks never suggest a change to the same space.
 
+- Every finding from checks 1 and 2 keeps its exact start and end position in the paragraph text, and the exact replacement. The same mistake twice in a paragraph gives two findings with different positions.
+
 ### 5. Let the user approve fixes one by one or together
 
 - The user downloads a corrected `.docx` built from the fixes they accept.

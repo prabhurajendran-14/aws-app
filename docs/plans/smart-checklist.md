@@ -459,6 +459,19 @@ Asked for by the owner on 26 December 2026. They replace points 1, 3 and 4 of th
 - [x] **3. Spaces straight after a line break** are left alone, like those at the start of a paragraph.
 - [x] **4. `README.md`** describes the backend, how to install it and how to run the tests.
 
+### Before the pull request: positions, what was not checked, and font advice
+
+Asked for by the owner on 26 December 2026. One commit each.
+
+**1. Exact positions**
+
+- [x] `SpaceFinding` in `models.py` adds `start_position`, `end_position` and `replacement` to a `Finding`. Both space checks return it. `Finding` itself keeps its fields, because the evaluation saves all of them.
+- [x] The `findings` table has the same three columns, empty for other checks. The API returns them with every finding. Positions count characters in `context`, the saved paragraph text.
+- [x] `storage.connect` adds the columns to a database made before this change and keeps its rows. Findings saved earlier have no position.
+- [x] Tests are in `test_positions.py`: the same reference twice, applying the saved edits to the text, an old database, and several requests opening an old database at once.
+
+Accept, undo and the download are still step 2.
+
 ## Known limits after this step
 
 - A US sentence ending in a listed abbreviation or a single letter, such as `Schedule B. The fee`, is not corrected. For the same reason `signed by J.··Smith` is not reduced to one space in a US document. Missing one is safer than a wrong suggestion.
@@ -469,7 +482,7 @@ Asked for by the owner on 26 December 2026. They replace points 1, 3 and 4 of th
 - `the 5th day` and `the 1st time` are not changed. Only a plain number counts before a unit.
 - `under clause 5 days means` is suggested as `5°days`, because days after a number always count as a quantity.
 - The font finding still advises clearing direct formatting, which does not help when the Normal style itself has the wrong font. Changing the wording would change the saved evaluation findings, so it waits for step 3.
-- A finding does not store its position. `SpaceEdit` has it, and step 2 will need to save it.
+- Positions count characters the way Python does. JavaScript counts an emoji as two, so the front end must not use a position directly on text that may contain one.
 
 ## Notes for build step 3: font as a fix
 

@@ -67,6 +67,17 @@ class Finding(BaseModel):
     confidence: float = Field(ge=0.0, le=1.0)
 
 
+class SpaceFinding(Finding):
+    """A finding that replaces one gap between words, with its exact place.
+
+    These fields are not on Finding because the evaluation saves every field of a Finding.
+    """
+
+    start_position: int = Field(ge=0)  # characters from the start of Paragraph.text
+    end_position: int = Field(ge=0)  # the first character after the gap
+    replacement: str
+
+
 class LLMFinding(BaseModel):
     """What the model reports for one issue. Our code adds the skill name afterwards."""
 

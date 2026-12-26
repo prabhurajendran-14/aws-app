@@ -5,7 +5,7 @@ import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 
-from docqa.models import Finding, Paragraph
+from docqa.models import Paragraph, SpaceFinding
 
 NBSP = "\u00a0"
 GAP = f"[ {NBSP}]+"  # tabs and line breaks are not part of a gap
@@ -31,12 +31,13 @@ def gaps(text: str) -> Iterator[tuple[int, int, str, str]]:
         yield match.start(), match.end(), *around(text, match.start(), match.end())
 
 
-def to_finding(skill: str, paragraph: Paragraph, edit: SpaceEdit, issue: str, fix: str) -> Finding:
+def to_finding(skill: str, paragraph: Paragraph, edit: SpaceEdit, issue: str,
+               fix: str) -> SpaceFinding:
     """Quote the gap with the word on each side, exactly as in the document."""
     left, right = around(paragraph.text, edit.start, edit.end)
     before = re.search(r"\S*\Z", left).group()
     after = re.match(r"\S*", right).group()
-    return Finding(
+    return SpaceFinding(
         skill=skill,
         paragraph_index=paragraph.index,
         quote=before + paragraph.text[edit.start:edit.end] + after,
@@ -44,4 +45,7 @@ def to_finding(skill: str, paragraph: Paragraph, edit: SpaceEdit, issue: str, fi
         suggested_fix=fix,
         severity="low",
         confidence=1.0,
+        start_position=edit.start,
+        end_position=edit.end,
+        replacement=edit.replacement,
     )

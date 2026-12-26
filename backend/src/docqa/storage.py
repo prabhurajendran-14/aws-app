@@ -3,7 +3,8 @@
 Three tables:
   runs      one row per checked document (key numbers + the full RunLog as JSON)
   findings  every finding from a run, with where it went: reported, queued,
-            dismissed or blocked, plus the paragraph text for reviewers
+            dismissed or blocked, plus the paragraph text for reviewers. Findings on
+            spaces also have their exact position in that text and the replacement
   reviews   a reviewer's decision on a queued finding
 
 A run's status in the runs table is the live one: it changes from needs_review
@@ -19,7 +20,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from docqa.display import group_font_findings
-from docqa.models import RunLog
+from docqa.models import RunLog, SpaceFinding
 
 if TYPE_CHECKING:
     from docqa.workflow import Report
@@ -55,7 +56,10 @@ CREATE TABLE IF NOT EXISTS findings (
     severity        TEXT NOT NULL,
     confidence      REAL NOT NULL,
     block_reason    TEXT,
-    context         TEXT
+    context         TEXT,
+    start_position  INTEGER,
+    end_position    INTEGER,
+    replacement     TEXT
 );
 CREATE TABLE IF NOT EXISTS reviews (
     finding_id      INTEGER PRIMARY KEY REFERENCES findings(id),
@@ -65,6 +69,10 @@ CREATE TABLE IF NOT EXISTS reviews (
 );
 CREATE INDEX IF NOT EXISTS findings_by_run ON findings(run_id);
 """
+
+
+# Columns added after the first version. NULL in rows saved before they existed.
+ADDED_FINDING_COLUMNS = {"start_position": "INTEGER", "end_position": "INTEGER", "replacement": "TEXT"}
 
 
 class ReviewError(Exception):
@@ -77,7 +85,22 @@ def connect(db_path: str | Path) -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row  # rows behave like dicts: row["status"]
     conn.execute("PRAGMA foreign_keys = ON")
     conn.executescript(SCHEMA)
+    if missing_finding_columns(conn):
+        add_finding_columns(conn)
     return conn
+
+
+def missing_finding_columns(conn: sqlite3.Connection) -> list[str]:
+    present = {row["name"] for row in conn.execute("PRAGMA table_info(findings)")}
+    return [name for name in ADDED_FINDING_COLUMNS if name not in present]
+
+
+def add_finding_columns(conn: sqlite3.Connection) -> None:
+    """Bring a database from an earlier version up to date, keeping its rows."""
+    conn.execute("BEGIN IMMEDIATE")  # one request at a time; the others then find nothing missing
+    with conn:  # commits, or rolls back on an error
+        for name in missing_finding_columns(conn):
+            conn.execute(f"ALTER TABLE findings ADD COLUMN {name} {ADDED_FINDING_COLUMNS[name]}")
 
 
 # --- Writing a run ------------------------------------------------------------
@@ -103,12 +126,15 @@ def save_findings(conn: sqlite3.Connection, run_id: str, report: Report) -> None
     routed += [("dismissed", f, None) for f in report.dismissed]
     routed += [("blocked", b.finding, b.reason) for b in report.blocked]
     for route, f, reason in routed:
+        place = ((f.start_position, f.end_position, f.replacement) if isinstance(f, SpaceFinding)
+                 else (None, None, None))
         rows.append((run_id, route, f.skill, f.paragraph_index, f.quote, f.issue, f.suggested_fix,
-                     f.severity, f.confidence, reason, report.context.get(f.paragraph_index)))
+                     f.severity, f.confidence, reason, report.context.get(f.paragraph_index), *place))
     conn.executemany(
         """INSERT INTO findings (run_id, route, skill, paragraph_index, quote, issue, suggested_fix,
-                                 severity, confidence, block_reason, context)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""", rows)
+                                 severity, confidence, block_reason, context, start_position,
+                                 end_position, replacement)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""", rows)
     conn.commit()
 
 
@@ -126,6 +152,7 @@ def list_runs(conn: sqlite3.Connection, limit: int = 100) -> list[sqlite3.Row]:
 
 FINDING_COLUMNS = """f.id, f.run_id, f.route, f.skill, f.paragraph_index, f.quote, f.issue,
     f.suggested_fix, f.severity, f.confidence, f.block_reason, f.context,
+    f.start_position, f.end_position, f.replacement,
     r.accepted, r.reviewer, r.decided_at"""
 
 
