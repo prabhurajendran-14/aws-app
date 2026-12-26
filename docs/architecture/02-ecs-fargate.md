@@ -60,50 +60,47 @@ This comes from the AWS documentation and the Terraform provider's source code. 
 
 ## Diagram
 
-```mermaid
-flowchart LR
-    U["User's browser"]
-    CF["CloudFront<br/>HTTPS address"]
-    subgraph VPC["VPC, London"]
-        ALB["Load balancer<br/>private, no public address"]
-        subgraph TASK["Fargate container, always running"]
-            APP["FastAPI<br/>React page and API"]
-            BG["Background check<br/>LangGraph workflow"]
-        end
-    end
-    DB[("DynamoDB<br/>runs, findings, decisions")]
-    SSM["Parameter Store<br/>Anthropic key"]
-    ANT["Anthropic API"]
-    ECR["ECR<br/>Docker images"]
+**Proposed, awaiting approval.**
 
-    U -- "1 open page, upload" --> CF --> ALB --> APP
-    APP -- "2 create run" --> DB
-    APP -- "3 start check" --> BG
-    BG -- "4 AI checks" --> ANT
-    BG -- "5 save findings" --> DB
-    APP -- "6 read report" --> DB
-    SSM -. "key, at start-up" .-> TASK
-    ECR -. "image, at start-up" .-> TASK
-```
+![Option 2, proposed and awaiting approval: GitHub Actions and Terraform deploy one container on ECS Fargate](diagrams/02-ecs-fargate.png)
+
+[Editable draw.io file](diagrams/02-ecs-fargate.drawio). Badges 1 to 8 are the request flow below. Badges D1 to D10 are the [deployment](#deployment-and-rollback). CloudWatch logs and alarms, and the IAM roles the running application uses, are not drawn.
 
 ## How a request flows
 
 1. The user opens the CloudFront address and enters the access code. FastAPI serves the React page.
-2. The user uploads a Word document. FastAPI checks the size and type and keeps it in a temporary folder.
+2. The user uploads a Word document. FastAPI checks the size and type and saves it in a private S3 bucket.
 3. FastAPI saves a run marked `checking` and answers straight away with a run ID.
 4. A background thread runs the existing LangGraph workflow: the rule checks and the three AI checks.
-5. It saves the findings, marks the run `needs_review` or `final`, and deletes the document.
-6. The page asks "is it ready?" every two seconds, then shows the report with Accept and Reject buttons.
+5. It saves the findings and marks the run `needs_review` or `final`. The document stays in S3.
+6. The page asks "is it ready?" every two seconds, then shows the report. The user accepts or rejects findings, applies fixes and can undo them.
+7. For a download, FastAPI builds the corrected copy from the original and the fixes in force, and sends it straight to the browser. The copy is not stored.
+8. "Delete now" removes the document and the quoted text at once. Otherwise they are removed automatically, as described below.
 
-**The weak point is step 4.** The check exists only inside this container. With `stopTimeout` set to 120 in Terraform (the default is 30), a normal release gives it up to 120 seconds to finish. Recorded checks took 4 to 8 seconds. If the container crashes, the check is lost, so the app must mark any run stuck for ten minutes as `failed` and let the user try again.
+**The weak point is step 4.** The check exists only inside this container. With `stopTimeout` set to 120 in Terraform (the default is 30), a normal release gives it up to 120 seconds to finish. Recorded checks took 4 to 8 seconds. If the container crashes, the check is lost, so the app must mark any run stuck for ten minutes as `failed` and let the user try again. The document is still in S3, so they don't have to upload it a second time.
 
 ## Where results are stored
 
-In **DynamoDB**: one table for runs, findings and review decisions.
+Results are in **DynamoDB**: one table for runs, findings and review decisions. SQLite can't stay. A Fargate container's disk is erased whenever the container is replaced, so every release would wipe the history. During a release two containers also run side by side, each with its own file.
 
-- SQLite can't stay. A Fargate container's disk is erased whenever the container is replaced, so every release would wipe the history. During a release two containers also run side by side, each with its own file.
-- The Word document is never stored. It sits in a temporary folder until the check ends.
-- Findings quote the document, so they expire after 30 days. `terraform destroy` removes the table.
+The Word document is in a **private, encrypted S3 bucket**, separate from the Terraform state. It is kept for about 24 hours, so the user can undo fixes and download a corrected copy, even if a release replaces the container in between.
+
+- **The original is never changed.** Undo removes a fix from the list, and the next download is built again from the original.
+- **"Delete now"** deletes the document and the findings straight away.
+- **Automatic deletion:** a one-day S3 rule deletes the file. The findings quote the document, so they get the same 24-hour expiry in DynamoDB.
+- **AWS deletes late.** S3 counts the day from the next midnight UTC, so a file can last up to about 48 hours. DynamoDB can take a few days. The app must therefore refuse to show or download anything older than 24 hours, even if it still exists.
+- **Versioning stays off** for this bucket. With it on, a deleted document would survive as an old version.
+- The run's status, counts and decisions contain no quoted text. They expire after 30 days.
+- `terraform destroy` removes the table. It removes the bucket only if `force_destroy` is set, because S3 won't delete a bucket that still holds files.
+
+## Who may do what
+
+| Role | May | May not |
+|---|---|---|
+| Start-up role, used by ECS | Pull the image, read the key and the access code, write logs | Open documents or results |
+| Application role, used by FastAPI | Add, read and delete files in the documents bucket. Read, write and delete in the table | Read Parameter Store, or touch any other bucket |
+
+Browsers never reach the bucket directly. Every upload and download goes through FastAPI, which checks the access code first.
 
 ## How the API key is protected
 
@@ -118,10 +115,21 @@ In **DynamoDB**: one table for runs, findings and review decisions.
 
 - CloudFront gives an address such as `https://d1234abcd.cloudfront.net`, with a certificate. **No domain is needed.**
 - The load balancer has no public address. Only CloudFront can reach it, through a private link called a VPC origin.
-- The container has a public address for its calls to Anthropic, but its firewall accepts incoming traffic only from the load balancer.
+- The container has a public address for its calls to Anthropic and to AWS services such as S3, but its firewall accepts incoming traffic only from the load balancer.
 - Traffic between CloudFront and the container stays on AWS's private network but is not encrypted there. That is fine for made-up test documents. Before using real ones, add a domain and a certificate on the load balancer.
 
 A load balancer can't have a trusted certificate for its own AWS address. That is why standard ECS needs either CloudFront or a domain.
+
+## Deployment and rollback
+
+GitHub Actions runs the pipeline and Terraform defines every AWS resource. The steps every option shares (D1 to D6) are in [comparison.md](comparison.md#pipeline). Then:
+
+1. `terraform apply` updates the AWS resources, gives ECS the new image and waits for the result (D7).
+2. ECS pulls the image, reads the key and starts a new container beside the old one (D8).
+3. If the new container passes its health checks, it takes over. If it keeps failing, **ECS returns to the previous version by itself** and the pipeline turns red (D9).
+4. The pipeline checks the live address (D10).
+
+The settings this needs, and what it does not cover, are under [Does rollback work with Terraform?](#does-rollback-work-with-terraform)
 
 ## Which code must change
 
@@ -131,6 +139,7 @@ On top of the [changes every option needs](comparison.md#code-changes-every-opti
 |---|---|---|
 | `storage.py` | Replace the SQLite functions with DynamoDB ones | Large |
 | `api.py` | On shutdown, let a running check finish | Small |
+| New document storage | Read, save and delete files in S3. Today the upload sits in a temporary folder during the check | Small |
 | `config.py` | None for the key: it already reads `ANTHROPIC_API_KEY` | None |
 
 The parser, rules, prompts, guardrails and LangGraph workflow stay as they are.
@@ -144,13 +153,13 @@ One container (0.5 vCPU, 1 GB, arm64), always on.
 | Load balancer | $9.17 | $19.93 |
 | Fargate container | $7.63 | $16.58 |
 | One public IP address, so the container can reach Anthropic | $1.68 | $3.65 |
-| DynamoDB, ECR, logs, alarm | $0.25 | $0.50 |
+| DynamoDB, S3 for documents, ECR, logs, alarm | $0.25 | $0.50 |
 | CloudFront (within the free allowance) | $0.00 | $0.00 |
 | **Standard ECS total** | **about $19** | **about $41** |
 | Express Mode: two more public IP addresses | $3.36 | $7.30 |
 | **Express Mode total** | **about $22** | **about $48** |
 
-The cost is the same with no visitors. Building for x86 instead of arm64 adds about $2 for two weeks.
+The cost is the same with no visitors. Keeping the documents adds less than one cent a month, even for 200 documents of 10 MB, so the totals don't change. Building for x86 instead of arm64 adds about $2 for two weeks.
 
 ## Pros
 
