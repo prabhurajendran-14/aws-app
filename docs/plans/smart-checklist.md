@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 Spec: [../specs/smart-checklist.md](../specs/smart-checklist.md) (approved 26 December 2026)
-Status: All five tasks are built. The owner has approved Tasks 1 to 4. Task 5 and the pull request wait for the owner.
+Status: All five tasks are built and approved, with a last round of small fixes. The pull request waits for the owner.
 
 **Goal:** the user chooses a document type and a font, and the report shows missing non-breaking spaces (check 1) and wrong spacing (check 2).
 
@@ -212,7 +212,7 @@ def run_checklist(doc: Document) -> list[Finding]                 # Task 4 adds 
 | Day then month | The same kind of day, not part of a reference | A full month name with a capital |
 | Name | `Mr.`, `Mrs.`, `Ms.`, `Dr.` | A letter |
 | Name without a full stop | `Mr`, `Mrs`, `Ms`, `Dr` | A capital letter |
-| Label | A single bracketed letter, Roman numeral or number of up to three digits. A bracketed number straight after a number word or digit is a quantity instead | Any text |
+| Label | A single bracketed letter or Roman numeral. A bracketed number of up to three digits counts only after a reference keyword, after `condition`, `item`, `part`, `point`, `step`, `note` or their plurals, or where a list item can start: at the start of a line, or after `:` `;` `,` `.` `and` `or` | Any text |
 | Number and unit | Digits, with or without brackets, that are not part of a reference | `day`, `week`, `month`, `year`, `hour` and their plurals, any of these after `business`, `working` or `calendar`, `million` or `billion`, in any case. `time` or `times`, in lower case only |
 
 **Exceptions**
@@ -270,7 +270,7 @@ def run_checklist(doc: Document) -> list[Finding]                 # Task 4 adds 
 | `5 Times Square` | `time` and `times` count in lower case only |
 | `10 minutes` | Not on the owner's list |
 | `the Mr and Mrs titles`, `a Dr will attend` | No capitalised name follows |
-| `two (2) copies`, `thirty (30) units` | A quantity, not a label |
+| `two (2) copies`, `thirty (30) units`, `a loss of (25) compared with` | A quantity or amount, not a label |
 | `items (a), (b) and (c) are due` | Joined labels |
 | `Section°4(a) the Supplier` | The label is part of the number |
 | `conditions (a) and (b) are met`, `(a) or (b)` | Joined labels |
@@ -335,7 +335,7 @@ Only `is_body` paragraphs are checked. Headings are not.
 
 **Order of decisions for each gap.** The first match wins.
 
-1. The gap starts the paragraph, or nothing follows on the line: the end of the paragraph, a line break or a tab. Leave it.
+1. The gap starts a line or the paragraph, or nothing follows on the line: the end of the paragraph, a line break or a tab. Leave it.
 2. The gap contains a non-breaking space: leave it. Someone put it there on purpose.
 3. The gap already has a right number of spaces, from the table below: leave it.
 4. `keeps_together` is true: leave it to check 1.
@@ -348,7 +348,7 @@ A **sentence end** is `.`, `:` or `?`, then any closing quotes or brackets.
 | European, any gap | One |
 | US, not after `.`, `:` or `?` | One |
 | US, after a full stop that does not end a sentence | One |
-| US, after a colon with only underscores following | One |
+| US, after a colon with underscores straight after the gap | One |
 | US, could be read both ways | One or two. Three or more become one |
 | US, after any other sentence end | Two |
 
@@ -450,13 +450,22 @@ Asked for by the owner on 26 December 2026, when approving Task 4.
 - [x] **5. Update the documents.** In `README.md`, change the "Non-breaking space check" row to say the check exists in the backend. The decision record explains why the evaluation keeps Calibri 11 and leaves out the new checks. The cost is that no evaluation score covers them, only tests.
 - [x] **6. Commit** `feat: ask for document type and font on upload`. Not pushed. Open the pull request only when the owner asks.
 
+### After Task 5: last fixes before the pull request
+
+Asked for by the owner on 26 December 2026. They replace points 1, 3 and 4 of the list after Task 4 where they differ.
+
+- [x] **1. Numbered labels** need a word such as `paragraph` or `condition` before them, or the start of a list item.
+- [x] **2. A blank of underscores** straight after a colon keeps one space in US documents, even with text after the blank.
+- [x] **3. Spaces straight after a line break** are left alone, like those at the start of a paragraph.
+- [x] **4. `README.md`** describes the backend, how to install it and how to run the tests.
+
 ## Known limits after this step
 
 - A US sentence ending in a listed abbreviation or a single letter, such as `Schedule B. The fee`, is not corrected. For the same reason `signed by J.··Smith` is not reduced to one space in a US document. Missing one is safer than a wrong suggestion.
 - An abbreviation that is not listed, followed by a capital letter or a digit, is read as a sentence end in a US document. `Capt. Smith` gets a wrong suggestion of two spaces.
 - A mix of ordinary and non-breaking spaces is left alone, unless check 1 wants the gap to be non-breaking.
-- Spaces that indent a new line inside a paragraph, after a line break, still become one. Only the start of a paragraph is left alone.
-- A bracketed number of up to three digits that is not after another number counts as a label. A negative amount such as `a loss of (25) compared with` gets a wrong suggestion of `(25)°compared`.
+- A numbered list inside a sentence needs punctuation, `and` or `or` before the number. In `shall (1) deliver and (2) invoice`, only `(2)` gets a non-breaking space.
+- For the same reason, a negative amount after a comma, `and` or `or` still looks like a label, as in `in 2025, (25) in 2026`.
 - `the 5th day` and `the 1st time` are not changed. Only a plain number counts before a unit.
 - `under clause 5 days means` is suggested as `5°days`, because days after a number always count as a quantity.
 - The font finding still advises clearing direct formatting, which does not help when the Normal style itself has the wrong font. Changing the wording would change the saved evaluation findings, so it waits for step 3.

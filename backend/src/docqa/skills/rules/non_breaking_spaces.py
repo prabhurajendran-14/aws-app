@@ -67,6 +67,10 @@ STARTS_MONTH = re.compile(rf"{MONTH}\b")
 AFTER_TITLE_WITH_STOP = re.compile(r"\b(?:Mr|Mrs|Ms|Dr)\.\Z")
 AFTER_TITLE = re.compile(r"\b(?:Mr|Mrs|Ms|Dr)\Z")
 AFTER_LABEL = re.compile(rf"(?<![\w)])(?:{LETTER_LABEL}|{NUMBER_LABEL})+\Z")
+# A number in brackets is a label only after one of these words, or where a list item can start.
+LABEL_WORD = rf"(?:{KEYWORD}|\b(?i:condition|item|part|point|step|note)(?i:s)?)"
+BEFORE_NUMBER_LABEL = re.compile(
+    rf"(?:{LABEL_WORD}{GAP}|(?:\A|[\n\t:;,.]|\b(?:and|or))\s*)\Z")
 # A number in brackets after a number is a quantity: thirty (30) units, 30 (30) units.
 NUMBER_WORD = (r"(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen"
                r"|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy"
@@ -126,8 +130,10 @@ def is_after_label(left: str, right: str) -> bool:
     if not left.endswith(")") or not right or right[0].isspace() or BEFORE_NEXT_LABEL.match(right):
         return False
     label = AFTER_LABEL.search(left)
-    if not label or is_bracketed_quantity(left, label):
+    if not label:
         return False
+    if label.group()[1].isdigit() and not BEFORE_NUMBER_LABEL.search(left[:label.start()]):
+        return False  # a loss of (25) compared with
     series = AFTER_LABEL_SERIES.search(left)
     if series and not is_bracketed_quantity(left, series):  # hire fifty (50), and (b) pay is no series
         return False

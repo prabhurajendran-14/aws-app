@@ -20,7 +20,6 @@ ONE, TWO, ONE_OR_TWO = (1,), (2,), (1, 2)
 
 CLOSERS = r"[\"'”’»)\]]*"
 OPENERS = "\"'“‘«(["
-BLANK_LINE = re.compile(rf"_[_ {NBSP}]*(?:\Z|[\t\n])")  # By: ____
 SENTENCE_END = re.compile(rf"(?P<mark>[.:?])(?P<closers>{CLOSERS})\Z")
 
 # --- Full stops that do not end a sentence -----------------------------------------
@@ -72,8 +71,8 @@ def us_spaces(left: str, right: str) -> tuple[int, ...]:
         allowed = after_full_stop(left[:end.end("mark")], right)
         if allowed != TWO:
             return allowed
-    if end["mark"] == ":" and BLANK_LINE.match(right):
-        return ONE
+    if end["mark"] == ":" and right[0] == "_":
+        return ONE  # a blank to fill in: By: ____
     # A small letter suggests that the sentence goes on: asked "Is it due?" and left.
     if right[0].islower() and (end["mark"] == "." or end["closers"]):
         return ONE_OR_TWO
@@ -85,7 +84,7 @@ def suggest(text: str, document_type: DocumentType) -> list[SpaceEdit]:
     for start, end, left, right in gaps(text):
         if not right or right[0].isspace():
             continue  # the end of a line or paragraph, or a tab
-        if start == 0:
+        if start == 0 or text[start - 1] == "\n":
             continue  # an indent made with spaces
         if NBSP in text[start:end]:
             continue  # someone chose a non-breaking space
