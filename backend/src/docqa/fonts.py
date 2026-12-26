@@ -97,6 +97,11 @@ class FontReader:
         style_id = p_element.style if p_element.style in self.styles else self.default_style_id
         return self.of_style(style_id).over(self.defaults)
 
+    def of_run(self, r_element, p_element) -> Font:
+        """What Word shows for a run of this paragraph."""
+        direct, character = self.read(r_element.rPr), self.of_style(r_element.style)
+        return direct.over(character).over(self.of_paragraph(p_element))
+
     def character_style_name(self, r_element) -> str | None:
         style = self.styles.get(r_element.style)
         return (style.name_val or style.styleId) if style is not None else None

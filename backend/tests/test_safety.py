@@ -1,17 +1,20 @@
 """A fix is tried on a copy of its paragraph before it is offered."""
+import io
 import time
 from pathlib import Path
 
 import pytest
 from docx import Document
-from word_xml import field, inserted, link, paragraph, real, run, show, text_box
+from docx.oxml.ns import qn
+from lxml import etree
+from word_xml import docx_with, field, in_font, inserted, link, paragraph, real, run, show, text_box
 
 from docqa.models import SpaceFinding
 from docqa.parser import parse_docx
 from docqa.review import safety
-from docqa.review.models import SavedFinding, TextEdit
-from docqa.review.safety import check_edits, check_fix, edited_text, moved
-from docqa.review.word_text import apply_edits, characters
+from docqa.review.models import FontFix, SavedFinding, TextEdit
+from docqa.review.safety import check_edits, check_fix, check_font, edited_text, moved
+from docqa.review.word_text import apply_edits, apply_font, characters
 from docqa.skills.rules import run_checklist
 
 DEV = sorted(Path("data/synthetic/dev").glob("*.docx"))
@@ -107,6 +110,46 @@ def test_lost_formatting_is_noticed(monkeypatch):
 def test_wrong_text_is_noticed(monkeypatch):
     monkeypatch.setattr(safety, "apply_edits", lambda p, edits, fields_open=0: None)
     assert "text" in check_edits(paragraph(run("Pay  the")), [edit(3, 5, " ")])
+
+
+def font_finding(context):
+    return SavedFinding(id=1, route="reported", skill="font_and_size", paragraph_index=0, quote="fee",
+                        issue="x", suggested_fix="y", severity="low", confidence=1.0, context=context)
+
+
+def font_fix(*runs):
+    return FontFix(finding_id=1, paragraph_index=0, runs=runs, font="Arial", size=10)
+
+
+def test_good_font_fix_is_offered():
+    p = paragraph(run("the ", bold=True), in_font("Arial", 10, "fee"))
+    before = etree.tostring(p)
+    assert check_font(p, font_finding("the fee"), font_fix(0)) is None
+    assert etree.tostring(p) == before  # tried on a copy
+
+
+@pytest.mark.parametrize("parts, context, runs, fields_open, reason", [
+    ([run("fee")], "the fee", (0,), 0, "no longer exactly where it was found"),
+    ([run("fee")], "fee", (), 0, "no text in the wrong font"),
+    ([run("fee "), inserted(run("due"))], "fee due", (0,), 0, "tracked changes"),
+    ([run("fee")], "fee", (0,), 1, "automatic cross-reference"),
+], ids=["text changed", "nothing to change", "tracked change", "field"])
+def test_unsafe_font_fix_is_not_offered(parts, context, runs, fields_open, reason):
+    assert reason in check_font(paragraph(*parts), font_finding(context), font_fix(*runs), fields_open)
+
+
+def test_font_fix_that_loses_bold_is_not_offered(monkeypatch):
+    def careless(p, fix):
+        apply_font(p, fix)
+        p.r_lst[0].rPr.remove(p.r_lst[0].rPr.find(qn("w:b")))
+
+    monkeypatch.setattr(safety, "apply_font", careless)
+    assert "formatting" in check_font(paragraph(run("fee", bold=True)), font_finding("fee"), font_fix(0))
+
+
+def test_font_fix_and_edits_are_tried_together():
+    p = Document(io.BytesIO(docx_with(paragraph(run("Pay  the fee"))))).paragraphs[0]._p
+    assert check_edits(p, [edit(3, 5, " ")], font=font_fix(0)) is None
 
 
 def test_edited_text_and_moved_positions():

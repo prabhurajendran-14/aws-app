@@ -7,15 +7,18 @@ from __future__ import annotations
 
 import re
 from collections import Counter, defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import datetime
 
+from docqa.fonts import FontReader
 from docqa.review.decisions import DecisionRefused, current, possible_actions
+from docqa.review.font_fix import wrong_runs
 from docqa.review.models import (
     Action,
     CheckedRun,
     Decision,
     DecisionRequest,
+    FontFix,
     HistoryEntry,
     ParagraphBlock,
     Problem,
@@ -29,6 +32,7 @@ from docqa.review.places import blocks_of, place_findings
 from docqa.review.safety import (
     check_edits,
     check_fix,
+    check_font,
     checklist_again,
     same_document,
     same_words,
@@ -38,6 +42,7 @@ from docqa.review.stores import OriginalStore, RunStore
 from docqa.review.typed_text import cannot_type, final_text, overlap, typed_edits
 from docqa.review.word_text import CannotEdit, corrected_docx, open_fields
 from docqa.skills.llm import LLM_SKILLS
+from docqa.skills.rules import font_and_size
 from docqa.skills.rules.spaces import GAP
 from docqa.word_file import open_word
 
@@ -63,6 +68,7 @@ class OpenReview:
         with open_word(original) as document:
             self.blocks = blocks_of(document)
             self.paragraphs = [paragraph._p for paragraph in document.paragraphs]
+            self.font_fixes = self.find_font_fixes(FontReader(document))  # finding ID -> its fix
         self.fields_open = open_fields(self.paragraphs)
         self.text_blocks = [block for block in self.blocks if isinstance(block, ParagraphBlock)]
 
@@ -84,6 +90,16 @@ class OpenReview:
         for edits in self.accepted.values():
             for edit in edits:
                 self.accepted_in[edit.paragraph_index].append(edit)
+        self.accepted_fonts = [fix for id, fix in self.font_fixes.items()
+                               if id in self.decided and self.decided[id].action == "accept"]
+
+    def find_font_fixes(self, fonts: FontReader) -> dict[int, FontFix]:
+        style = self.run.choices.house_style()
+        return {finding.id: FontFix(
+                    finding_id=finding.id, paragraph_index=finding.paragraph_index,
+                    runs=wrong_runs(self.paragraphs[finding.paragraph_index], fonts, style),
+                    font=style.body_font, size=style.body_size)
+                for finding in self.run.findings if finding.skill == font_and_size.SKILL}
 
     def typed(self, finding: SavedFinding, text: str) -> list[TextEdit]:
         block = self.text_blocks[finding.paragraph_index]
@@ -103,23 +119,31 @@ class OpenReview:
         place = self.places[finding.id]
         p, fields_open = self.paragraphs[index], self.fields_open[index]
         entry = self.decided.get(finding.id)
-        edit = space_edit(finding)
+        edit, font = space_edit(finding), self.font_fixes.get(finding.id)
         reason = None
-        if edit and entry and entry.action in ("accept", "reject"):
+        if (edit or font) and entry and entry.action in ("accept", "reject"):
             pass  # it was offered, so it has passed; the download checks accepted fixes again
         elif edit:
             reason = check_fix(p, finding, fields_open)
+        elif font:
+            reason = check_font(p, finding, font, fields_open)
         elif finding.skill in LLM_SKILLS:
             reason = cannot_type(p, place, fields_open)
-        is_fix = edit is not None and reason is None
-        conflicts = self.conflicts([edit]) if is_fix and entry is None else []
+        is_fix = (edit or font) is not None and reason is None
+        conflicts = self.conflicts([edit]) if edit and is_fix and entry is None else []
+        after, suggested_fix = None, finding.suggested_fix
+        if is_fix and edit:
+            after = re.sub(GAP, edit.replacement, finding.quote, count=1)
+        elif is_fix:  # no word changes, so the sentence says what does
+            after = finding.quote
+            suggested_fix = f"Set the wrong text in this paragraph to {font.font} {font.size:g} pt."
         return ReviewFinding(
-            **finding.model_dump(include={"id", "skill", "severity", "quote", "issue", "suggested_fix",
-                                          "paragraph_index"}),
+            **finding.model_dump(include={"id", "skill", "severity", "quote", "issue", "paragraph_index"}),
+            suggested_fix=suggested_fix,
             uncertain=finding.route == "queued",
             start=place.start, end=place.end, exact=place.exact,
             kind="fix" if is_fix else "flag",
-            after=re.sub(GAP, edit.replacement, finding.quote, count=1) if is_fix else None,
+            after=after,
             reason=reason,
             actions=possible_actions(finding.skill, is_fix, reason is None, entry is not None, bool(conflicts)),
             conflicts_with=conflicts,
@@ -160,8 +184,8 @@ class OpenReview:
     def refuse_conflict(self, finding_ids: list[int]) -> None:
         raise DecisionRefused("Another accepted change covers the same text. Undo that one first.", finding_ids)
 
-    def check_together(self, new: dict[int, list[TextEdit]]) -> None:
-        """The new edits must also be safe together with every accepted one."""
+    def check_together(self, new: dict[int, list[TextEdit]], new_fonts: Sequence[FontFix] = ()) -> None:
+        """The new changes must also be safe together with every accepted one."""
         for edits in new.values():
             if conflicts := self.conflicts(edits):
                 self.refuse_conflict(conflicts)
@@ -169,10 +193,12 @@ class OpenReview:
         for edits in new.values():
             for edit in edits:
                 new_in[edit.paragraph_index].append(edit)
-        for index, edits in new_in.items():
-            together = [*self.accepted_in[index], *edits]
-            if reason := check_edits(self.paragraphs[index], together, self.fields_open[index]):
-                raise DecisionRefused(reason, {edit.finding_id for edit in edits})
+        fonts = {fix.paragraph_index: fix for fix in [*self.accepted_fonts, *new_fonts]}
+        added = [*(edit for edits in new.values() for edit in edits), *new_fonts]
+        for index in sorted({change.paragraph_index for change in added}):
+            together = [*self.accepted_in[index], *new_in[index]]
+            if reason := check_edits(self.paragraphs[index], together, self.fields_open[index], fonts.get(index)):
+                raise DecisionRefused(reason, {c.finding_id for c in added if c.paragraph_index == index})
 
 
 class ReviewService:
@@ -225,7 +251,9 @@ class ReviewService:
         else:
             state.check_actions(request.action, request.finding_ids)
         if request.action == "accept":
-            state.check_together({id: [space_edit(state.findings[id])] for id in request.finding_ids})
+            state.check_together(
+                {id: [edit] for id in request.finding_ids if (edit := space_edit(state.findings[id]))},
+                [state.font_fixes[id] for id in request.finding_ids if id in state.font_fixes])
         self.runs.add(run_id, HistoryEntry(
             number=len(state.history) + 1, action=request.action, finding_ids=request.finding_ids,
             text=text, reviewer=request.reviewer, at=self.now().isoformat(timespec="seconds")))
@@ -252,13 +280,14 @@ class ReviewService:
 
     @staticmethod
     def build(state: OpenReview) -> tuple[bytes, list[Problem]]:
-        edits = state.accepted_edits()
+        edits, fonts = state.accepted_edits(), state.accepted_fonts
         try:
-            corrected = corrected_docx(state.original, edits)
+            corrected = corrected_docx(state.original, edits, fonts)
         except CannotEdit as error:
             return b"", [Problem(check="same_document", message=f"The file could not be built. {error}")]
-        problems = same_document(state.original, corrected, edits)
+        problems = same_document(state.original, corrected, edits, fonts)
         if not any(problem.paragraph_index is None for problem in problems):  # it opens and is complete
             problems = same_words(state.original, corrected, edits) + problems
         # A document that is already wrong would only give misleading results here.
-        return corrected, problems or checklist_again(corrected, edits, state.run.findings, state.run.choices)
+        return corrected, problems or checklist_again(
+            corrected, edits, state.run.findings, state.run.choices, fonts)

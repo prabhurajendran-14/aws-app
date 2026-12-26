@@ -11,6 +11,7 @@ Accepted notes are not rewritten. If we change our mind, write a new note and ma
 | [0003](0003-new-checks-stay-out-of-the-evaluation.md) | The new checks stay out of the evaluation | Accepted |
 | [0004](0004-change-text-in-place.md) | The corrected file changes text in place | Accepted |
 | [0005](0005-host-on-ecs-fargate.md) | Host the app on standard ECS with Fargate | Accepted |
+| [0006](0006-set-fonts-on-the-text.md) | A font fix is set on the text, not in the styles | Accepted |
 
 ## Template
 

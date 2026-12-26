@@ -4,7 +4,7 @@ import uuid
 import pytest
 from pydantic import ValidationError
 from review_setup import NOW, Checked
-from word_xml import docx_with, field, paragraph, real, run
+from word_xml import docx_with, field, in_font, inserted, paragraph, real, run
 
 from docqa.models import CheckChoices
 from docqa.review.models import CheckedRun, DecisionRequest, ParagraphBlock
@@ -208,6 +208,39 @@ def test_words_that_word_fills_in_cannot_be_typed(tmp_path):
     [id] = made.ids("cross_references")
     assert "Word fills in this text itself" in made.finding(id).reason
     assert made.finding(id).actions == ["correct_in_word", "not_a_problem"]
+    made.conn.close()
+
+
+def test_font_fix_is_offered(tmp_path):
+    made = Checked(tmp_path, docx_with(paragraph(run("The fee is due."))), font="arial_10")
+    [id] = made.ids("font_and_size")
+    fix = made.finding(id)
+    assert (fix.kind, fix.actions, fix.reason) == ("fix", ["accept", "reject"], None)
+    assert fix.after == fix.quote == "The fee is due."  # no word changes
+    assert fix.suggested_fix == "Set the wrong text in this paragraph to Arial 10 pt."
+    assert made.decide("reject", id).fixes_per_check == {}
+    made.conn.close()
+
+
+@pytest.mark.parametrize("part, reason", [
+    (inserted(run("due")), "This paragraph has tracked changes."),
+    (field(in_font("Georgia", 9, "clause 4")),
+     "Some of the wrong text is filled in by Word itself, such as an automatic cross-reference. "
+     "Word could undo the change, so correct this paragraph in Word."),
+], ids=["tracked change", "cross-reference"])
+def test_font_that_cannot_be_fixed_stays_a_flag(tmp_path, part, reason):
+    made = Checked(tmp_path, docx_with(paragraph(in_font("Georgia", 9, "The fee "), part)))
+    [id] = made.ids("font_and_size")
+    flag = made.finding(id)
+    assert (flag.kind, flag.after, flag.reason) == ("flag", None, reason)
+    assert flag.actions == ["correct_in_word", "not_a_problem"]
+    assert flag.suggested_fix == "Clear the direct formatting on this text."  # today's advice for Word
+    assert made.review().fixes_per_check == {}
+    with pytest.raises(DecisionRefused) as refused:
+        made.decide("accept", id)
+    assert str(refused.value) == reason
+    made.decide("correct_in_word", id)
+    assert made.finding(id).decision.action == "correct_in_word"
     made.conn.close()
 
 

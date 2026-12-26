@@ -21,6 +21,16 @@ class TextEdit(BaseModel, frozen=True):
     spaces_only: bool  # True for the checks on spaces, False for text the user typed
 
 
+class FontFix(BaseModel, frozen=True):
+    """Set the chosen font and size on some of the runs of one paragraph."""
+
+    finding_id: int
+    paragraph_index: int
+    runs: tuple[int, ...]  # numbers in visible_runs(p)
+    font: str
+    size: float  # in points
+
+
 class SavedFinding(BaseModel):
     """One finding as it was saved when the document was checked."""
 

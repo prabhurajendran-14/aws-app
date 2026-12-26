@@ -1,7 +1,8 @@
 """Read and change the text inside a Word file.
 
-A change only touches the characters inside existing w:t elements. Runs, links, tracked
-changes and formatting are never rebuilt, so they cannot get lost.
+A text edit only touches the characters inside existing w:t elements, and a font fix only sets
+the font name and size of existing runs. Runs, links, tracked changes and other formatting are
+never rebuilt, so they cannot get lost.
 """
 from __future__ import annotations
 
@@ -9,13 +10,14 @@ import copy
 import io
 import zipfile
 from collections import defaultdict
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Collection, Iterable, Iterator, Sequence
 from typing import Literal, NamedTuple
 
 from docx.oxml.ns import qn
+from docx.shared import Pt
 from lxml import etree
 
-from docqa.review.models import TextEdit
+from docqa.review.models import FontFix, TextEdit
 from docqa.word_file import open_word
 
 DOCUMENT_XML = "word/document.xml"
@@ -25,6 +27,9 @@ FIELD_CHAR = qn("w:fldChar")
 SIMPLE_FIELD = qn("w:fldSimple")
 LINK = qn("w:hyperlink")
 SPACE = qn("xml:space")
+FONT_NAMES = tuple(qn(f"w:{name}") for name in ("ascii", "hAnsi", "cs"))
+THEME_FONTS = tuple(qn(f"w:{name}") for name in ("asciiTheme", "hAnsiTheme", "cstheme"))
+SIZE_CS = qn("w:szCs")  # the size of complex scripts, such as Arabic
 # The parts of a run that python-docx turns into text.
 TEXT_PARTS = {TEXT, *(qn(tag) for tag in ("w:br", "w:cr", "w:noBreakHyphen", "w:ptab", "w:tab"))}
 
@@ -121,13 +126,20 @@ def open_fields(paragraphs: Iterable) -> list[int]:
     return depths
 
 
+def cannot_reach(char: Character) -> str | None:
+    """Why the app cannot change anything at this place, or None."""
+    if char.in_field:
+        return "Word fills in this text itself, so it would undo the change."
+    if char.container not in EDITABLE:
+        return REASONS[char.container]
+    return None
+
+
 def cannot_edit(chars: Sequence[Character]) -> str | None:
     """Why these characters cannot be changed, or None."""
     for char in chars:
-        if char.in_field:
-            return "Word fills in this text itself, so it would undo the change."
-        if char.container not in EDITABLE:
-            return REASONS[char.container]
+        if reason := cannot_reach(char):
+            return reason
         if char.element is None:
             return "This text contains a tab or line break, or a special hyphen."
     return None
@@ -182,18 +194,55 @@ def refuse_empty_links(texts: dict[etree._Element, str]) -> None:
             raise CannotEdit("This would remove all the text of a link.")
 
 
-def skeleton(p) -> bytes:
-    """The paragraph's XML without its text: runs, formatting, links and tracked changes."""
+def apply_font(p, fix: FontFix) -> None:
+    """Set the font and size on the runs of the fix. The East Asian font is not checked, so it stays."""
+    runs = visible_runs(p)
+    for number in fix.runs:
+        properties = runs[number].get_or_add_rPr()
+        fonts = properties.get_or_add_rFonts()
+        for name in FONT_NAMES:
+            fonts.set(name, fix.font)
+        for name in THEME_FONTS:  # Word would use these instead of the names
+            fonts.attrib.pop(name, None)
+        properties.sz_val = Pt(fix.size)
+        size = properties.find(qn("w:sz"))
+        size_cs = properties.find(SIZE_CS)
+        if size_cs is None:
+            size_cs = properties.makeelement(SIZE_CS)
+            size.addnext(size_cs)  # Word needs it exactly there
+        size_cs.set(qn("w:val"), size.get(qn("w:val")))
+
+
+def remove_font(properties) -> None:
+    fonts = properties.find(qn("w:rFonts"))
+    if fonts is not None:
+        for name in (*FONT_NAMES, *THEME_FONTS):
+            fonts.attrib.pop(name, None)
+        if not fonts.attrib:
+            properties.remove(fonts)
+    for size in properties.findall(qn("w:sz")) + properties.findall(SIZE_CS):
+        properties.remove(size)
+    if len(properties) == 0:
+        properties.getparent().remove(properties)
+
+
+def skeleton(p, any_font_in: Collection[int] = ()) -> bytes:
+    """The paragraph's XML without its text: runs, formatting, links and tracked changes.
+    The font name and size are left out for the runs with these numbers."""
     bare = copy.deepcopy(p)
+    if any_font_in:
+        for number, r in enumerate(visible_runs(bare)):
+            if number in any_font_in and r.rPr is not None:
+                remove_font(r.rPr)
     for element in bare.iter(TEXT):
         element.text = ""
         element.attrib.pop(SPACE, None)
     return etree.tostring(bare, with_tail=False)
 
 
-def corrected_docx(original: bytes, edits: Sequence[TextEdit]) -> bytes:
-    """A copy of the file with the edits made. Only the main document part is rewritten."""
-    if not edits:
+def corrected_docx(original: bytes, edits: Sequence[TextEdit], fonts: Sequence[FontFix] = ()) -> bytes:
+    """A copy of the file with the changes made. Only the main document part is rewritten."""
+    if not edits and not fonts:
         return original
     by_paragraph = defaultdict(list)
     for edit in edits:
@@ -204,6 +253,8 @@ def corrected_docx(original: bytes, edits: Sequence[TextEdit]) -> bytes:
         depths = open_fields(paragraphs)
         for index, paragraph_edits in by_paragraph.items():
             apply_edits(paragraphs[index], paragraph_edits, depths[index])
+        for fix in fonts:  # an edit never adds or removes a run, so the numbers are still right
+            apply_font(paragraphs[fix.paragraph_index], fix)
         document_xml = document.part.blob
 
     out = io.BytesIO()

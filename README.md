@@ -18,6 +18,7 @@ Those checks were built and evaluated in the original project. This repository a
 | Document type and font choices | Done, in the API only |
 | Non-breaking space and spacing checks | Done, in the API only |
 | Accepting fixes, typed replacements, undo and the corrected `.docx` | Done, in the API only |
+| Font and size as a fix | Done, in the API only |
 | GitHub to AWS sign-in (OIDC) | Done, tested |
 | Architecture | Approved: ECS Fargate. Not built yet |
 | React front end | Not started |
