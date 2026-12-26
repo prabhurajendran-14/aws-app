@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { findingLabel, isFontFix } from '../lib/findings'
 import type { Block, ParagraphBlock, ReviewFinding } from '../types/api'
 import { HighlightedText } from './HighlightedText'
 
@@ -7,21 +8,31 @@ const PLACEHOLDERS = {
   not_shown: 'Part of the document: not shown',
 }
 
-/** A fix that changes no words is about the font of the paragraph. It has a line beside the paragraph. */
-function lineBeside(findings: ReviewFinding[]): string {
-  const font = findings.find((finding) => finding.kind === 'fix' && finding.after === finding.quote)
-  if (!font || (font.decision && font.decision.action !== 'accept')) return ''
-  const line = 'relative before:absolute before:inset-y-0 before:-left-3.5 before:w-1 before:rounded-full'
-  return `${line} ${font.decision ? 'before:bg-fix' : 'before:bg-primary'}`
+type LineProps = { finding: ReviewFinding; names: Record<string, string>; selected: boolean; onPick: (id: number) => void }
+
+/** The line beside a paragraph with a wrong font. The button is much wider than the line, so it is easy to hit. */
+function FontLine({ finding, names, selected, onPick }: LineProps) {
+  const { decision } = finding
+  const colour = !decision ? 'bg-primary' : decision.action === 'accept' ? 'bg-fix'
+    : 'bg-transparent group-hover:bg-edge-light group-focus-visible:bg-edge-light'
+  return (
+    <button
+      type="button" aria-label={findingLabel(finding, names)} aria-pressed={selected}
+      data-selected={selected || undefined} onClick={() => onPick(finding.id)}
+      className="group absolute inset-y-0 -left-6 flex w-6 cursor-pointer scroll-mt-24 scroll-mb-[55vh] justify-center min-[1030px]:scroll-mb-24"
+    >
+      <span className={`rounded-full ${colour} ${selected ? 'w-1.5 ring-3 ring-ink' : 'w-1 group-hover:w-1.5'}`} />
+    </button>
+  )
 }
 
-function Paragraph({ block, line, children }: { block: ParagraphBlock; line: string; children: ReactNode }) {
+function Paragraph({ block, children }: { block: ParagraphBlock; children: ReactNode }) {
   const place = { 'data-paragraph': block.index }
-  if (block.heading_level === null) return <p {...place} className={line}>{children}</p>
-  if (block.heading_level === 0) return <h2 {...place} className={`text-center text-2xl font-bold ${line}`}>{children}</h2>
+  if (block.heading_level === null) return <p {...place} className="relative">{children}</p>
+  if (block.heading_level === 0) return <h2 {...place} className="relative text-center text-2xl font-bold">{children}</h2>
   // The page itself has h1 and the title h2, so Heading 1 is h3. There is nothing below h6.
   const Heading = `h${Math.min(block.heading_level + 2, 6)}` as 'h3' | 'h4' | 'h5' | 'h6'
-  return <Heading {...place} className={`mt-2 font-bold ${line}`}>{children}</Heading>
+  return <Heading {...place} className="relative mt-2 font-bold">{children}</Heading>
 }
 
 type Props = {
@@ -54,8 +65,16 @@ export function Paper({ blocks, findings, names, selectedId, jump, onPick }: Pro
         }
         const here = findings.filter((finding) => finding.paragraph_index === block.index)
         return (
-          <Paragraph key={position} block={block} line={lineBeside(here)}>
-            <HighlightedText text={block.text} findings={here} names={names} selectedId={selectedId} onPick={onPick} />
+          <Paragraph key={position} block={block}>
+            {here.filter(isFontFix).map((finding) => (
+              <FontLine
+                key={finding.id} finding={finding} names={names} selected={finding.id === selectedId} onPick={onPick}
+              />
+            ))}
+            <HighlightedText
+              text={block.text} findings={here.filter((finding) => !isFontFix(finding))} names={names}
+              selectedId={selectedId} onPick={onPick}
+            />
           </Paragraph>
         )
       })}

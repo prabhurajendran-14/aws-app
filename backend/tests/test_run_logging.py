@@ -127,9 +127,9 @@ def test_same_wrong_fonts_are_grouped_with_a_count(new_doc, tmp_path, settings):
     conn.close()
     groups = saved["font_groups"]
     assert [g["summary"] for g in groups] == [
-        "2 paragraphs: Body text is in Arial 10.0 pt; house style is Calibri 11 pt.",
-        "1 paragraph: Body text is in Georgia 11.0 pt; house style is Calibri 11 pt.",
-        "1 paragraph: Body text is in Arial 12.0 pt; house style is Calibri 11 pt.",
+        "2 paragraphs: Body text is in Arial 10 pt; house style is Calibri 11 pt.",
+        "1 paragraph: Body text is in Georgia 11 pt; house style is Calibri 11 pt.",
+        "1 paragraph: Body text is in Arial 12 pt; house style is Calibri 11 pt.",
     ]
     assert [g["count"] for g in groups] == [2, 1, 1]
     assert [[f["quote"] for f in g["findings"]] for g in groups] == [["One.", "Three."], ["Two."], ["Four."]]

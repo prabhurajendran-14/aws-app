@@ -141,7 +141,8 @@ class OpenReview:
             after = finding.quote
             suggested_fix = f"Set the wrong text in this paragraph to {font.font} {font.size:g} pt."
         return ReviewFinding(
-            **finding.model_dump(include={"id", "skill", "severity", "quote", "issue", "paragraph_index"}),
+            **finding.model_dump(include={"id", "skill", "severity", "quote", "paragraph_index"}),
+            issue=font_and_size.short_sizes(finding.issue),  # saved as "11.0 pt" in older documents
             suggested_fix=suggested_fix,
             uncertain=finding.route == "queued",
             start=place.start, end=place.end, exact=place.exact,

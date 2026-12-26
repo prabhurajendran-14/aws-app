@@ -134,23 +134,52 @@ const FONT = madeUpFinding({
   start: 0, end: 22, highlight_start: 0, highlight_end: 22,
 })
 
-test('a wrong font has a strong line beside the paragraph, which is pale once accepted', async () => {
-  const review = { ...REVIEW, findings: [FONT] }
-  await open(review, {}, () => Response.json(decided(review, 9, 'accept')))
-  const [first, second] = [...paper().children]
-  expect(first.className).toContain('before:bg-primary')
-  expect(second.className).not.toContain('before:')
+const line = () => highlight(/^Font and size/)
+const lineLook = () => line().firstElementChild!.className
 
-  await press('Accept')
-  await within(item()).findByText(/^Accepted/)
-  expect(paper().children[0].className).toContain('before:bg-fix')
-  const text = highlight(/^Font and size, fix, fixed/) // it can still be clicked
-  expect(text.className).not.toMatch(/bg-fix|underline/)
+test('an open wrong font has only a strong blue line beside the paragraph', async () => {
+  await open({ ...REVIEW, findings: [spacing, FONT] })
+  expect(line().getAttribute('aria-label')).toBe('Font and size, fix: Paid. Next. Then rest.')
+  expect(line().closest('p')).toBe(paper().children[0])
+  expect(lineLook()).toContain('bg-primary')
+  // The only thing that is highlighted in the text is the small fix.
+  expect([...paper().querySelectorAll('.bg-fix')].map((element) => element.textContent)).toEqual(['Paid.·Next'])
 })
 
-test('a rejected wrong font has no line', async () => {
-  await open(decided({ ...REVIEW, findings: [FONT] }, 9, 'reject'))
-  expect(paper().children[0].className).not.toContain('before:')
+test('a selected line has a frame, and the text has none', async () => {
+  await open({ ...REVIEW, findings: [spacing, FONT] })
+  await user.click(line())
+  expect(within(item()).getByRole('heading', { name: 'Font and size' })).toBeTruthy()
+  expect(line().getAttribute('aria-pressed')).toBe('true')
+  expect(lineLook()).toContain('ring-ink')
+  expect(paper().querySelectorAll('.ring-ink')).toHaveLength(1)
+  expect(highlight(/^Spacing/).getAttribute('aria-pressed')).toBe('false')
+})
+
+test('the line works from the keyboard, and is pale once accepted', async () => {
+  const review = { ...REVIEW, findings: [spacing, FONT] }
+  await open(review, {}, () => Response.json(decided(review, 9, 'accept')))
+  line().focus()
+  await user.keyboard('{Enter}')
+  await user.tab()
+  await user.keyboard('{Enter}')
+  await within(item()).findByText(/^Accepted/)
+  expect(line().getAttribute('aria-label')).toBe('Font and size, fix, fixed: Paid. Next. Then rest.')
+  expect(lineLook()).toContain('bg-fix')
+  expect(lineLook()).not.toContain('bg-primary')
+})
+
+test('a rejected wrong font has no line until the mouse or the keyboard is on it', async () => {
+  await open(decided({ ...REVIEW, findings: [FONT, date] }, 9, 'reject'))
+  expect(lineLook()).toContain('bg-transparent')
+  await user.click(line())
+  expect(itemButtons()).toEqual(['Undo', 'Previous', 'Next'])
+})
+
+test('a wrong font that cannot be fixed is red like every flag', async () => {
+  const flag = { ...FONT, ...FLAG, actions: [...FLAG.actions], reason: 'This paragraph has tracked changes.' }
+  await open({ ...REVIEW, findings: [flag] })
+  expect(line().className).toContain('bg-flag-pale')
 })
 
 test('a spacing fix inside a wrong font can be decided without the other', async () => {
@@ -164,7 +193,7 @@ test('a spacing fix inside a wrong font can be decided without the other', async
 
   expect(await within(item()).findByText(/^Accepted/)).toBeTruthy()
   expect(sent(fetch)[0].finding_ids).toEqual([1])
-  expect(highlight(/^Font and size, fix:/).className).toContain('bg-fix')
+  expect(lineLook()).toContain('bg-primary')
 })
 
 test('the keyboard stops once at each finding, also when another one is inside it', async () => {
@@ -197,12 +226,13 @@ test('document text in a finding is shown as text', async () => {
 
 test('the checklist shows what is left, what passed and what was not checked', async () => {
   const checks = REVIEW.checks.map((check) => (check.skill === 'spacing' ? { ...check, left: 0 } : check))
-  const sentences = ['Headers, footers and footnotes are not checked.', 'The AI check for party names did not run: no key']
+  const sentences = ['Headers, footers and footnotes are not checked.', 'Party names were not checked, because the AI service did not answer.']
   await open({ ...REVIEW, checks }, { not_checked: sentences })
   const list = screen.getByRole('navigation', { name: 'Checklist' })
   expect(within(list).getAllByRole('button').map((button) => button.textContent)).toEqual([
     'Non-breaking spaces1 left', 'SpacingDone', 'Defined terms1 left'])
   expect(list.textContent).toContain('Underlined: fixed')
+  expect(list.textContent).toContain('Blue line: wrong font or size')
   expect(list.textContent).toContain('Passed: Placeholders, Font and size')
   expect(within(list).getAllByRole('listitem').map((line) => line.textContent)).toEqual(sentences)
 })
@@ -392,7 +422,7 @@ test('without findings the page says so, and what was not checked', async () => 
 })
 
 test('a check that did not run gives a clear warning', async () => {
-  const sentence = 'The AI check for defined terms did not run: no API key.'
+  const sentence = 'Defined terms were not checked, because the AI service did not answer.'
   await open(REVIEW, { partial: true, not_checked: [sentence] })
   expect(screen.getByText('Some checks did not run, so there may be more problems. See “Not checked”.')).toBeTruthy()
   expect(screen.getByRole('navigation', { name: 'Checklist' }).textContent).toContain(sentence)

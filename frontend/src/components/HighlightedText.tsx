@@ -1,4 +1,5 @@
 import { Fragment, type KeyboardEvent } from 'react'
+import { findingLabel } from '../lib/findings'
 import { segments, type Segment } from '../lib/segments'
 import type { ReviewFinding } from '../types/api'
 import { VisibleSpaces } from './VisibleSpaces'
@@ -37,12 +38,6 @@ function PieceText({ piece }: { piece: Segment }) {
   )
 }
 
-function label({ skill, kind, decision, changes, quote }: ReviewFinding, names: Record<string, string>): string {
-  const fixed = changes.length > 0 || decision?.action === 'accept'
-  const state = fixed ? ', fixed' : decision ? ', decided' : ''
-  return `${names[skill]}, ${kind}${state}: ${decision?.text ?? quote}`
-}
-
 /** Pieces next to each other that look the same, because the same finding comes first. */
 function groups(pieces: Segment[]): Segment[][] {
   const found: Segment[][] = []
@@ -75,7 +70,7 @@ export function HighlightedText({ text, findings, names, selectedId, onPick }: P
     return (
       <span
         key={position} {...shared} role="button" tabIndex={0} aria-pressed={finding.id === selectedId}
-        aria-label={label(finding, names)}
+        aria-label={findingLabel(finding, names)}
         onKeyDown={(event: KeyboardEvent) => {
           if (event.key !== 'Enter' && event.key !== ' ') return
           event.preventDefault() // a space would scroll the page

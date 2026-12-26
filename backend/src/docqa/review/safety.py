@@ -331,8 +331,9 @@ def original_text(findings: Sequence[SavedFinding], index: int) -> str | None:
 def other_problems(found: Sequence[Finding], grouped: dict[int, list[TextEdit]],
                    fonts: dict[int, FontFix], findings: Sequence[SavedFinding], texts: list[str]) -> list[Problem]:
     # An accepted fix can change the spaces inside a quoted placeholder. That is not a new problem.
+    # Neither is a font that was saved as "11.0 pt", as documents checked earlier have it.
     def key(finding: Finding | SavedFinding) -> tuple[str, int, str]:
-        return finding.skill, finding.paragraph_index, without_spaces(finding.issue)
+        return finding.skill, finding.paragraph_index, without_spaces(font_and_size.short_sizes(finding.issue))
 
     known = Counter(key(finding) for finding in findings if finding.skill in RULE_SKILLS)
     problems = []

@@ -147,7 +147,7 @@ function OpenReview({ first, report }: { first: Review; report: Report }) {
               </div>
             )}
             <p className="text-[15px] text-ink-soft">
-              {findings.length > 0 && 'Click a highlight to see the problem. '}
+              {findings.length > 0 && 'Click a highlight or a blue line to see the problem. '}
               <span>This view shows the text, not the exact page layout.</span>
             </p>
             <Paper

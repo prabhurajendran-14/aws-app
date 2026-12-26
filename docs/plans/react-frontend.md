@@ -91,7 +91,7 @@ Checked against all six screens.
 |---|---|
 | The screen unticks whole checks before "Accept all". The spec lets the user untick any fix | A tick per check, as on the screen. The owner decided on 26 December 2026 that this is enough. A single fix can be rejected first |
 | "Accept all" for one check is not a separate button | Leave only that check ticked |
-| The document on the screen already shows `°` and `··` before a fix is accepted | **Owner's decision, 26 December 2026.** An open fix shows the spaces as they are now, on blue. An accepted fix or typed replacement shows the new text with a thin blue underline. A rejected fix shows the plain original. An open font fix also has a strong blue line beside the paragraph, which is pale once accepted. The colour explanation gains "Underlined: fixed" |
+| The document on the screen already shows `°` and `··` before a fix is accepted | **Owner's decision, 26 December 2026.** An open fix shows the spaces as they are now, on blue. An accepted fix or typed replacement shows the new text with a thin blue underline. A rejected fix shows the plain original. An open font fix has only a strong blue line beside the paragraph, with no highlight, so that small fixes stand out. The line is pale once accepted. The colour explanation gains "Underlined: fixed" and "Blue line: wrong font or size" |
 | "Undo everything" acts at once, and there is no undo for one check | Asks first, as the owner decided, with the same ticks per check |
 | "Change text" acts at once. The spec shows the final text first | "Change text" shows the final text, then "Confirm" |
 | Wrong fonts have no line per font with a count | The checklist gives the count. A font finding says how many others have the same problem, from `font_groups` |

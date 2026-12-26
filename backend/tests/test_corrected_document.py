@@ -207,6 +207,17 @@ def test_undecided_font_does_not_block(check):
     assert (result.result, result.problems) == ("draft", [])
 
 
+def test_document_checked_when_sizes_had_decimals(check):
+    checked = check(paragraph(in_font("Georgia", 9, "See  Section")))
+    [font] = checked.ids("font_and_size")
+    words = "Body text is in Georgia 9{} pt; house style is Calibri 11 pt."
+    assert checked.finding(font).issue == words.format("")
+    checked.conn.execute("UPDATE findings SET issue = ? WHERE id = ?", (words.format(".0"), font))
+    assert checked.finding(font).issue == words.format("")
+    checked.decide("accept", *checked.ids("spacing"))
+    assert download(checked)[0].problems == []  # the wrong font is not a new problem
+
+
 def test_original_file_is_never_changed(check):
     checked = check((DEV / "engagement_letter_19.docx").read_bytes(), ai=None)
     saved_file = checked.originals.folder / f"{checked.run_id}.docx"

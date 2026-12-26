@@ -30,6 +30,9 @@ export function Checklist({ checks, notChecked, selectedSkill, onPick }: Props) 
         <p><span className="rounded-[3px] bg-fix px-1.5 py-0.5 text-ink">Blue</span> we can fix it</p>
         <p><span className="rounded-[3px] bg-flag-pale px-1.5 py-0.5 text-ink">Red</span> you decide</p>
         <p><span className="text-ink underline decoration-primary decoration-1 underline-offset-4">Underlined:</span> fixed</p>
+        <p>
+          <span className="rounded-sm border-l-4 border-primary pl-1.5 text-ink">Blue line:</span> wrong font or size
+        </p>
         {passed.length > 0 && (
           <p className="mt-2.5"><strong className="font-semibold text-ink">Passed:</strong> {passed.join(', ')}</p>
         )}

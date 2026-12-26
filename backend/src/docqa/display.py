@@ -4,6 +4,7 @@ from __future__ import annotations
 import html
 
 from docqa.guardrails import normalise
+from docqa.review.checklist import CHECKS
 from docqa.skills.rules import font_and_size
 
 
@@ -24,6 +25,32 @@ def highlight(context: str | None, quote: str) -> str:
     end = start + len(quote)
     return (html.escape(context[:start]) + "<mark>" + html.escape(context[start:end]) + "</mark>"
             + html.escape(context[end:]))
+
+
+# Why an AI check did not run, for the user. The first words found in the saved reason count.
+PLAIN_REASONS = [
+    ("LLM not configured", "the AI service is not connected"),
+    ("unavailable", "the AI service did not answer"),
+    ("AuthenticationError", "the AI service did not accept the API key"),
+    ("PermissionDeniedError", "the AI service did not accept the API key"),
+    ("reached the cap", "this document needs more AI requests than the limit allows"),
+    ("without calling a tool", "the AI's answer could not be used"),
+    ("not in the right form", "the AI's answer could not be used"),
+    ("no report after", "the AI's answer could not be used"),
+]
+
+
+def ai_checks_not_run(failed_skills: dict[str, str]) -> list[str]:
+    """One sentence for each reason, with all the checks that it stopped."""
+    stopped: dict[str, list[str]] = {}
+    for skill, saved in failed_skills.items():
+        reason = next((plain for words, plain in PLAIN_REASONS if words in saved), "of an unexpected error")
+        stopped.setdefault(reason, []).append(CHECKS[skill].lower())
+    sentences = []
+    for reason, names in stopped.items():
+        together = " and ".join(filter(None, [", ".join(names[:-1]), names[-1]]))
+        sentences.append(f"{together[0].upper()}{together[1:]} were not checked, because {reason}.")
+    return sentences
 
 
 def not_checked(status: str, table_count: int | None, unreadable_font_count: int,
@@ -50,10 +77,7 @@ def not_checked(status: str, table_count: int | None, unreadable_font_count: int
         lines.append(f"The font of {unreadable_font_count} paragraph{plural} could not be read.")
     if not has_choices:
         lines.append("Non-breaking spaces and spacing were not checked, because no document type was chosen.")
-    for skill, reason in failed_skills.items():
-        reason = " ".join(reason.removeprefix(f"{skill}: ").split())  # on one line, name not repeated
-        lines.append(f"The AI check for {skill.replace('_', ' ')} did not run: {reason}")
-    return lines
+    return lines + ai_checks_not_run(failed_skills)
 
 
 def group_font_findings(findings: list[dict]) -> list[dict]:

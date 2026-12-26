@@ -213,14 +213,14 @@ def test_report_names_each_ai_check_that_did_not_run(api):
     body = upload(client).json()
     assert body["status"] == "final" and set(body["failed_skills"]) == {"cross_references"}
     assert body["not_checked"][3:] == [
-        "The AI check for cross references did not run: the model replied without calling a tool"]
+        "Cross-references were not checked, because the AI's answer could not be used."]
 
     app.dependency_overrides[get_client] = lambda: None
     body = upload(client).json()
     assert body["status"] == "final"
     assert body["not_checked"][3:] == [
-        f"The AI check for {name} did not run: LLM not configured; rules-only report"
-        for name in ("defined terms", "cross references", "party names")]
+        "Defined terms, cross-references and party names were not checked, "
+        "because the AI service is not connected."]
 
 
 def test_refused_file_says_nothing_was_checked(api, tmp_path):

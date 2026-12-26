@@ -1,6 +1,7 @@
 """Body text must use the house font and size."""
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 
 from docqa.models import Document, Finding, HouseStyle, Paragraph, Run
@@ -49,6 +50,11 @@ def describe(run: Run, style: HouseStyle) -> str:
     return f"Body text is in {found}; house style is {style.body_font} {style.body_size:g} pt."
 
 
+def short_sizes(issue: str) -> str:
+    """Whole sizes without decimals: 11 pt, not 11.0 pt."""
+    return re.sub(r"(\d)\.0 pt", r"\1 pt", issue)
+
+
 def check(doc: Document, style: HouseStyle, advise: Advice = fixed_advice) -> list[Finding]:
     findings = []
     for paragraph in doc.paragraphs:
@@ -73,5 +79,7 @@ def check(doc: Document, style: HouseStyle, advise: Advice = fixed_advice) -> li
 
 
 def check_chosen_font(doc: Document, style: HouseStyle) -> list[Finding]:
-    """The same findings, with advice that fits the cause and names the font the user chose."""
-    return check(doc, style, advice_for_the_cause)
+    """The same findings, in words for the user: advice that fits the cause and names the chosen
+    font, and short sizes. The saved evaluation results have the wording of check()."""
+    return [finding.model_copy(update={"issue": short_sizes(finding.issue)})
+            for finding in check(doc, style, advice_for_the_cause)]

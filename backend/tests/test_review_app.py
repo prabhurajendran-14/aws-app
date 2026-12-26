@@ -83,7 +83,7 @@ def test_report_shows_wrong_fonts_as_one_line_with_the_findings_underneath(db):
     at.run()
     assert not at.exception
     [line] = at.expander
-    assert line.label.startswith(f"{len(fonts)} paragraphs: Body text is in Calibri 11.0 pt")
+    assert line.label.startswith(f"{len(fonts)} paragraphs: Body text is in Calibri 11 pt")
     assert sum("**font_and_size**" in m.value for m in line.markdown) == len(fonts)
     assert sum("**font_and_size**" in m.value for m in at.main.markdown) == len(fonts)  # not listed twice
 
@@ -105,7 +105,7 @@ def test_report_page_says_what_was_not_checked(db, new_doc, tmp_path):
     page = "\n".join(m.value for m in at.main.markdown)
     for text in ("### Not checked", "2 tables were not checked.", "Headers, footers and footnotes",
                  "Headings are not checked for font or spacing.",
-                 "The AI check for party names did not run: LLM not configured"):
+                 "because the AI service is not connected."):
         assert text in page
     assert "**Status:** 🟢 final" in page
 
