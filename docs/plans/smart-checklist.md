@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 Spec: [../specs/smart-checklist.md](../specs/smart-checklist.md) (approved 26 December 2026)
-Status: Tasks 1 to 3 are built. Tasks 4 and 5 wait for the owner's go-ahead.
+Status: Tasks 1 to 3 are built, with the changes the owner asked for after Task 3. Tasks 4 and 5 wait for the owner's go-ahead.
 
 **Goal:** the user chooses a document type and a font, and the report shows missing non-breaking spaces (check 1) and wrong spacing (check 2).
 
@@ -413,6 +413,12 @@ Decimals, times and web addresses contain no spaces, so they are never touched.
 - `send Schedule 30 business days before` is read as a reference to Schedule 30.
 - The font finding still advises clearing direct formatting, which does not help when the Normal style itself has the wrong font. Changing the wording would change the saved evaluation findings, so it waits for step 3.
 - A finding does not store its position. `SpaceEdit` has it, and step 2 will need to save it.
+
+## Notes for build step 3: font as a fix
+
+- **The fix must cover every wrong part.** The font check stops at the first wrong font in a paragraph and reports only that one. That is enough to flag the paragraph, but not to correct it. A paragraph with Arial in one place and Georgia in another gives one finding, for Arial. The fix must correct both, and every other part with the wrong font or size.
+- **Test to write first:** a paragraph with two different wrong fonts, one wrong size and some correct text. After the fix, all of it has the chosen font and size, and bold and italics are kept.
+- **The count has the same gap.** The grouped line counts paragraphs by their first wrong font, so Georgia is not counted in the example above. Decide in step 3 whether to report every wrong part. That would change the saved evaluation findings, unless it applies only when the user has made choices.
 
 ## Answers from the owner
 
