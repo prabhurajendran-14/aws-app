@@ -20,6 +20,12 @@ The user picks one font, and the document is checked against that one only. A do
 
 Findings with the same wrong font and size are shown as one line with a count, with the separate findings underneath.
 
+The advice on a wrong font depends on the cause:
+
+- Text changed by hand: "Clear the direct formatting on this text."
+- The paragraph's style has the wrong font or size: the style is named with the chosen font, as in "Change the Normal style to Times New Roman 12 pt."
+- Both, when both apply.
+
 ### 2. Run the checklist on the body text
 
 **Fix** means the app suggests a correction and a person approves it. **Flag** means the app shows the problem and a person corrects it in Word.

@@ -478,6 +478,13 @@ Accept, undo and the download are still step 2.
 - [x] A run without choices also says that non-breaking spaces and spacing were not checked. A refused file says that nothing was checked.
 - [x] The list is worked out from the run log when a report is read, so earlier runs have it too.
 
+**3. Font advice that fits the cause**
+
+- [x] The parser also records the font and size set by hand on each run, and those the paragraph's style gives.
+- [x] With choices, a wrong font or size set by hand gives the advice to clear it, and a wrong style gives the advice to change that style, by name, to the chosen font. When both are wrong, the advice says both.
+- [x] Without choices the advice is the same sentence as before, because the saved evaluation results contain it.
+- [x] Only `suggested_fix` changed. The same text is reported as before, and no document is changed.
+
 ## Known limits after this step
 
 - A US sentence ending in a listed abbreviation or a single letter, such as `Schedule B. The fee`, is not corrected. For the same reason `signed by J.··Smith` is not reduced to one space in a US document. Missing one is safer than a wrong suggestion.
@@ -487,7 +494,10 @@ Accept, undo and the download are still step 2.
 - For the same reason, a negative amount after a comma, `and` or `or` still looks like a label, as in `in 2025, (25) in 2026`.
 - `the 5th day` and `the 1st time` are not changed. Only a plain number counts before a unit.
 - `under clause 5 days means` is suggested as `5°days`, because days after a number always count as a quantity.
-- The font finding still advises clearing direct formatting, which does not help when the Normal style itself has the wrong font. Changing the wording would change the saved evaluation findings, so it waits for step 3.
+- **A font set only by the Word theme or the document defaults is not checked.** The parser cannot read it, so such text gets no font finding, whatever font the user chose. New Word documents often work this way. The same applies to a font set by a character style.
+- The font advice covers the text that the finding quotes. If other text in the same paragraph is wrong for another reason, it shows up on the next check.
+- The advice names the paragraph's own style, even when that style takes the font from another one, such as `Body Text` from `Normal`.
+- Without choices, in the Streamlit app and `check_one.py`, the font advice is still the old fixed sentence.
 - Positions count characters the way Python does. JavaScript counts an emoji as two, so the front end must not use a position directly on text that may contain one.
 
 ## Notes for build step 3: font as a fix

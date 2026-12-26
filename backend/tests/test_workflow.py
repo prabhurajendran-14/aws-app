@@ -196,3 +196,77 @@ def test_floor_of_zero_turns_dismissal_off():
                        settings=LLM, sleep=lambda seconds: None)
     result = check_document(DOC, settings, client)
     assert result.dismissed == [] and [f.quote for f in result.review_queue] == ["section 3"]
+
+
+# Advice on a wrong font ----------------------------------------------------------
+
+CLEAR = "Clear the direct formatting on this text."
+CHANGE_NORMAL = "Change the Normal style to Times New Roman 12 pt."
+
+
+@pytest.fixture
+def font_advice(tmp_path):
+    """The advice for each wrong font in a document, for a user who chose Times New Roman 12."""
+    def _advice(document, choices=CheckChoices(document_type="us", font="times_new_roman_12")):
+        path = tmp_path / "fonts.docx"
+        document.save(path)
+        result = check_document(str(path), Settings(), client=None, choices=choices)
+        return [f.suggested_fix for f in result.findings if f.skill == "font_and_size"]
+    return _advice
+
+
+def set_normal(document, font="Times New Roman", size=12):
+    document.styles["Normal"].font.name, document.styles["Normal"].font.size = font, Pt(size)
+
+
+@pytest.mark.parametrize("font, size", [("Arial", None), (None, 14), ("Arial", 14)])
+def test_text_changed_by_hand_is_told_to_clear_the_formatting(new_doc, font_advice, font, size):
+    set_normal(new_doc)
+    run = new_doc.add_paragraph().add_run("The fee is due.")
+    run.font.name, run.font.size = font, Pt(size) if size else None
+    assert font_advice(new_doc) == [CLEAR]
+
+
+@pytest.mark.parametrize("font, size", [("Calibri", 12), ("Times New Roman", 11), ("Calibri", 11)])
+def test_wrong_style_is_named_with_the_chosen_font(new_doc, font_advice, font, size):
+    set_normal(new_doc, font, size)
+    new_doc.add_paragraph("The fee is due.")
+    assert font_advice(new_doc) == [CHANGE_NORMAL]
+
+
+def test_advice_follows_the_chosen_font(new_doc, font_advice):
+    new_doc.add_paragraph("The fee is due.")  # Normal is Calibri 11
+    assert font_advice(new_doc, CheckChoices(document_type="us", font="arial_10")) == [
+        "Change the Normal style to Arial 10 pt."]
+
+
+@pytest.mark.parametrize("font, size", [
+    ("Arial", None),  # clearing the font alone would leave Calibri 11
+    ("Times New Roman", 14),  # the right font by hand hides a wrong style
+])
+def test_wrong_text_on_a_wrong_style_gets_both(new_doc, font_advice, font, size):
+    run = new_doc.add_paragraph().add_run("The fee is due.")
+    run.font.name, run.font.size = font, Pt(size) if size else None
+    assert font_advice(new_doc) == [f"{CLEAR} {CHANGE_NORMAL}"]
+
+
+def test_right_font_by_hand_with_a_wrong_size_from_the_style(new_doc, font_advice):
+    new_doc.add_paragraph().add_run("The fee is due.").font.name = "Times New Roman"  # size 11 from Normal
+    assert font_advice(new_doc) == [CHANGE_NORMAL]
+
+
+def test_another_style_is_named(new_doc, font_advice):
+    set_normal(new_doc)
+    new_doc.styles["Body Text"].font.name = "Arial"
+    new_doc.add_paragraph("The fee is due.", style="Body Text")
+    assert font_advice(new_doc) == ["Change the Body Text style to Times New Roman 12 pt."]
+
+
+def test_a_style_that_inherits_the_wrong_font_is_named(new_doc, font_advice):
+    new_doc.add_paragraph("The fee is due.", style="Body Text")  # based on Normal, which is Calibri 11
+    assert font_advice(new_doc) == ["Change the Body Text style to Times New Roman 12 pt."]
+
+
+def test_without_choices_the_font_advice_is_as_before(new_doc, font_advice):
+    new_doc.add_paragraph().add_run("The fee is due.").font.name = "Arial"
+    assert font_advice(new_doc, None) == ["Clear the direct formatting so the text follows the Normal style."]

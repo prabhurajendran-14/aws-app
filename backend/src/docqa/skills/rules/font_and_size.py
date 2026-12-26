@@ -1,12 +1,37 @@
 """Body text must use the house font and size."""
 from __future__ import annotations
 
-from docqa.models import Document, Finding, HouseStyle
+from collections.abc import Callable
+
+from docqa.models import Document, Finding, HouseStyle, Paragraph, Run
 
 SKILL = "font_and_size"
 
 
-def check(doc: Document, style: HouseStyle) -> list[Finding]:
+Advice = Callable[[Paragraph, Run, HouseStyle], str]
+
+
+def fixed_advice(paragraph: Paragraph, run: Run, style: HouseStyle) -> str:
+    """For checks without choices. The saved evaluation results contain this sentence."""
+    return "Clear the direct formatting so the text follows the Normal style."
+
+
+def is_wrong(font_name: str | None, font_size: float | None, style: HouseStyle) -> bool:
+    return ((font_name is not None and font_name != style.body_font)
+            or (font_size is not None and font_size != style.body_size))
+
+
+def advice_for_the_cause(paragraph: Paragraph, run: Run, style: HouseStyle) -> str:
+    """Whether to clear formatting done by hand, change the paragraph's style, or both."""
+    advice = []
+    if is_wrong(run.direct_font_name, run.direct_font_size, style):
+        advice.append("Clear the direct formatting on this text.")
+    if is_wrong(paragraph.style_font_name, paragraph.style_font_size, style):
+        advice.append(f"Change the {paragraph.style} style to {style.body_font} {style.body_size:g} pt.")
+    return " ".join(advice)
+
+
+def check(doc: Document, style: HouseStyle, advise: Advice = fixed_advice) -> list[Finding]:
     findings = []
     for paragraph in doc.paragraphs:
         if not paragraph.is_body:
@@ -14,9 +39,7 @@ def check(doc: Document, style: HouseStyle) -> list[Finding]:
         for run in paragraph.runs:
             if not run.text.strip():
                 continue
-            wrong_font = run.font_name is not None and run.font_name != style.body_font
-            wrong_size = run.font_size is not None and run.font_size != style.body_size
-            if not (wrong_font or wrong_size):
+            if not is_wrong(run.font_name, run.font_size, style):
                 continue
             found = f"{run.font_name or 'unknown font'} {run.font_size or '?'} pt"
             findings.append(Finding(
@@ -24,9 +47,14 @@ def check(doc: Document, style: HouseStyle) -> list[Finding]:
                 paragraph_index=paragraph.index,
                 quote=run.text.strip(),
                 issue=f"Body text is in {found}; house style is {style.body_font} {style.body_size:g} pt.",
-                suggested_fix="Clear the direct formatting so the text follows the Normal style.",
+                suggested_fix=advise(paragraph, run, style),
                 severity="low",
                 confidence=1.0,
             ))
             break  # one finding per paragraph is enough
     return findings
+
+
+def check_chosen_font(doc: Document, style: HouseStyle) -> list[Finding]:
+    """The same findings, with advice that fits the cause and names the font the user chose."""
+    return check(doc, style, advice_for_the_cause)

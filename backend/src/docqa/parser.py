@@ -39,13 +39,16 @@ def read_run(r_element, docx_paragraph) -> Run:
     style = docx_paragraph.style
 
     font_name = run.font.name or style_value(style, "name")
-    size = run.font.size or style_value(style, "size")
+    direct_size = run.font.size
+    size = direct_size or style_value(style, "size")
     bold = run.bold if run.bold is not None else bool(style_value(style, "bold"))
 
     return Run(
         text=run.text,
         font_name=font_name,
         font_size=size.pt if size is not None else None,
+        direct_font_name=run.font.name,
+        direct_font_size=direct_size.pt if direct_size is not None else None,
         bold=bold,
         highlight=run.font.highlight_color is not None,
         inserted=r_element.getparent().tag == qn("w:ins"),
@@ -71,11 +74,15 @@ def read_paragraph(index: int, docx_paragraph, comment_text: dict[int, str]) -> 
     comment_ids = {int(el.get(qn("w:id"))) for el in p.iter(qn("w:commentRangeStart"))}
     comment_ids |= {int(el.get(qn("w:id"))) for el in p.iter(qn("w:commentReference"))}
 
-    style_name = docx_paragraph.style.name if docx_paragraph.style is not None else "Normal"
+    style = docx_paragraph.style
+    style_name = style.name if style is not None else "Normal"
+    style_size = style_value(style, "size")
     return Paragraph(
         index=index,
         text=text_of(runs),
         style=style_name,
+        style_font_name=style_value(style, "name"),
+        style_font_size=style_size.pt if style_size is not None else None,
         heading_level=heading_level(style_name),
         runs=runs,
         inserted_text=[text_of([read_run(r, docx_paragraph) for r in ins.iter(qn("w:r"))])

@@ -16,6 +16,8 @@ class Run(BaseModel):
     text: str
     font_name: str | None  # None means the font could not be worked out
     font_size: float | None  # in points
+    direct_font_name: str | None = None  # set by hand on this text, None when it comes from the style
+    direct_font_size: float | None = None
     bold: bool
     highlight: bool
     inserted: bool  # inside an unaccepted tracked insertion
@@ -25,6 +27,8 @@ class Paragraph(BaseModel):
     index: int  # position in python-docx's document.paragraphs
     text: str  # visible text, including unaccepted tracked insertions
     style: str
+    style_font_name: str | None = None  # what the style gives, before any formatting by hand
+    style_font_size: float | None = None
     heading_level: int | None  # 0 for Title, 1+ for Heading 1+, None for body text
     runs: list[Run]
     inserted_text: list[str] = []

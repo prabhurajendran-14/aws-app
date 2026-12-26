@@ -26,10 +26,14 @@ RULE_SKILLS = {
 CHECKLIST_SKILLS = (non_breaking_spaces.SKILL, spacing.SKILL)
 
 
-def run_rules(doc: Document, style: HouseStyle | None = None) -> list[Finding]:
+def run_rules(doc: Document, style: HouseStyle | None = None, chosen_font: bool = False) -> list[Finding]:
+    """chosen_font: the user picked the font, so the advice on a wrong one can name it."""
     style = style or HouseStyle()
+    checks = dict(RULE_SKILLS)
+    if chosen_font:
+        checks[font_and_size.SKILL] = font_and_size.check_chosen_font
     findings: list[Finding] = []
-    for check in RULE_SKILLS.values():
+    for check in checks.values():
         findings.extend(check(doc, style))
     return findings
 

@@ -79,7 +79,7 @@ def build_workflow(settings: Settings, client: LLMClient | None,
         return END if "error" in state else ["rules", "llm_skills"]
 
     def rules(state: CheckState) -> dict:
-        findings = run_rules(state["document"], style)
+        findings = run_rules(state["document"], style, chosen_font=choices is not None)
         if choices:
             findings += run_checklist(state["document"], choices.document_type)
         return {"rule_findings": findings}
