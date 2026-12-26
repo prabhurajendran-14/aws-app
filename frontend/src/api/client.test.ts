@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest'
-import { ApiError, checkDocument, getReview } from './client'
+import { ApiError, checkDocument, decide, getReport, getReview } from './client'
 
 const file = new File(['made up'], 'letter.docx')
 
@@ -34,6 +34,26 @@ test('a review is asked for by run ID, which cannot change the address', async (
 
   expect((await getReview('a/../b')).document).toBe('letter.docx')
   expect(fetch.mock.calls[0][0]).toBe('/runs/a%2F..%2Fb/review')
+})
+
+test('a decision is sent as it is, once, and gives the whole review', async () => {
+  const fetch = serverAnswers({ run_id: 'run-1', document: 'letter.docx' })
+  const request = { action: 'accept', finding_ids: [3], reviewer: 'Asha Example' } as const
+
+  expect((await decide('run-1', { ...request, finding_ids: [3] })).document).toBe('letter.docx')
+
+  expect(fetch).toHaveBeenCalledTimes(1)
+  const [address, options] = fetch.mock.calls[0]
+  expect(address).toBe('/runs/run-1/decisions')
+  expect(options?.method).toBe('POST')
+  expect(new Headers(options?.headers).get('Content-Type')).toBe('application/json')
+  expect(JSON.parse(options?.body as string)).toEqual(request)
+})
+
+test('the report of a run', async () => {
+  const fetch = serverAnswers({ partial: true, not_checked: [], font_groups: [] })
+  expect((await getReport('run-1')).partial).toBe(true)
+  expect(fetch.mock.calls[0][0]).toBe('/runs/run-1')
 })
 
 test('a refused upload gives the message in "error"', async () => {

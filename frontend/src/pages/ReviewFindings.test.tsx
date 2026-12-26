@@ -1,0 +1,356 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, expect, test, vi } from 'vitest'
+import App from '../App'
+import { apiAnswers, madeUpCheck, madeUpFinding, madeUpReview, REPORT } from '../test-api'
+import type { Decision, Report, Review } from '../types/api'
+
+const NB = '\u00a0'
+const user = userEvent.setup()
+const FLAG = { kind: 'flag', after: null, actions: ['correct_in_word', 'not_a_problem'] } as const
+
+const spacing = madeUpFinding()
+const date = madeUpFinding({
+  id: 2, skill: 'non_breaking_spaces', paragraph_index: 1, quote: '5 January', after: `5${NB}January`,
+  issue: 'These words can be split over two lines.', suggested_fix: 'Use a non-breaking space.',
+  start: 8, end: 9, highlight_start: 7, highlight_end: 16,
+})
+const term = madeUpFinding({
+  id: 3, skill: 'defined_terms', paragraph_index: 1, quote: 'the Provider', issue: 'This term is not defined.',
+  suggested_fix: 'Use Supplier.', start: 17, end: 29, highlight_start: 17, highlight_end: 29, ...FLAG,
+  actions: ['replace', 'correct_in_word', 'not_a_problem'],
+})
+const REVIEW = madeUpReview({
+  blocks: [
+    { type: 'paragraph', index: 0, text: 'Paid. Next. Then rest.', heading_level: null },
+    { type: 'paragraph', index: 1, text: 'Due on 5 January the Provider pays.', heading_level: null },
+  ],
+  checks: [
+    madeUpCheck({ skill: 'non_breaking_spaces', name: 'Non-breaking spaces' }),
+    madeUpCheck(),
+    madeUpCheck({ skill: 'placeholders', name: 'Placeholders', status: 'passed', total: 0, left: 0 }),
+    madeUpCheck({ skill: 'font_and_size', name: 'Font and size', status: 'passed', total: 0, left: 0 }),
+    madeUpCheck({ skill: 'defined_terms', name: 'Defined terms', by_ai: true, status: 'needs_you' }),
+  ],
+  findings: [spacing, date, term],
+})
+const by = (action: Decision['action']): Decision => ({ action, text: null, reviewer: 'Asha Example', at: '' })
+
+/** The same review after a decision on one finding, as the API would send it. */
+function decided(review: Review, id: number, action: Decision['action']): Review {
+  return { ...review, findings: review.findings.map((finding) =>
+    finding.id === id ? { ...finding, actions: ['undo'], decision: by(action) } : finding) }
+}
+
+function start(review: Review, report: Partial<Report> = {}, decisions?: () => Response | Promise<Response>) {
+  const fetch = apiAnswers({
+    '/runs/run-1/review': () => Response.json(review),
+    '/runs/run-1': () => Response.json({ ...REPORT, ...report }),
+    ...(decisions && { '/runs/run-1/decisions': decisions }),
+  })
+  render(<App />)
+  return fetch
+}
+
+async function open(...options: Parameters<typeof start>) {
+  const fetch = start(...options)
+  await screen.findByRole('article')
+  return fetch
+}
+
+const paper = () => screen.getByRole('article')
+const highlight = (name: string | RegExp) => within(paper()).getByRole('button', { name })
+const item = () => screen.getByRole('region', { name: 'Selected item' })
+const itemButtons = () => within(item()).getAllByRole('button').map((button) => button.textContent)
+const press = (name: string) => user.click(within(item()).getByRole('button', { name }))
+const sent = (fetch: Awaited<ReturnType<typeof open>>) => fetch.mock.calls
+  .filter(([address]) => address === '/runs/run-1/decisions').map(([, options]) => JSON.parse(options?.body as string))
+
+beforeEach(() => {
+  window.location.hash = '#/review/run-1'
+  localStorage.setItem('docqa.reviewer', 'Asha Example')
+})
+
+// --- The document ------------------------------------------------------------------------
+
+test('a fix is blue and a flag is red and underlined, and both say what they are', async () => {
+  await open(REVIEW)
+  expect(highlight('Spacing, fix: Paid. Next').className).toContain('bg-fix')
+  const flag = highlight('Defined terms, flag: the Provider')
+  expect(flag.className).toContain('bg-flag-pale')
+  expect(flag.className).toContain('underline')
+})
+
+test('spaces are drawn only where they are highlighted, as they will be', async () => {
+  await open(REVIEW)
+  expect([...paper().children].map((element) => element.textContent)).toEqual([
+    'Paid.··Next. Then rest.', 'Due on 5°January the Provider pays.'])
+})
+
+test('spaces that cannot be fixed are drawn as they are', async () => {
+  await open({ ...REVIEW, findings: [{ ...spacing, ...FLAG, actions: [...FLAG.actions] }] })
+  expect(paper().children[0].textContent).toBe('Paid.·Next. Then rest.')
+})
+
+test('a decided item is plain, with the right spaces when it was accepted', async () => {
+  await open(decided(decided(decided(REVIEW, 1, 'accept'), 2, 'reject'), 3, 'not_a_problem'))
+  expect([...paper().children].map((element) => element.textContent)).toEqual([
+    'Paid.  Next. Then rest.', 'Due on 5 January the Provider pays.'])
+  for (const button of within(paper()).getAllByRole('button')) {
+    expect(button.className).not.toMatch(/bg-(fix|flag)/)
+    expect(button.getAttribute('aria-label')).toContain('decided')
+  }
+})
+
+test('a spacing fix inside a wrong font can be decided without the other', async () => {
+  const font = madeUpFinding({
+    id: 9, skill: 'font_and_size', quote: 'Paid. Next. Then rest.', after: 'Paid. Next. Then rest.',
+    start: 0, end: 22, highlight_start: 0, highlight_end: 22,
+  })
+  const review = { ...REVIEW, findings: [font, spacing] }
+  const fetch = await open(review, {}, () => Response.json(decided(review, 1, 'accept')))
+
+  await user.click(highlight(/^Font and size/))
+  expect(within(item()).getByRole('heading', { name: 'Font and size' })).toBeTruthy()
+  await user.click(highlight(/^Spacing/))
+  await press('Accept')
+
+  expect(await within(item()).findByText(/^Accepted/)).toBeTruthy()
+  expect(sent(fetch)[0].finding_ids).toEqual([1])
+  expect(highlight(/^Font and size, fix:/).className).toContain('bg-fix')
+})
+
+test('the keyboard stops once at each finding, also when another one is inside it', async () => {
+  const font = madeUpFinding({
+    id: 9, skill: 'font_and_size', after: null, start: 0, end: 22, highlight_start: 0, highlight_end: 22 })
+  const inside = { ...spacing, start: 11, end: 12, highlight_start: 6, highlight_end: 16 }
+  await open({ ...REVIEW, findings: [font, inside] })
+  expect(within(paper()).getAllByRole('button').map((button) => button.tabIndex)).toEqual([0, 0])
+})
+
+test('picking a finding scrolls to it, but opening the page and deciding do not', async () => {
+  const scroll = vi.mocked(Element.prototype.scrollIntoView)
+  scroll.mockClear()
+  await open(REVIEW, {}, () => Response.json(decided(REVIEW, 1, 'accept')))
+  await press('Accept')
+  await within(item()).findByText(/^Accepted/)
+  expect(scroll).not.toHaveBeenCalled()
+  await press('Next')
+  expect(scroll.mock.contexts).toEqual([highlight(/^Non-breaking spaces/)])
+})
+
+test('document text in a finding is shown as text', async () => {
+  const quote = '<b>x</b> y'
+  await open({ ...REVIEW, findings: [{ ...spacing, quote, after: '<b>x</b>  y' }] })
+  expect(item().textContent).toContain('<b>x</b>·y')
+  expect(item().querySelector('b')).toBeNull()
+})
+
+// --- The checklist and the selected item ---------------------------------------------------
+
+test('the checklist shows what is left, what passed and what was not checked', async () => {
+  const checks = REVIEW.checks.map((check) => (check.skill === 'spacing' ? { ...check, left: 0 } : check))
+  const sentences = ['Headers, footers and footnotes are not checked.', 'The AI check for party names did not run: no key']
+  await open({ ...REVIEW, checks }, { not_checked: sentences })
+  const list = screen.getByRole('navigation', { name: 'Checklist' })
+  expect(within(list).getAllByRole('button').map((button) => button.textContent)).toEqual([
+    'Non-breaking spaces1 left', 'SpacingDone', 'Defined terms1 left'])
+  expect(list.textContent).toContain('Passed: Placeholders, Font and size')
+  expect(within(list).getAllByRole('listitem').map((line) => line.textContent)).toEqual(sentences)
+})
+
+test('choosing a check opens its first undecided finding', async () => {
+  const later = madeUpFinding({ id: 4, quote: 'Next. Then', start: 11, end: 12, highlight_start: 6, highlight_end: 16 })
+  const review = decided({ ...REVIEW, findings: [spacing, later, date, term] }, 1, 'reject')
+  await open(review)
+  const check = screen.getByRole('button', { name: /^Spacing.*left$/ })
+  await user.click(check)
+  expect(item().textContent).toContain('Next.·Then')
+  expect(check.getAttribute('aria-pressed')).toBe('true')
+  expect(document.activeElement).toBe(within(item()).getByRole('heading', { name: 'Spacing' }))
+})
+
+test('Next and Previous go through every finding, also one without any text', async () => {
+  const empty = madeUpFinding({
+    id: 4, skill: 'heading_styles', paragraph_index: 2, quote: '', start: 0, end: 0, highlight_start: 0,
+    highlight_end: 0, ...FLAG, actions: [...FLAG.actions] })
+  await open({
+    ...REVIEW,
+    blocks: [...REVIEW.blocks, { type: 'paragraph', index: 2, text: '', heading_level: null }],
+    checks: [...REVIEW.checks, madeUpCheck({ skill: 'heading_styles', name: 'Heading styles' })],
+    findings: [empty, term, date, spacing], // the page puts them in the order of the document
+  })
+  const title = () => within(item()).getByRole('heading').textContent
+  const seen = [title()]
+  for (let i = 0; i < 4; i++) {
+    await press('Next')
+    seen.push(title())
+  }
+  expect(seen).toEqual(['Spacing', 'Non-breaking spaces', 'Defined terms', 'Heading styles', 'Spacing'])
+  expect(document.activeElement).toBe(within(item()).getByRole('button', { name: 'Next' }))
+  await press('Previous')
+  expect(title()).toBe('Heading styles')
+})
+
+test('a fix shows the problem, the advice and the text before and after', async () => {
+  await open(REVIEW)
+  const text = item().textContent
+  for (const part of ['We can fix this', 'One space after a sentence.', 'Use two spaces.', 'Paid.·Next', 'Paid.··Next']) {
+    expect(text).toContain(part)
+  }
+  expect(text).not.toContain('Found by AI')
+})
+
+test('a finding of an AI check says so, and when the AI was not sure', async () => {
+  await open({ ...REVIEW, findings: [{ ...term, uncertain: true }] })
+  const text = item().textContent
+  expect(text).toContain('You decide')
+  expect(text).toContain('Found by AI, so please check it.')
+  expect(text).toContain('The AI was not sure.')
+})
+
+test('the reason why there is no fix is shown', async () => {
+  await open({ ...REVIEW, findings: [{ ...spacing, ...FLAG, actions: [], reason: 'This paragraph has tracked changes.' }] })
+  expect(item().textContent).toContain('This paragraph has tracked changes.')
+})
+
+test('a wrong font says how many other paragraphs have it', async () => {
+  const font = madeUpFinding({ id: 9, skill: 'font_and_size', after: 'Paid. Next' })
+  await open({ ...REVIEW, findings: [font] }, { font_groups: [{ findings: [{ id: 9 }, { id: 10 }, { id: 11 }] }] })
+  expect(item().textContent).toContain('2 other paragraphs have the same problem.')
+  expect(item().textContent).not.toContain('Before') // no word changes
+})
+
+test('words that were not found are explained', async () => {
+  await open({ ...REVIEW, findings: [{ ...term, exact: false }] })
+  expect(item().textContent).toContain('The exact words were not found, so the whole paragraph is highlighted.')
+})
+
+test.each([
+  [['accept', 'reject'], ['Accept', 'Reject']],
+  [['reject'], ['Reject']],
+  [['correct_in_word', 'not_a_problem'], ['Correct in Word', 'Not a problem']],
+  [['replace', 'correct_in_word', 'not_a_problem'], ['Correct in Word', 'Not a problem']], // typing comes later
+] as const)('the buttons for %s', async (actions, names) => {
+  await open({ ...REVIEW, findings: [{ ...spacing, actions: [...actions] }] })
+  expect(itemButtons()).toEqual([...names, 'Previous', 'Next'])
+})
+
+test('a fix that overlaps an accepted change says why it cannot be accepted', async () => {
+  await open({ ...REVIEW, findings: [{ ...spacing, actions: ['reject'], conflicts_with: [2] }, date] })
+  expect(item().textContent).toContain('You accepted another change to the same text. Undo that one first to accept this.')
+})
+
+// --- Deciding ------------------------------------------------------------------------------
+
+test('accepting sends one finding, and the page shows what the API answers', async () => {
+  let finish = (_answer: Response) => {}
+  const fetch = await open(REVIEW, {}, () => new Promise((resolve) => { finish = resolve }))
+  expect(screen.getByText('0 of 3 decided')).toBeTruthy()
+
+  await press('Accept')
+  const accept = within(item()).getByRole<HTMLButtonElement>('button', { name: 'Accept' })
+  expect(accept.disabled).toBe(true)
+  await user.click(accept)
+  expect(sent(fetch)).toEqual([{ action: 'accept', finding_ids: [1], reviewer: 'Asha Example' }])
+
+  finish(Response.json(decided(REVIEW, 1, 'accept')))
+  expect(await within(item()).findByText(/^Accepted/)).toBeTruthy()
+  expect(itemButtons()).toEqual(['Undo', 'Previous', 'Next'])
+  expect(screen.getByText('1 of 3 decided')).toBeTruthy()
+  expect(document.activeElement).toBe(within(item()).getByRole('heading', { name: 'Spacing' }))
+})
+
+test.each([
+  ['reject', 'Rejected'], ['correct_in_word', 'To correct in Word'], ['not_a_problem', 'Not a problem'],
+] as const)('the decision %s is named, with who made it', async (action, words) => {
+  await open(decided({ ...REVIEW, findings: [spacing] }, 1, action))
+  expect(item().textContent).toContain(`${words} by Asha Example`)
+  expect(screen.getByText('Everything is decided')).toBeTruthy()
+})
+
+test('a refused decision shows the message and loads the review again', async () => {
+  const message = 'This has already been decided. Undo that first.'
+  let now = REVIEW
+  const fetch = apiAnswers({
+    '/runs/run-1/review': () => Response.json(now),
+    '/runs/run-1': () => Response.json(REPORT),
+    '/runs/run-1/decisions': () => Response.json({ detail: message, finding_ids: [1] }, { status: 409 }),
+  })
+  render(<App />)
+  await screen.findByRole('article')
+  now = decided(REVIEW, 1, 'reject') // by someone else
+  await press('Accept')
+
+  const alert = await screen.findByRole('alert')
+  expect(alert.textContent).toBe(message)
+  await waitFor(() => expect(itemButtons()).toEqual(['Undo', 'Previous', 'Next']))
+  expect(document.activeElement).toBe(alert)
+  expect(sent(fetch)).toHaveLength(1)
+
+  await press('Next')
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+test('when the server does not answer, the item stays as it was', async () => {
+  await open(REVIEW, {}, () => new Response('', { status: 502 }))
+  await press('Reject')
+  expect((await screen.findByRole('alert')).textContent).toContain('The server did not answer.')
+  expect(itemButtons()).toEqual(['Accept', 'Reject', 'Previous', 'Next'])
+  expect(within(item()).getByRole<HTMLButtonElement>('button', { name: 'Accept' }).disabled).toBe(false)
+})
+
+test('someone without a remembered name is asked for it before deciding', async () => {
+  localStorage.clear()
+  const fetch = await open(REVIEW, {}, () => Response.json(decided(REVIEW, 1, 'accept')))
+  expect(itemButtons()).toEqual(['Save name', 'Previous', 'Next'])
+  await user.type(within(item()).getByLabelText('Your name'), ' Ben Example ')
+  await press('Save name')
+  expect(screen.getByText('Reviewing as Ben Example')).toBeTruthy()
+  await press('Accept')
+  expect(sent(fetch)[0].reviewer).toBe('Ben Example')
+})
+
+test('a finding can be decided and undone with the keyboard only', async () => {
+  let now = REVIEW
+  const fetch = apiAnswers({
+    '/runs/run-1/review': () => Response.json(now),
+    '/runs/run-1': () => Response.json(REPORT),
+    '/runs/run-1/decisions': () => Response.json(now),
+  })
+  render(<App />)
+  await screen.findByRole('article')
+  while (document.activeElement !== highlight(/^Non-breaking spaces/)) await user.tab()
+  now = decided(REVIEW, 2, 'accept')
+  await user.keyboard('{Enter}')
+  await user.tab()
+  await user.keyboard('{Enter}')
+  await within(item()).findByText(/^Accepted/)
+  now = REVIEW
+  await user.tab()
+  await user.keyboard(' ')
+  await waitFor(() => expect(itemButtons()).toEqual(['Accept', 'Reject', 'Previous', 'Next']))
+  expect(sent(fetch).map((request) => [request.action, request.finding_ids])).toEqual([['accept', [2]], ['undo', [2]]])
+})
+
+// --- Notices -------------------------------------------------------------------------------
+
+test('without findings the page says so, and what was not checked', async () => {
+  await open({ ...REVIEW, findings: [], checks: [madeUpCheck({ status: 'passed', total: 0, left: 0 })] })
+  expect(screen.getByRole('heading', { name: 'No problems found' })).toBeTruthy()
+  expect(document.body.textContent).toContain('Headers, footers and footnotes are not checked.')
+  expect(screen.queryByRole('region', { name: 'Selected item' })).toBeNull()
+  expect(screen.queryByText(/decided/)).toBeNull()
+})
+
+test('a check that did not run gives a clear warning', async () => {
+  const sentence = 'The AI check for defined terms did not run: no API key.'
+  await open(REVIEW, { partial: true, not_checked: [sentence] })
+  expect(screen.getByText('Some checks did not run, so there may be more problems. See “Not checked”.')).toBeTruthy()
+  expect(screen.getByRole('navigation', { name: 'Checklist' }).textContent).toContain(sentence)
+})
+
+test('there is no warning when every check ran', async () => {
+  await open(REVIEW)
+  expect(screen.queryByText(/Some checks did not run/)).toBeNull()
+})

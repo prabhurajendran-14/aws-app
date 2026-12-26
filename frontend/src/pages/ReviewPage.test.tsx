@@ -1,14 +1,17 @@
 import { render, screen } from '@testing-library/react'
 import { beforeEach, expect, test } from 'vitest'
 import App from '../App'
-import { apiAnswers } from '../test-api'
+import { apiAnswers, madeUpReview, REPORT } from '../test-api'
 import type { Block } from '../types/api'
 
 const paragraph = (index: number, text: string, heading_level: number | null = null): Block =>
   ({ type: 'paragraph', index, text, heading_level })
 
 function open(blocks: Block[]) {
-  apiAnswers({ '/runs/run-1/review': () => Response.json({ run_id: 'run-1', document: 'letter.docx', blocks }) })
+  apiAnswers({
+    '/runs/run-1/review': () => Response.json(madeUpReview({ blocks })),
+    '/runs/run-1': () => Response.json(REPORT),
+  })
   render(<App />)
   return screen.findByRole('article')
 }
@@ -60,19 +63,28 @@ test('the page names the reviewer and says what the view is not', async () => {
   expect(screen.getByText('This view shows the text, not the exact page layout.')).toBeTruthy()
 })
 
+test('the page names the choices made for this document', async () => {
+  await open([])
+  expect(screen.getByText('US document, Times New Roman 12')).toBeTruthy()
+})
+
 test('no reviewer is named when none is known', async () => {
   await open([])
   expect(screen.queryByText(/Reviewing as/)).toBeNull()
 })
 
 test('the page says that it is loading', () => {
-  apiAnswers({ '/runs/run-1/review': () => new Promise<Response>(() => {}) })
+  apiAnswers({
+    '/runs/run-1/review': () => new Promise<Response>(() => {}),
+    '/runs/run-1': () => Response.json(REPORT),
+  })
   render(<App />)
   expect(screen.getByRole('status').textContent).toBe('Opening your document…')
 })
 
 test('an unknown run gives the message and a way back', async () => {
-  apiAnswers({ '/runs/run-1/review': () => Response.json({ detail: 'Run not found.' }, { status: 404 }) })
+  const missing = () => Response.json({ detail: 'Run not found.' }, { status: 404 })
+  apiAnswers({ '/runs/run-1/review': missing, '/runs/run-1': missing })
   render(<App />)
   expect((await screen.findByRole('alert')).textContent).toBe('Run not found.')
   expect(screen.getByRole('link', { name: 'Check another document' }).getAttribute('href')).toBe('#/')

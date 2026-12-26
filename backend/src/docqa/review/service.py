@@ -11,6 +11,7 @@ from collections.abc import Callable, Sequence
 from datetime import datetime
 
 from docqa.fonts import FontReader
+from docqa.review.checklist import check_states
 from docqa.review.decisions import DecisionRefused, current, possible_actions
 from docqa.review.font_fix import wrong_runs
 from docqa.review.models import (
@@ -28,7 +29,7 @@ from docqa.review.models import (
     SavedFinding,
     TextEdit,
 )
-from docqa.review.places import blocks_of, place_findings
+from docqa.review.places import blocks_of, highlight_of, place_findings
 from docqa.review.safety import (
     check_edits,
     check_fix,
@@ -131,6 +132,7 @@ class OpenReview:
             reason = cannot_type(p, place, fields_open)
         is_fix = (edit or font) is not None and reason is None
         conflicts = self.conflicts([edit]) if edit and is_fix and entry is None else []
+        highlight_start, highlight_end = highlight_of(finding, place)
         after, suggested_fix = None, finding.suggested_fix
         if is_fix and edit:
             after = re.sub(GAP, edit.replacement, finding.quote, count=1)
@@ -142,6 +144,7 @@ class OpenReview:
             suggested_fix=suggested_fix,
             uncertain=finding.route == "queued",
             start=place.start, end=place.end, exact=place.exact,
+            highlight_start=highlight_start, highlight_end=highlight_end,
             kind="fix" if is_fix else "flag",
             after=after,
             reason=reason,
@@ -156,7 +159,9 @@ class OpenReview:
     def review(self) -> Review:
         findings = [self.describe(finding) for finding in self.run.findings]
         return Review(
-            run_id=self.run.run_id, document=self.run.document, blocks=self.blocks, findings=findings,
+            run_id=self.run.run_id, document=self.run.document,
+            document_type=self.run.choices.document_type, font=self.run.choices.font,
+            checks=check_states(findings, self.run.failed_skills), blocks=self.blocks, findings=findings,
             fixes_per_check=dict(Counter(f.skill for f in findings if "accept" in f.actions)))
 
     # --- Refusing a decision ----------------------------------------------------------

@@ -28,8 +28,8 @@ def review_for_javascript(review: Review) -> Review:
     texts = {block.index: block.text for block in review.blocks if isinstance(block, ParagraphBlock)}
     return review.model_copy(update={"findings": [
         finding.model_copy(update={
-            "start": to_javascript(texts[finding.paragraph_index], finding.start),
-            "end": to_javascript(texts[finding.paragraph_index], finding.end)})
+            key: to_javascript(texts[finding.paragraph_index], getattr(finding, key))
+            for key in ("start", "end", "highlight_start", "highlight_end")})
         for finding in review.findings]})
 
 

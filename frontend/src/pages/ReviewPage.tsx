@@ -1,25 +1,30 @@
 import { useEffect, useRef, useState } from 'react'
-import { getReview, type ApiError } from '../api/client'
+import { decide, getReport, getReview, type ApiError } from '../api/client'
+import { Checklist } from '../components/Checklist'
 import { Message } from '../components/Message'
 import { Paper } from '../components/Paper'
+import { SelectedItem } from '../components/SelectedItem'
 import { UPLOAD_ADDRESS } from '../lib/address'
-import { reviewerName } from '../lib/reviewer'
-import type { Review } from '../types/api'
+import { rememberReviewer, reviewerName } from '../lib/reviewer'
+import type { Action, Report, Review, ReviewFinding } from '../types/api'
+
+const TYPES = { us: 'US document', european: 'European, financial or marketing document' }
+const FONTS = { arial_10: 'Arial 10', times_new_roman_12: 'Times New Roman 12', calibri_11: 'Calibri 11' }
 
 export function ReviewPage({ runId }: { runId: string }) {
-  const [review, setReview] = useState<Review>()
+  const [opened, setOpened] = useState<{ review: Review; report: Report }>()
   const [problem, setProblem] = useState('')
 
   useEffect(() => {
     let left = false
-    getReview(runId).then(
-      (answer) => { if (!left) setReview(answer) },
+    Promise.all([getReview(runId), getReport(runId)]).then(
+      ([review, report]) => { if (!left) setOpened({ review, report }) },
       (error: ApiError) => { if (!left) setProblem(error.message) },
     )
     return () => { left = true }
   }, [runId])
 
-  if (review) return <OpenReview review={review} />
+  if (opened) return <OpenReview first={opened.review} report={opened.report} />
   return (
     <main className="flex flex-col items-start gap-5 px-[clamp(20px,5vw,72px)] py-10">
       <title>Review - AI Document QA</title>
@@ -35,25 +40,139 @@ export function ReviewPage({ runId }: { runId: string }) {
   )
 }
 
-function OpenReview({ review }: { review: Review }) {
-  const title = useRef<HTMLHeadingElement>(null)
-  useEffect(() => title.current?.focus(), []) // the button that led here is gone
-  const reviewer = reviewerName()
+/** The findings in the order of the document. Of two that start together, the longer one first. */
+function inOrder(findings: ReviewFinding[]): ReviewFinding[] {
+  return [...findings].sort((a, b) => a.paragraph_index - b.paragraph_index
+    || a.highlight_start - b.highlight_start || b.highlight_end - a.highlight_end || a.id - b.id)
+}
+
+const firstOpen = (findings: ReviewFinding[]) => findings.find((finding) => !finding.decision) ?? findings[0]
+
+function OpenReview({ first, report }: { first: Review; report: Report }) {
+  const [review, setReview] = useState(first)
+  const [reviewer, setReviewer] = useState(reviewerName)
+  const [saving, setSaving] = useState(false)
+  const [problem, setProblem] = useState('')
+  const findings = inOrder(review.findings)
+  const [selectedId, setSelectedId] = useState(() => firstOpen(findings)?.id)
+  const [jump, setJump] = useState<{ paragraph: number }>()
+  const pageTitle = useRef<HTMLHeadingElement>(null)
+  const itemTitle = useRef<HTMLHeadingElement>(null)
+  useEffect(() => pageTitle.current?.focus(), []) // the button that led here is gone
+
+  const selected = findings.find((finding) => finding.id === selectedId)
+  const names = Object.fromEntries(review.checks.map((check) => [check.skill, check.name]))
+  const decided = findings.filter((finding) => finding.decision).length
+  const sameFont = report.font_groups.find((group) => group.findings.some(({ id }) => id === selectedId))
+
+  // The buttons that were just used can be gone, so the focus goes to the item they are about.
+  const focusItem = () => itemTitle.current?.focus({ preventScroll: true })
+
+  function select(finding: ReviewFinding) {
+    setProblem('')
+    setSelectedId(finding.id)
+    setJump({ paragraph: finding.paragraph_index })
+  }
+
+  function move(steps: 1 | -1) {
+    const at = findings.findIndex((finding) => finding.id === selectedId)
+    select(findings[(at + steps + findings.length) % findings.length])
+  }
+
+  async function act(action: Action) {
+    if (selectedId === undefined) return
+    setSaving(true)
+    setProblem('')
+    try {
+      setReview(await decide(review.run_id, { action, finding_ids: [selectedId], reviewer }))
+      focusItem()
+    } catch (error) {
+      const { message, status } = error as ApiError
+      setProblem(message)
+      if (status === 409) { // the page was out of date; if this fails too, the first message is enough
+        await getReview(review.run_id).then(setReview, () => {})
+      }
+    }
+    setSaving(false)
+  }
+
+  function saveName(name: string) {
+    rememberReviewer(name)
+    setReviewer(reviewerName())
+    focusItem()
+  }
+
   return (
     <div className="flex min-h-screen flex-col">
       <title>{`${review.document} - AI Document QA`}</title>
       <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3.5 bg-primary px-[clamp(20px,2.5vw,32px)] py-4.5 text-white">
-        <h1 ref={title} tabIndex={-1} className="min-w-0 text-2xl font-semibold wrap-anywhere outline-none">
-          {review.document}
-        </h1>
-        {reviewer && <p className="text-[15px]">Reviewing as {reviewer}</p>}
-      </header>
-      <main className="flex flex-1 flex-col items-center bg-desk px-[clamp(14px,2vw,28px)] pt-7 pb-10">
-        <div className="flex w-full max-w-4xl flex-col gap-3.5">
-          <p className="text-[15px] text-ink-soft">This view shows the text, not the exact page layout.</p>
-          <Paper blocks={review.blocks} />
+        <div className="flex min-w-0 flex-col gap-1">
+          <h1 ref={pageTitle} tabIndex={-1} className="text-2xl/tight font-semibold wrap-anywhere outline-none">
+            {review.document}
+          </h1>
+          <p className="text-[15px]">{TYPES[review.document_type]}, {FONTS[review.font]}</p>
         </div>
-      </main>
+        <div className="flex flex-col gap-1">
+          {findings.length > 0 && (
+            <p aria-live="polite" className="font-medium">
+              {decided < findings.length ? `${decided} of ${findings.length} decided` : 'Everything is decided'}
+            </p>
+          )}
+          {reviewer && <p className="text-[15px]">Reviewing as {reviewer}</p>}
+        </div>
+      </header>
+
+      {/* On a wide screen both side panels stay in view. On a narrow one the selected item stays at the bottom. */}
+      <div className={`flex-1 min-[1030px]:grid ${selected ? 'min-[1030px]:grid-cols-[260px_minmax(0,1fr)_320px]' : 'min-[1030px]:grid-cols-[260px_minmax(0,1fr)]'}`}>
+        <div className="min-[1030px]:sticky min-[1030px]:top-0 min-[1030px]:max-h-screen min-[1030px]:self-start min-[1030px]:overflow-y-auto">
+          <Checklist
+            checks={review.checks} notChecked={report.not_checked} selectedSkill={selected?.skill}
+            onPick={(skill) => {
+              select(firstOpen(findings.filter((finding) => finding.skill === skill)))
+              focusItem()
+            }}
+          />
+        </div>
+        <main className="flex flex-col items-center bg-desk px-[clamp(14px,2vw,28px)] pt-7 pb-10">
+          <div className="flex w-full max-w-4xl flex-col gap-3.5">
+            {report.partial && (
+              <p className="rounded-md border-l-4 border-flag bg-white px-4 py-3 font-medium">
+                Some checks did not run, so there may be more problems. See “Not checked”.
+              </p>
+            )}
+            {findings.length === 0 && (
+              <div className="rounded-md bg-white px-4 py-3">
+                <h2 className="text-lg font-semibold">No problems found</h2>
+                <p>This is about the parts that were checked. See “Not checked” for the rest.</p>
+              </div>
+            )}
+            <p className="text-[15px] text-ink-soft">
+              {findings.length > 0 && 'Click a highlight to see the problem. '}
+              <span>This view shows the text, not the exact page layout.</span>
+            </p>
+            <Paper
+              blocks={review.blocks} findings={findings} names={names} selectedId={selected?.id} jump={jump}
+              onPick={(id) => {
+                select(findings.find((finding) => finding.id === id)!)
+                focusItem()
+              }}
+            />
+          </div>
+        </main>
+        {selected && (
+          <aside
+            aria-label="Decide"
+            className="sticky bottom-0 max-h-[50vh] overflow-y-auto border-t-2 border-edge-light bg-white px-5.5 pt-5 pb-6 min-[1030px]:top-0 min-[1030px]:bottom-auto min-[1030px]:max-h-screen min-[1030px]:self-start min-[1030px]:border-t-0 min-[1030px]:pt-6 min-[1030px]:pb-8"
+          >
+            <SelectedItem
+              finding={selected} check={review.checks.find((check) => check.skill === selected.skill)}
+              others={sameFont ? sameFont.findings.length - 1 : 0}
+              reviewer={reviewer} saving={saving} problem={problem} titleRef={itemTitle}
+              onAct={act} onName={saveName} onMove={move}
+            />
+          </aside>
+        )}
+      </div>
     </div>
   )
 }

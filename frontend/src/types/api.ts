@@ -19,8 +19,66 @@ export type PlaceholderBlock = {
 
 export type Block = ParagraphBlock | PlaceholderBlock
 
+export type Action = 'accept' | 'reject' | 'replace' | 'correct_in_word' | 'not_a_problem' | 'undo'
+
+export type Decision = {
+  action: Exclude<Action, 'undo'>
+  text: string | null // for "replace"
+  reviewer: string
+  at: string
+}
+
+/** Positions count UTF-16 units, as text.slice does. */
+export type ReviewFinding = {
+  id: number
+  skill: string
+  severity: 'low' | 'medium' | 'high'
+  quote: string
+  issue: string
+  suggested_fix: string
+  uncertain: boolean // the AI was not sure
+  paragraph_index: number
+  start: number
+  end: number
+  exact: boolean // false: the words were not found, so the whole paragraph is highlighted
+  highlight_start: number // the same place, with the words around it when it is only spaces
+  highlight_end: number
+  kind: 'fix' | 'flag'
+  after: string | null // the quote after the fix
+  reason: string | null
+  actions: Action[] // what the user can do now
+  conflicts_with: number[]
+  decision: Decision | null
+}
+
+export type CheckState = {
+  skill: string
+  name: string
+  by_ai: boolean
+  status: 'passed' | 'to_fix' | 'needs_you' | 'not_checked'
+  total: number
+  left: number
+}
+
 export type Review = {
   run_id: string
   document: string
+  document_type: DocumentType
+  font: FontChoice
+  checks: CheckState[]
   blocks: Block[]
+  findings: ReviewFinding[]
+}
+
+export type DecisionRequest = {
+  action: Action
+  finding_ids: number[]
+  reviewer: string
+}
+
+/** The parts of the report that a review does not have. */
+export type Report = {
+  partial: boolean // a check did not run
+  not_checked: string[] // one sentence each
+  font_groups: { findings: { id: number }[] }[] // findings with the same wrong font
 }

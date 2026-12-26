@@ -1,5 +1,5 @@
 /** Every call to the API. No other file uses fetch or knows an API address. */
-import type { DocumentType, FontChoice, Review } from '../types/api'
+import type { DecisionRequest, DocumentType, FontChoice, Report, Review } from '../types/api'
 
 const NO_ANSWER = 'The server did not answer. Check that it is running, then try again.'
 const TOO_LONG = 'This is taking too long. Try again later.'
@@ -50,6 +50,19 @@ export async function checkDocument(file: File, documentType: DocumentType, font
   return report.run_id
 }
 
+const run = (runId: string) => `/runs/${encodeURIComponent(runId)}`
+
 export function getReview(runId: string): Promise<Review> {
-  return request(`/runs/${encodeURIComponent(runId)}/review`, LIMIT)
+  return request(`${run(runId)}/review`, LIMIT)
+}
+
+export function getReport(runId: string): Promise<Report> {
+  return request(run(runId), LIMIT)
+}
+
+/** Saves one action for all the findings, or for none of them, and gives the whole review as it is now. */
+export function decide(runId: string, decision: DecisionRequest): Promise<Review> {
+  return request(`${run(runId)}/decisions`, LIMIT, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(decision),
+  })
 }

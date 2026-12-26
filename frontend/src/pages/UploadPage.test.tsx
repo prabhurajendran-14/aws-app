@@ -2,9 +2,9 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test } from 'vitest'
 import App from '../App'
-import { apiAnswers } from '../test-api'
+import { apiAnswers, madeUpReview, REPORT } from '../test-api'
 
-const REVIEW = { run_id: 'run-1', document: 'letter.docx', blocks: [] }
+const REVIEW = madeUpReview()
 const docx = new File(['made up'], 'letter.docx')
 // userEvent applies the file picker's filter by default, which people can switch off.
 const user = userEvent.setup({ applyAccept: false })
@@ -98,6 +98,7 @@ test('a checked document opens on the review page', async () => {
   const fetch = apiAnswers({
     '/check': () => Response.json({ run_id: 'run-1' }),
     '/runs/run-1/review': () => Response.json(REVIEW),
+    '/runs/run-1': () => Response.json(REPORT),
   })
   render(<App />)
   await fillIn()
@@ -153,6 +154,7 @@ test('a check in progress is shown and cannot be started twice', async () => {
   const fetch = apiAnswers({
     '/check': () => new Promise((resolve) => { finish = resolve }),
     '/runs/run-1/review': () => Response.json(REVIEW),
+    '/runs/run-1': () => Response.json(REPORT),
   })
   render(<App />)
   await fillIn()
@@ -188,6 +190,7 @@ test('a check that finishes after the person has left does not pull them back', 
   apiAnswers({
     '/check': () => new Promise((resolve) => { finish = resolve }),
     '/runs/older/review': () => Response.json({ ...REVIEW, document: 'older.docx' }),
+    '/runs/older': () => Response.json(REPORT),
   })
   render(<App />)
   await fillIn()

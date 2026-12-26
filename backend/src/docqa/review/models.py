@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
-from docqa.models import CheckChoices
+from docqa.models import CheckChoices, DocumentType, FontChoice
 
 Action = Literal["accept", "reject", "replace", "correct_in_word", "not_a_problem", "undo"]
 
@@ -119,6 +119,8 @@ class ReviewFinding(BaseModel):
     start: int
     end: int
     exact: bool
+    highlight_start: int  # the same place, with the words around it when it is only spaces
+    highlight_end: int
     kind: Literal["fix", "flag"]
     after: str | None  # the quote after the fix
     reason: str | None  # why no fix is offered, or why the words cannot be typed over
@@ -127,9 +129,24 @@ class ReviewFinding(BaseModel):
     decision: Decision | None
 
 
+class CheckState(BaseModel):
+    """One line of the checklist."""
+
+    skill: str
+    name: str  # for the user
+    by_ai: bool
+    # passed: nothing found. needs_you: at least one finding that only a person can solve.
+    status: Literal["passed", "to_fix", "needs_you", "not_checked"]
+    total: int
+    left: int  # without a decision
+
+
 class Review(BaseModel):
     run_id: str
     document: str
+    document_type: DocumentType
+    font: FontChoice
+    checks: list[CheckState]  # every check, in the order of the page
     blocks: list[ParagraphBlock | PlaceholderBlock]
     findings: list[ReviewFinding]
     fixes_per_check: dict[str, int]  # what "Accept all fixes" would accept

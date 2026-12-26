@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task, in one session without subagents. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 Spec: [../specs/smart-checklist.md](../specs/smart-checklist.md), sections 1, 5, 6, 9 and 10. Screens: [../design/screens/](../design/screens/README.md).
-Status: Task 1 approved by the owner, 26 December 2026. Tasks 2 to 4 follow one at a time.
+Status: Tasks 1 and 2 are built, 26 December 2026. Tasks 3 and 4 follow one at a time.
 
 **Goal:** a person can upload a Word document, review every finding and download the corrected copy, in a React page.
 
@@ -89,7 +89,7 @@ Checked against all six screens.
 
 | Difference | What we do |
 |---|---|
-| The screen unticks whole checks before "Accept all". The spec lets the user untick any fix | A tick per check as on the screen, which opens to a tick per fix |
+| The screen unticks whole checks before "Accept all". The spec lets the user untick any fix | A tick per check, as on the screen. The owner decided on 26 December 2026 that this is enough. A single fix can be rejected first |
 | "Accept all" for one check is not a separate button | Leave only that check ticked |
 | "Undo everything" acts at once, and there is no undo for one check | Asks first, as the owner decided, with the same ticks per check |
 | "Change text" acts at once. The spec shows the final text first | "Change text" shows the final text, then "Confirm" |
@@ -116,7 +116,7 @@ Checked against all six screens.
 | `src/App.tsx` | Chooses the page from the address |
 | `src/api/client.ts` | **Every** API call, time limits and error messages |
 | `src/types/api.ts` | The shapes the API sends, copied from `review/models.py` |
-| `src/lib/` | Page addresses, the reviewer's name, highlighted pieces, visible spaces |
+| `src/lib/` | Page addresses, the reviewer's name, highlighted pieces |
 | `src/pages/` | `UploadPage`, `ReviewPage`, `DownloadPage` |
 | `src/components/` | `Paper` (the document), `ExamplePage` (the example beside the upload form), `VisibleSpaces`, `Message`, and the parts of the Review page |
 | `src/components/ui/` | The shadcn/ui parts, only those in use |
@@ -143,7 +143,7 @@ Inputs the request implies but does not mention. Each has a test in the task sho
 2. Document text such as `<b>x</b>`, tabs and double spaces: shown exactly as typed (Task 1).
 3. FastAPI is not running, so the answer is empty or not JSON: a plain sentence, never a blank page (Task 1).
 4. A finding in an empty paragraph has nothing to highlight: it is still reached with "Next" (Task 2).
-5. "Accept all" is refused because of one finding: nothing is saved, the message is shown, and that finding is marked so it can be unticked (Task 3).
+5. "Accept all" is refused because of one finding: nothing is saved, the message is shown with the check it is about, so that this check can be unticked or the finding rejected (Task 3).
 
 ---
 
@@ -180,34 +180,34 @@ Inputs the request implies but does not mention. Each has a test in the task sho
 
 **Try it:** open a checked document. Click a blue highlight, accept it, undo it. Do the same with only the keyboard. Refresh, and the decisions are still there.
 
-**Files:** modify `backend/src/docqa/review/models.py`, `service.py`, `api_positions.py` and their tests; create `src/lib/segments.ts`, `src/lib/spaces.ts`, `Checklist`, `SelectedItem`; extend `Paper`, `ReviewPage` and `client.ts`.
-**Produces, backend:** `Review` gains `document_type`, `font` and `checks: list[CheckState]`. `CheckState` has `skill`, `name`, `status` (`passed`, `to_fix`, `needs_you`, `not_checked`), `total` and `left`. `ReviewFinding` gains `highlight_start` and `highlight_end`.
-**Produces, frontend:** `segments(text, findings): { text: string; findings: ReviewFinding[] }[]`, shortest finding first; `visibleSpaces(text: string): string`.
+**Files:** modify `backend/src/docqa/review/models.py`, `service.py`, `api_positions.py` and their tests; create `backend/src/docqa/review/checklist.py`, `src/lib/segments.ts`, `HighlightedText`, `Checklist`, `SelectedItem`; extend `Paper`, `ReviewPage` and `client.ts`.
+**Produces, backend:** `Review` gains `document_type`, `font` and `checks: list[CheckState]`. `CheckState` has `skill`, `name`, `by_ai`, `status` (`passed`, `to_fix`, `needs_you`, `not_checked`), `total` and `left`. `ReviewFinding` gains `highlight_start` and `highlight_end`.
+**Produces, frontend:** `segments(text, findings): { text: string; findings: ReviewFinding[] }[]`, shortest finding first, and the undecided one first when two are on the same words.
 
-- [ ] **1. Backend tests, then code, for the checklist.** All ten checks, in this order: Non-breaking spaces, Spacing, Placeholders, Font and size, Heading styles, Clause numbers, Tracked changes and comments, Defined terms, Cross-references, Party names. A check that failed is `not_checked`; without findings `passed`; with at least one flag `needs_you`; otherwise `to_fix`. A decision lowers `left` and does not change the status.
-- [ ] **2. Backend tests, then code, for the highlight:** `5 January` for the gap in `on 5 January 2027`, the place itself for every other finding, counted the JavaScript way with an emoji in front.
-- [ ] **3. Test, then write `segments`:** no findings gives one piece; a finding inside another gives three, the middle one with both; two that partly overlap; the pieces always join back to the original text.
-- [ ] **4. Test, then add highlights** as in `Paper.dc.html`: blue for `kind: "fix"`, red and underlined for `"flag"`, plain once decided. Each finding is one button for the keyboard, with its check and kind in its name. `°` and `··` appear only at highlighted spaces.
-- [ ] **5. Test, then write the checklist and the selected item** as in `Review.dc.html`:
+- [x] **1. Backend tests, then code, for the checklist.** All ten checks, in this order: Non-breaking spaces, Spacing, Placeholders, Font and size, Heading styles, Clause numbers, Tracked changes and comments, Defined terms, Cross-references, Party names. A check that failed is `not_checked`; without findings `passed`; with at least one flag `needs_you`; otherwise `to_fix`. A decision lowers `left` and does not change the status.
+- [x] **2. Backend tests, then code, for the highlight:** `5 January` for the gap in `on 5 January 2027`, the place itself for every other finding, counted the JavaScript way with an emoji in front.
+- [x] **3. Test, then write `segments`:** no findings gives one piece; a finding inside another gives three, the middle one with both; two that partly overlap; the pieces always join back to the original text.
+- [x] **4. Test, then add highlights** as in `Paper.dc.html`: blue for `kind: "fix"`, red and underlined for `"flag"`, plain once decided. Each finding is one button for the keyboard, with its check and kind in its name. `°` and `··` appear only at highlighted spaces.
+- [x] **5. Test, then write the checklist and the selected item** as in `Review.dc.html`:
   - "3 left" or "Done" for each check with findings, then the Passed and Not checked lines
   - choosing a check opens its first undecided finding; Previous and Next go through all of them
   - "We can fix this" or "You decide", the issue, the advice, before and after with visible spaces, `reason` when there is one, and "Found by AI, so please check it." for the AI checks
   - the buttons are exactly those in `actions`: Accept, Reject, Correct in Word, Not a problem, Undo. "replace" gets its button in Task 3
-- [ ] **6. Test, then connect the actions:** the page shows the review that `decide` returns; buttons are off while saving; after a 409 the message is shown and the review is loaded again. Someone who opens a link without a remembered name is asked for it here.
-- [ ] **7. Test, then add the notices:** "No problems found" when there are no findings, always with the `not_checked` sentences, and a clear warning when `partial` is true.
-- [ ] **8. Run the checks in both folders and commit:** `feat: review findings one by one`
+- [x] **6. Test, then connect the actions:** the page shows the review that `decide` returns; buttons are off while saving; after a 409 the message is shown and the review is loaded again. Someone who opens a link without a remembered name is asked for it here.
+- [x] **7. Test, then add the notices:** "No problems found" when there are no findings, always with the `not_checked` sentences, and a clear warning when `partial` is true.
+- [x] **8. Run the checks in both folders and commit:** `feat: review findings one by one`
 
 ### Task 3: Accept all, undo everything and type a replacement
 
-**Try it:** press "Accept all fixes", untick one, confirm, then undo everything. **The owner then tries one made-up document with a real API key**, to type a replacement for a party name. The tests use the fake AI.
+**Try it:** press "Accept all fixes", untick one check, confirm, then undo everything. **The owner then tries one made-up document with a real API key**, to type a replacement for a party name. The tests use the fake AI.
 
 **Files:** create `AllFixes`, `ChangeText`; extend `SelectedItem`, `ReviewPage` and `client.ts`.
 **Produces:** `AllFixes({ review, busy, error, failedIds, onAccept(ids), onUndo(ids) })`; `ChangeText({ finding, onPreview(text), onConfirm(text) })`.
 
 - [ ] **1. Test, then write "Accept all fixes"** in the panel, as in `Review.dc.html`:
   - offered only when a finding has "accept" in `actions`; flags are never in the list or in the request
-  - "Which fixes should we make?" gives a tick and a number per check, which opens to a tick per fix; an unticked fix is not sent
-  - one request with all the IDs. If it is refused, the panel stays open with the message and marks the `findingIds`
+  - "Which fixes should we make?" gives a tick and a number per check; the fixes of an unticked check are not sent
+  - one request with all the IDs. If it is refused, the panel stays open with the message, and names the checks of the `findingIds`
   - Cancel and Escape close it, and the focus returns to the button that opened it
 - [ ] **2. Test, then write "Undo everything":** asks first, with the same ticks per check, and sends every ticked finding that offers "undo". That includes rejections, typed text and marked flags.
 - [ ] **3. Test, then write `ChangeText`**, shown only when `actions` has "replace":
@@ -249,4 +249,5 @@ Inputs the request implies but does not mention. Each has a test in the task sho
 
 ## Problems we hit
 
+- Vite allows one development server for each project. To check a change while the owner's is running, serve the built page from a temporary FastAPI on another port.
 - The screens were not in the repository when the first draft was written. They arrived the same day and changed the Review panel, not the tasks.

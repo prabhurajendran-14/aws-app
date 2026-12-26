@@ -125,6 +125,8 @@ def test_positions_work_in_javascript(api):
     [block] = review["blocks"]
     assert [javascript_slice(block["text"], f["start"], f["end"]) for f in review["findings"]] == [
         " ", " ", "the Provider"]
+    assert [javascript_slice(block["text"], f["highlight_start"], f["highlight_end"])
+            for f in review["findings"]] == ["Section 4", "30 days", "the Provider"]
     starts = [EMOJI.encode("utf-16-le").index(real(words).encode("utf-16-le")) // 2
               for words in (" 4", " days", "the Provider")]
     assert [f["start"] for f in review["findings"]] == starts
