@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 Spec: [../specs/smart-checklist.md](../specs/smart-checklist.md) (approved 26 December 2026)
-Status: The owner asked for Tasks 1 and 2 to be built now. Tasks 3 to 5 wait for a separate go-ahead.
+Status: Tasks 1 and 2 are built. Tasks 3 to 5 wait for the owner's go-ahead.
 
 **Goal:** the user chooses a document type and a font, and the report shows missing non-breaking spaces (check 1) and wrong spacing (check 2).
 
@@ -80,7 +80,7 @@ Task 2 adds a test that fails if any of this breaks.
 
 First commit: the proof, passing on the **old** parser.
 
-- [ ] **1. Add the sample text test** to `test_parser.py`. The digest was taken from the current parser.
+- [x] **1. Add the sample text test** to `test_parser.py`. The digest was taken from the current parser.
 
 ```python
 SAMPLES = sorted(Path("data/synthetic").glob("*/*.docx"))
@@ -94,12 +94,12 @@ def test_text_of_all_40_samples_is_unchanged():
     assert digest == SAMPLE_TEXT_SHA256
 ```
 
-- [ ] **2. Run it.** `pytest -q tests/test_parser.py`. Expected: pass, with `parser.py` untouched.
-- [ ] **3. Commit** `test: pin the parsed text of the sample documents`. Git history then shows the test passing before and after the fix.
+- [x] **2. Run it.** `pytest -q tests/test_parser.py`. Expected: pass, with `parser.py` untouched.
+- [x] **3. Commit** `test: pin the parsed text of the sample documents`. Git history then shows the test passing before and after the fix.
 
 Second commit: the fix.
 
-- [ ] **4. Write the failing tests.**
+- [x] **4. Write the failing tests.**
 
 | Test | Word content | Expected `text` |
 |---|---|---|
@@ -110,10 +110,10 @@ Second commit: the fix.
 | `test_text_is_the_runs_joined` | bold, plain, tab and inserted runs together | equals the joined run text |
 | `test_numbering_reads_a_tab_after_the_number` (`test_rule_skills.py`) | headings `1.<tab>First`, `3.<tab>Third` | one finding: "jumps from 1 to 3" |
 
-- [ ] **5. Run them.** Expected: all fail except the tab stop test, which guards against a careless fix.
-- [ ] **6. Fix `read_paragraph`.** Build `text` by joining `run.text` from the runs it already collects. Build each `inserted_text` item the same way, from the runs inside that `w:ins`. python-docx already turns tabs, breaks and hyphens into characters there. Do not search for `w:tab` directly, because tab stop settings use the same tag. Leave `deleted_text` alone: no new check reads it.
-- [ ] **7. Run the full suite.** Expected: all pass, including the sample text test with the **same** digest. If the digest differs, fix the parser, never the digest.
-- [ ] **8. Commit** `fix: keep tabs and line breaks in paragraph text`.
+- [x] **5. Run them.** Expected: all fail except the tab stop test, which guards against a careless fix.
+- [x] **6. Fix `read_paragraph`.** Build `text` by joining `run.text` from the runs it already collects. Build each `inserted_text` item the same way, from the runs inside that `w:ins`. python-docx already turns tabs, breaks and hyphens into characters there. Do not search for `w:tab` directly, because tab stop settings use the same tag. Leave `deleted_text` alone: no new check reads it.
+- [x] **7. Run the full suite.** Expected: all pass, including the sample text test with the **same** digest. If the digest differs, fix the parser, never the digest.
+- [x] **8. Commit** `fix: keep tabs and line breaks in paragraph text`.
 
 ### Task 2: The two choices
 
@@ -141,7 +141,7 @@ class CheckChoices(BaseModel):
 # storage.run_report: returns "choices", None for older runs
 ```
 
-- [ ] **1. Pin the evaluation first.** Add to `test_eval.py`. It must pass before and after this task.
+- [x] **1. Pin the evaluation first.** Add to `test_eval.py`. It must pass before and after this task.
 
 ```python
 def test_evaluation_still_uses_calibri_and_gives_the_saved_results():
@@ -153,7 +153,7 @@ def test_evaluation_still_uses_calibri_and_gives_the_saved_results():
     assert [d["findings"] for d in now["documents"]] == [d["findings"] for d in saved["documents"]]
 ```
 
-- [ ] **2. Write the failing tests.**
+- [x] **2. Write the failing tests.**
 
 | Test | Checks |
 |---|---|
@@ -161,9 +161,9 @@ def test_evaluation_still_uses_calibri_and_gives_the_saved_results():
 | `test_without_choices_the_config_font_is_used` | A Calibri 11 paragraph passes, and an Arial 10 paragraph is flagged |
 | `test_choices_are_saved_with_the_run` | `log.choices` and `run_report(...)["choices"]` hold both choices, or `None` when none were given |
 
-- [ ] **3. Run them.** Expected: the evaluation test passes and the new ones fail.
-- [ ] **4. Implement.** The `rules` node uses `choices.house_style()` when there are choices, otherwise `settings.house_style`. The database tables do not change: the run log is already stored as JSON.
-- [ ] **5. Run the full suite, then commit** `feat: add document type and font choices`.
+- [x] **3. Run them.** Expected: the evaluation test passes and the new ones fail.
+- [x] **4. Implement.** The `rules` node uses `choices.house_style()` when there are choices, otherwise `settings.house_style`. The database tables do not change: the run log is already stored as JSON.
+- [x] **5. Run the full suite, then commit** `feat: add document type and font choices`.
 
 ### Task 3: Check 1, non-breaking spaces
 
