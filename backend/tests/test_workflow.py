@@ -130,6 +130,19 @@ def test_new_checks_need_choices(new_doc, tmp_path, choices, expected):
     assert [f.quote for f in result.findings if f.skill == "non_breaking_spaces"] == expected
 
 
+@pytest.mark.parametrize("choices, expected", [
+    (CheckChoices(document_type="us", font="calibri_11"), ["ends. The"]),
+    (CheckChoices(document_type="european", font="calibri_11"), ["starts.  It"]),
+    (None, []),
+], ids=["us", "european", "no choices"])
+def test_document_type_decides_the_spacing_findings(new_doc, tmp_path, choices, expected):
+    new_doc.add_paragraph("One ends. The next starts.  It is short.")
+    path = tmp_path / "sample.docx"
+    new_doc.save(path)
+    result = check_document(str(path), Settings(), client=None, choices=choices)
+    assert [f.quote for f in result.findings if f.skill == "spacing"] == expected
+
+
 def test_bad_input_takes_the_short_branch(tmp_path):
     path = tmp_path / "notes.txt"
     path.write_text("hello")

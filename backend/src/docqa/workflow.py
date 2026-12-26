@@ -81,7 +81,7 @@ def build_workflow(settings: Settings, client: LLMClient | None,
     def rules(state: CheckState) -> dict:
         findings = run_rules(state["document"], style)
         if choices:
-            findings += run_checklist(state["document"])
+            findings += run_checklist(state["document"], choices.document_type)
         return {"rule_findings": findings}
 
     def llm_skills(state: CheckState) -> dict:

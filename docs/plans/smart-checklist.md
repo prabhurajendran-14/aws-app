@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 Spec: [../specs/smart-checklist.md](../specs/smart-checklist.md) (approved 26 December 2026)
-Status: Tasks 1 to 3 are built and approved, with the changes the owner asked for after Task 3. Task 5 waits for the owner's go-ahead.
+Status: Tasks 1 to 4 are built. The owner has approved Tasks 1 to 3. Task 5 waits for the owner's go-ahead.
 
 **Goal:** the user chooses a document type and a font, and the report shows missing non-breaking spaces (check 1) and wrong spacing (check 2).
 
@@ -332,22 +332,34 @@ Only `is_body` paragraphs are checked. Headings are not.
 
 **Order of decisions for each gap.** The first match wins.
 
-1. `keeps_together` is true: leave it to check 1.
+1. Nothing follows on the line: the end of the paragraph, a line break or a tab. Leave it.
 2. The gap contains a non-breaking space: leave it. Someone put it there on purpose.
-3. European: two or more spaces become one.
-4. US, after a protected full stop: leave it.
-5. US, after a sentence end with text following: exactly two spaces.
-6. US, anything else: two or more spaces become one.
+3. The gap already has a right number of spaces, from the table below: leave it.
+4. `keeps_together` is true: leave it to check 1.
+5. Otherwise suggest the right number of spaces.
 
-A **sentence end** is `.`, `:` or `?`, then any closing quote or bracket. A tab, a line break or the end of the paragraph is not "text following".
+A **sentence end** is `.`, `:` or `?`, then any closing quotes or brackets.
 
-A full stop is **protected** when any of these is true:
-- the word is in this list: `Mr Mrs Ms Dr Prof Sr Jr St Rev Hon Inc Ltd Co Corp Plc Bros etc vs cf approx est Jan Feb Mar Apr Jun Jul Aug Sep Sept Oct Nov Dec`
-- the word is in this list and a digit follows: `No Nos Art Arts Sec Secs Cl Para Paras p pp Vol Fig Ex Sch App`
-- it follows single letters, such as `S.`, `U.S.`, `e.g.` or `p.m.`
+| Gap | Right number of spaces |
+|---|---|
+| European, any gap | One |
+| US, not after `.`, `:` or `?` | One |
+| US, after a full stop that does not end a sentence | One |
+| US, could be read both ways | One or two. Three or more become one |
+| US, after any other sentence end | Two |
+
+A full stop **does not end a sentence** when:
+- it belongs to a number or letter that starts the line, such as `1.`, `2.1.`, `a.`, `iv.` or `(a).`
+- the word is always followed by more: `e.g i.e eg ie viz vs cf approx est tel Mr Mrs Ms Dr Messrs Prof Rev Hon`
+- the word is in this list, starts with a capital, and a digit follows: `No Nos Art Arts Sec Secs Cl Para Paras p pp Vol Fig Ex Sch App`
+- a small letter follows, and the word is a single letter (`J.`, `U.S.`, `p.m.`) or in this list: `Inc Ltd Co Corp Plc Pty Bros Dept Sr Jr St Ave al etc`, or a short month name
+
+It **could be read both ways** when:
+- a capital letter or digit follows a single letter or a word in the last list, as in `J. Smith`, `Schedule B. The fee` and `Acme Ltd. The Supplier`
+- a word in the `No` list is written in small letters before a digit, or comes before a letter, a Roman numeral or a blank, as in `App. B`, `Vol. II` and `No. [●]`
+- a small letter follows any other word, or follows a closing quote or bracket, as in `asked "Is it due?" and left`
 - it is part of an ellipsis
-- it belongs to a number or letter that starts the paragraph, such as `1.`, `2.1.`, `a.` or `iv.`
-- the next word starts with a small letter
+- it follows a possible list number, as in `Section 1. The Supplier` at the start of a line, or `as follows: 1. The Supplier`
 
 Decimals, times and web addresses contain no spaces, so they are never touched.
 
@@ -355,44 +367,46 @@ Decimals, times and web addresses contain no spaces, so they are never touched.
 
 | Text | US | European |
 |---|---|---|
-| `The fee is due.·The Supplier` | `due.··The` | no change |
-| `The fee is due.··The Supplier` | no change | `due.·The` |
-| `The fee is due.···The Supplier` | `due.··The` | `due.·The` |
-| `as follows:·the Supplier` | `follows:··the` | no change |
+| `It ends.·The next starts` | `ends.··The` | no change |
+| `It ends.··The next starts` | no change | `ends.·The` |
+| `It ends.···The next starts` | `ends.··The` | `ends.·The` |
+| `as follows:·the fee` | `follows:··the` | no change |
 | `Is it due?·The fee` | `due?··The` | no change |
-| `He said "stop."·The`, `(see below.)·The` | two spaces before `The` | no change |
+| `the "Fee."·The Supplier`, `(see below.)·The fee` | two spaces before `The` | no change |
 | `See Section°4.·The fee` | `4.··The` | no change |
 | `shall:·(a)°deliver` | `shall:··(a)°deliver` | no change |
 | `The···Supplier shall` | `The·Supplier` | `The·Supplier` |
-| `Acme Ltd.··The Supplier` | no change | `Ltd.·The` |
+| `e.g.··this`, `No.··5`, `U.S.··law`, `Acme Ltd.··shall`, `5 p.m.··on` | one space | one space |
+| `1.··The Supplier`, `2.1.··Fees`, `a.··Payment`, `iv.··Term` | one space | one space |
+| `Acme Ltd.··The Supplier`, `Schedule°B.··The fee` | no change | one space |
 
 | Should not change, either type | Why |
 |---|---|
-| `Dr.°Smith`, `Dr.·Smith` | Check 1 decides. It reports the second one |
-| `S.·Okafor`, `U.S.·Government` | Initials |
-| `e.g.·this`, `No.·5`, `5 p.m.·The meeting` | Abbreviations |
-| `Acme Ltd.·The Supplier` | Could be an abbreviation or a sentence end, so no guess |
-| `3.5 per cent at 10:30`, `https://example.com/a:b` | Decimal, time and web address |
-| `1.·The Supplier shall`, `2.1.·Fees`, `a.·Payment` | Paragraph number or letter, not a sentence |
-| `due.⇥The`, `due.` + line break + `The` | Not spaces. These were misread before Task 1 |
+| `Section··4`, `Dr.··Smith`, `30··business days` | Check 1 reports them |
+| `J.·Smith`, `Mr.·Smith`, `U.S.·law`, `U.S.·Government` | Initials and titles |
+| `e.g.·this`, `i.e.·that`, `No.·5`, `5 p.m.·on` | Abbreviations |
+| `Acme Ltd.·shall`, `Acme Ltd.·The Supplier` | An abbreviation, or could be one |
+| `4.2 per cent`, `10:30`, `https://example.com/a:b` | Decimal, time and web address |
+| `1.·The Supplier`, `2.1.·Fees`, `a.·Payment`, `iv.·Term` | Paragraph numbers |
+| `due.⇥The`, `due.` + line break + `The`, `It ends.··` | Tab, line break, end of paragraph |
 | `Stop!·Now` | The spec does not list exclamation marks |
 | `due.The` | No space to correct, and it could be a web address |
 | `due.°The` | Deliberate non-breaking space |
 
-- [ ] **1. Write the failing tests.** Parametrise both tables over both document types. Add:
+- [x] **1. Write the failing tests.** Parametrise both tables over both document types. Add:
 
 | Test | Checks |
 |---|---|
-| `test_us_and_european_give_different_results` | One document, two choices, different spacing findings |
-| `test_checks_never_suggest_the_same_gap` | For every example in Tasks 3 and 4, no position appears in both checks |
-| `test_applying_both_checks_leaves_nothing_to_fix` | After applying the edits from both checks to every example, both suggest nothing |
-| `test_edits_change_only_spaces` | For every example, the text without spaces is the same before and after |
-| `test_headings_are_not_checked` | A heading with a double space gives none |
-| `test_tracked_text` | Double spaces are found in inserted text, and ignored in deleted text |
-| `test_very_long_run_of_spaces_is_fast` | 100,000 spaces finish in under 2 seconds with both checks |
+| `test_document_type_decides_the_spacing_findings` (`test_workflow.py`) | One document, two choices, different findings. None without choices |
+| `test_non_breaking_check_wins` | `Section··4` and `Dr.··Smith` appear in check 1 only |
+| `test_checks_agree_on_every_example` | For every example in Tasks 3 and 4, as written and with every space doubled: no space is in both checks, only spaces change, and the corrected text has nothing left to fix |
+| `test_sentence_end_split_across_formatting_is_found`, `test_spaces_split_across_formatting_are_one_gap` | Bold and italic text on either side of the gap |
+| `test_headings_and_tables_are_not_checked_for_spacing` | Double spaces there give none |
+| `test_inserted_text_is_checked_and_deleted_text_is_not` | Tracked insertions and deletions |
+| `test_spacing_is_fast_on_a_very_long_paragraph` | 100,000 spaces, or 25,000 sentences, finish in under 2 seconds |
 
-- [ ] **2. Run them.** Expected: the new tests fail.
-- [ ] **3. Implement, run the full suite, then commit** `feat: check spacing for the chosen document type`.
+- [x] **2. Run them.** Expected: the new tests fail.
+- [x] **3. Implement, run the full suite, then commit** `feat: check spacing for the chosen document type`.
 
 ### Task 5: Ask for the choices on upload
 
@@ -418,7 +432,12 @@ Decimals, times and web addresses contain no spaces, so they are never touched.
 
 ## Known limits after this step
 
-- A sentence ending in an abbreviation or a single letter, such as `Schedule B. The fee`, is not corrected for US documents. Missing one is safer than a wrong suggestion.
+- A US sentence ending in a listed abbreviation or a single letter, such as `Schedule B. The fee`, is not corrected. For the same reason `signed by J.··Smith` is not reduced to one space in a US document. Missing one is safer than a wrong suggestion.
+- An abbreviation that is not listed, followed by a capital letter or a digit, is read as a sentence end in a US document. `Gen. Smith` gets a wrong suggestion of two spaces.
+- The colon rule also applies to labels in a US document, as in `By: ____` and `Present: R. Penhale`.
+- A mix of ordinary and non-breaking spaces is left alone, unless check 1 wants the gap to be non-breaking.
+- Two or more spaces used to indent the start of a paragraph become one.
+- `paragraph (2) applies` and `condition (1) is met` get no non-breaking space after the bracket. Inside a sentence, only letters and Roman numerals count as labels.
 - `the 5th day` and `the 1st time` are not changed. Only a plain number counts before a unit.
 - `under clause 5 days means` is suggested as `5°days`, because days after a number always count as a quantity.
 - The font finding still advises clearing direct formatting, which does not help when the Normal style itself has the wrong font. Changing the wording would change the saved evaluation findings, so it waits for step 3.
@@ -441,5 +460,6 @@ Given on 26 December 2026, before Task 3.
 
 ## Problems we hit
 
+- **Task 4:** trying the finished check on harder text showed that `the Supplier's. The fee` was missed, because the last `s` looked like an initial. It also gave wrong suggestions for `Vol. II`, `No. [●]` and `(a). The Supplier`. All now have tests.
 - **Task 3:** trying the finished check on harder text showed that `(a)(i) the Supplier` and `the Series A Preferred` were missed. Both now have tests. The second came from an exception in this plan that was too broad.
 - **Task 3:** a paragraph of 50,000 words took several seconds. Each rule now looks at the cheaper side of the gap first, which brings it to about a third of a second.

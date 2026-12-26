@@ -76,12 +76,14 @@ No change is suggested where the word is used normally, such as "this section ex
 
 These apply to body text only, not to headings.
 
-- **US:** two spaces after a full stop, colon or question mark that is followed by more text.
+- **US:** two spaces after a full stop, colon or question mark that is followed by more text. A closing quote or bracket may come in between, as in `the "Fee." The Supplier`.
 - **European, financial or marketing:** one space.
 - Any other run of two or more spaces becomes one.
-- Leave abbreviations, initials, decimals, times and web addresses alone.
-- A number or letter at the start of a paragraph, such as "1. The Supplier", "2.1. Fees" or "a. Payment", is not the end of a sentence. It never gets a second space.
-- If a space must also be non-breaking, the non-breaking rule wins. "Dr.°Smith" never gets a second space.
+- Abbreviations, initials, decimals, times and web addresses do not end a sentence, as in "e.g. this", "No. 5", "J. Smith", "Acme Ltd. shall", "10:30" and "4.2".
+- Some text can be read both ways in a US document, such as "Acme Ltd. The Supplier" or "Schedule B. The fee". One space and two spaces are both accepted there.
+- Tabs, line breaks and spaces at the end of a line or paragraph are left alone.
+- A number or letter at the start of a paragraph, such as "1. The Supplier", "2.1. Fees", "a. Payment" or "iv. Term", is not the end of a sentence. It never gets a second space.
+- If a space must also be non-breaking, the non-breaking rule wins. "Dr.°Smith" never gets a second space. The two checks never suggest a change to the same space.
 
 ### 5. Let the user approve fixes one by one or together
 

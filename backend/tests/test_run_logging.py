@@ -106,9 +106,10 @@ def test_new_checks_appear_in_the_run_log(settings):
     report, log = check_and_log(DOC, settings, client=None, choices=choices)
     found = [f for f in report.findings if f.skill == "non_breaking_spaces"]
     assert found and log.skills["non_breaking_spaces"].reported == len(found)
+    assert "spacing" in log.skills
 
     _, log = check_and_log(DOC, settings, client=None)
-    assert "non_breaking_spaces" not in log.skills  # it did not run, so it must not look clean
+    assert not {"non_breaking_spaces", "spacing"} & set(log.skills)  # not run, so must not look clean
 
 
 def test_same_wrong_fonts_are_grouped_with_a_count(new_doc, tmp_path, settings):
