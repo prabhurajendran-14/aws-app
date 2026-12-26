@@ -82,6 +82,7 @@ export type DecisionRequest = {
   action: Action
   finding_ids: number[]
   reviewer: string
+  text?: string // the typed text, for "replace" only
 }
 
 /** The parts of the report that a review does not have. */

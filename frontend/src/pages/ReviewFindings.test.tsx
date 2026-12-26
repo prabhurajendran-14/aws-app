@@ -1,77 +1,11 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 import App from '../App'
-import { apiAnswers, madeUpCheck, madeUpFinding, madeUpReview, REPORT } from '../test-api'
-import type { Decision, Report, Review, ReviewFinding, TextChange } from '../types/api'
-
-const NB = '\u00a0'
-const user = userEvent.setup()
-const FLAG = { kind: 'flag', after: null, actions: ['correct_in_word', 'not_a_problem'] } as const
-
-const spacing = madeUpFinding()
-const date = madeUpFinding({
-  id: 2, skill: 'non_breaking_spaces', paragraph_index: 1, quote: '5 January', after: `5${NB}January`,
-  issue: 'These words can be split over two lines.', suggested_fix: 'Use a non-breaking space.',
-  start: 8, end: 9, highlight_start: 7, highlight_end: 16,
-})
-const term = madeUpFinding({
-  id: 3, skill: 'defined_terms', paragraph_index: 1, quote: 'the Provider', issue: 'This term is not defined.',
-  suggested_fix: 'Use Supplier.', start: 17, end: 29, highlight_start: 17, highlight_end: 29, ...FLAG,
-  actions: ['replace', 'correct_in_word', 'not_a_problem'],
-})
-const REVIEW = madeUpReview({
-  blocks: [
-    { type: 'paragraph', index: 0, text: 'Paid. Next. Then rest.', heading_level: null },
-    { type: 'paragraph', index: 1, text: 'Due on 5 January the Provider pays.', heading_level: null },
-  ],
-  checks: [
-    madeUpCheck({ skill: 'non_breaking_spaces', name: 'Non-breaking spaces' }),
-    madeUpCheck(),
-    madeUpCheck({ skill: 'placeholders', name: 'Placeholders', status: 'passed', total: 0, left: 0 }),
-    madeUpCheck({ skill: 'font_and_size', name: 'Font and size', status: 'passed', total: 0, left: 0 }),
-    madeUpCheck({ skill: 'defined_terms', name: 'Defined terms', by_ai: true, status: 'needs_you' }),
-  ],
-  findings: [spacing, date, term],
-})
-const by = (action: Decision['action']): Decision => ({ action, text: null, reviewer: 'Asha Example', at: '' })
-
-/** What the API says is in the text after accepting. */
-const CHANGES: Record<number, TextChange[]> = {
-  1: [{ start: 5, end: 6, text: '  ' }],
-  2: [{ start: 8, end: 9, text: NB }],
-}
-
-/** The same review after a decision on one finding, as the API would send it. */
-function decided(review: Review, id: number, action: Decision['action'], more: Partial<ReviewFinding> = {}): Review {
-  const changes = action === 'accept' ? CHANGES[id] ?? [] : []
-  return { ...review, findings: review.findings.map((finding) =>
-    finding.id === id ? { ...finding, actions: ['undo'], decision: by(action), changes, ...more } : finding) }
-}
-
-function start(review: Review, report: Partial<Report> = {}, decisions?: () => Response | Promise<Response>) {
-  const fetch = apiAnswers({
-    '/runs/run-1/review': () => Response.json(review),
-    '/runs/run-1': () => Response.json({ ...REPORT, ...report }),
-    ...(decisions && { '/runs/run-1/decisions': decisions }),
-  })
-  render(<App />)
-  return fetch
-}
-
-async function open(...options: Parameters<typeof start>) {
-  const fetch = start(...options)
-  await screen.findByRole('article')
-  return fetch
-}
-
-const paper = () => screen.getByRole('article')
-const highlight = (name: string | RegExp) => within(paper()).getByRole('button', { name })
-const item = () => screen.getByRole('region', { name: 'Selected item' })
-const itemButtons = () => within(item()).getAllByRole('button').map((button) => button.textContent)
-const press = (name: string) => user.click(within(item()).getByRole('button', { name }))
-const sent = (fetch: Awaited<ReturnType<typeof open>>) => fetch.mock.calls
-  .filter(([address]) => address === '/runs/run-1/decisions').map(([, options]) => JSON.parse(options?.body as string))
+import { apiAnswers, madeUpCheck, madeUpFinding, REPORT } from '../test-api'
+import {
+  user, FLAG, FONT, spacing, date, term, REVIEW, by, decided, open, paper, highlight, item, itemButtons,
+  press, sent,
+} from '../test-review'
 
 beforeEach(() => {
   window.location.hash = '#/review/run-1'
@@ -127,11 +61,6 @@ test('undo shows the text and the highlight as they were before', async () => {
   await within(item()).findByRole('button', { name: 'Accept' })
   expect(lines()[1]).toBe('Due on 5·January the Provider pays.')
   expect(highlight('Non-breaking spaces, fix: 5 January').className).toContain('bg-fix')
-})
-
-const FONT = madeUpFinding({
-  id: 9, skill: 'font_and_size', quote: 'Paid. Next. Then rest.', after: 'Paid. Next. Then rest.',
-  start: 0, end: 22, highlight_start: 0, highlight_end: 22,
 })
 
 const line = () => highlight(/^Font and size/)
@@ -308,7 +237,7 @@ test.each([
   [['accept', 'reject'], ['Accept', 'Reject']],
   [['reject'], ['Reject']],
   [['correct_in_word', 'not_a_problem'], ['Correct in Word', 'Not a problem']],
-  [['replace', 'correct_in_word', 'not_a_problem'], ['Correct in Word', 'Not a problem']], // typing comes later
+  [['replace', 'correct_in_word', 'not_a_problem'], ['Change text', 'Correct in Word', 'Not a problem']],
 ] as const)('the buttons for %s', async (actions, names) => {
   await open({ ...REVIEW, findings: [{ ...spacing, actions: [...actions] }] })
   expect(itemButtons()).toEqual([...names, 'Previous', 'Next'])

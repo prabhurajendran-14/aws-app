@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest'
-import { ApiError, checkDocument, decide, getReport, getReview } from './client'
+import { ApiError, checkDocument, decide, getReport, getReview, previewReplacement } from './client'
 
 const file = new File(['made up'], 'letter.docx')
 
@@ -48,6 +48,15 @@ test('a decision is sent as it is, once, and gives the whole review', async () =
   expect(options?.method).toBe('POST')
   expect(new Headers(options?.headers).get('Content-Type')).toBe('application/json')
   expect(JSON.parse(options?.body as string)).toEqual(request)
+})
+
+test('a preview sends the typed text and gives the final text', async () => {
+  const fetch = serverAnswers({ final_text: 'the Supplier' })
+  expect(await previewReplacement('run-1', 3, 'the  Supplier')).toBe('the Supplier')
+  const [address, options] = fetch.mock.calls[0]
+  expect(address).toBe('/runs/run-1/preview')
+  expect(options?.method).toBe('POST')
+  expect(JSON.parse(options?.body as string)).toEqual({ finding_id: 3, text: 'the  Supplier' })
 })
 
 test('the report of a run', async () => {

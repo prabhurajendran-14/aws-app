@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task, in one session without subagents. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 Spec: [../specs/smart-checklist.md](../specs/smart-checklist.md), sections 1, 5, 6, 9 and 10. Screens: [../design/screens/](../design/screens/README.md).
-Status: Tasks 1 and 2 are built, 26 December 2026. Tasks 3 and 4 follow one at a time.
+Status: Tasks 1 to 3 are built, 26 December 2026. The owner still has to try Task 3 with a real API key. Task 4 follows.
 
 **Goal:** a person can upload a Word document, review every finding and download the corrected copy, in a React page.
 
@@ -203,19 +203,19 @@ Inputs the request implies but does not mention. Each has a test in the task sho
 **Try it:** press "Accept all fixes", untick one check, confirm, then undo everything. **The owner then tries one made-up document with a real API key**, to type a replacement for a party name. The tests use the fake AI.
 
 **Files:** create `AllFixes`, `ChangeText`; extend `SelectedItem`, `ReviewPage` and `client.ts`.
-**Produces:** `AllFixes({ review, busy, error, failedIds, onAccept(ids), onUndo(ids) })`; `ChangeText({ finding, onPreview(text), onConfirm(text) })`.
+**Produces:** `AllFixes({ checks, findings, saving, onSend(action, ids) })`; `ChangeText({ words, saving, onPreview(text), onConfirm(text) })`.
 
-- [ ] **1. Test, then write "Accept all fixes"** in the panel, as in `Review.dc.html`:
+- [x] **1. Test, then write "Accept all fixes"** in the panel, as in `Review.dc.html`:
   - offered only when a finding has "accept" in `actions`; flags are never in the list or in the request
   - "Which fixes should we make?" gives a tick and a number per check; the fixes of an unticked check are not sent
   - one request with all the IDs. If it is refused, the panel stays open with the message, and names the checks of the `findingIds`
   - Cancel and Escape close it, and the focus returns to the button that opened it
-- [ ] **2. Test, then write "Undo everything":** asks first, with the same ticks per check, and sends every ticked finding that offers "undo". That includes rejections, typed text and marked flags.
-- [ ] **3. Test, then write `ChangeText`**, shown only when `actions` has "replace":
+- [x] **2. Test, then write "Undo everything":** asks first, with the same ticks per check, and sends every ticked finding that offers "undo". That includes rejections, typed text and marked flags.
+- [x] **3. Test, then write `ChangeText`**, shown only when `actions` has "replace":
   - "Change text" calls the preview and shows the final text, and "Confirm" appears only then
   - changing the text removes the preview and "Confirm", and a late answer for older text is ignored
   - Confirm sends the typed text, and the API's message for an empty or too long text is shown under the box
-- [ ] **4. Run the checks and commit:** `feat: accept all, undo everything and typed replacements`
+- [x] **4. Run the checks and commit:** `feat: accept all, undo everything and typed replacements`
 
 ### Task 4: Download, and one address for everything
 
@@ -250,5 +250,8 @@ Inputs the request implies but does not mention. Each has a test in the task sho
 
 ## Problems we hit
 
+- **"Accept all" with 1,200 fixes** (400 paragraphs, each with a wrong font and two wrong spaces) takes about 2.5 to 3 seconds in the browser: 2 or more on the server, which tries every fix alone and then together, and 0.1 to 0.4 on the page. On a busy computer it took up to 8.
+- `uvicorn --reload` reads every Python file under `backend/` again and again, `.venv` included, and used half a processor core. With `--reload-dir src` it used under 1%.
+- The last safety check compares findings by their wording. Documents checked earlier have "11.0 pt", so the comparison accepts both forms. Without that, their downloads would have been blocked.
 - Vite allows one development server for each project. To check a change while the owner's is running, serve the built page from a temporary FastAPI on another port.
 - The screens were not in the repository when the first draft was written. They arrived the same day and changed the Review panel, not the tasks.

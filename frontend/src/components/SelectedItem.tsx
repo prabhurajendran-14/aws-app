@@ -1,5 +1,6 @@
 import type { FormEvent, ReactNode, Ref } from 'react'
 import type { Action, CheckState, Decision, ReviewFinding } from '../types/api'
+import { ChangeText } from './ChangeText'
 import { Message } from './Message'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
@@ -58,14 +59,15 @@ type Props = {
   saving: boolean
   problem: string
   titleRef: Ref<HTMLHeadingElement>
-  onAct: (action: Action) => void
+  onAct: (action: Action, text?: string) => void
+  onPreview: (text: string) => Promise<string>
   onName: (name: string) => void
   onMove: (steps: 1 | -1) => void
 }
 
 /** What was found, and the actions that the API offers for it. */
 export function SelectedItem(props: Props) {
-  const { finding, check, others, reviewer, saving, problem, titleRef, onAct, onName, onMove } = props
+  const { finding, check, others, reviewer, saving, problem, titleRef, onAct, onPreview, onName, onMove } = props
   const { actions, after, decision, kind, quote } = finding
 
   let choices: ReactNode
@@ -89,17 +91,26 @@ export function SelectedItem(props: Props) {
       </div>
     )
   } else {
+    const canType = actions.includes('replace')
     choices = (
-      <div className="flex flex-wrap gap-2.5">
-        {BUTTONS.filter(({ action }) => actions.includes(action)).map(({ action, name, main }) => (
-          <Button
-            key={action} type="button" variant={main ? 'default' : 'outline'} className="flex-auto"
-            disabled={saving} onClick={() => onAct(action)}
-          >
-            {name}
-          </Button>
+      <>
+        {canType && (
+          <ChangeText
+            key={finding.id} words={quote} saving={saving} onPreview={onPreview}
+            onConfirm={(text) => onAct('replace', text)}
+          />
+        )}
+        <div className="flex flex-wrap gap-2.5">
+          {BUTTONS.filter(({ action }) => actions.includes(action)).map(({ action, name, main }) => (
+            <Button
+              key={action} type="button" variant={main && !canType ? 'default' : 'outline'} className="flex-auto"
+              disabled={saving} onClick={() => onAct(action)}
+            >
+              {name}
+            </Button>
         ))}
-      </div>
+        </div>
+      </>
     )
   }
 

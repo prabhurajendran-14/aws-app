@@ -51,6 +51,9 @@ export async function checkDocument(file: File, documentType: DocumentType, font
 }
 
 const run = (runId: string) => `/runs/${encodeURIComponent(runId)}`
+const sending = (body: object): RequestInit => ({
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+})
 
 export function getReview(runId: string): Promise<Review> {
   return request(`${run(runId)}/review`, LIMIT)
@@ -62,7 +65,12 @@ export function getReport(runId: string): Promise<Report> {
 
 /** Saves one action for all the findings, or for none of them, and gives the whole review as it is now. */
 export function decide(runId: string, decision: DecisionRequest): Promise<Review> {
-  return request(`${run(runId)}/decisions`, LIMIT, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(decision),
-  })
+  return request(`${run(runId)}/decisions`, LIMIT, sending(decision))
+}
+
+/** The final text of a typed replacement, with the right spaces. Nothing is saved. */
+export async function previewReplacement(runId: string, findingId: number, text: string): Promise<string> {
+  const body = { finding_id: findingId, text }
+  const answer = await request<{ final_text: string }>(`${run(runId)}/preview`, LIMIT, sending(body))
+  return answer.final_text
 }

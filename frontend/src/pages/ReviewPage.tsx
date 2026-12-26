@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { decide, getReport, getReview, type ApiError } from '../api/client'
+import { decide, getReport, getReview, previewReplacement, type ApiError } from '../api/client'
+import { AllFixes } from '../components/AllFixes'
 import { Checklist } from '../components/Checklist'
 import { Message } from '../components/Message'
 import { Paper } from '../components/Paper'
@@ -79,21 +80,28 @@ function OpenReview({ first, report }: { first: Review; report: Report }) {
     select(findings[(at + steps + findings.length) % findings.length])
   }
 
-  async function act(action: Action) {
-    if (selectedId === undefined) return
+  /** Saves a decision and shows the review that the API answers with. Gives the error if it was not saved. */
+  async function send(action: Action, finding_ids: number[], text?: string): Promise<ApiError | null> {
     setSaving(true)
-    setProblem('')
     try {
-      setReview(await decide(review.run_id, { action, finding_ids: [selectedId], reviewer }))
-      focusItem()
+      setReview(await decide(review.run_id, { action, finding_ids, reviewer, text }))
+      return null
     } catch (error) {
-      const { message, status } = error as ApiError
-      setProblem(message)
-      if (status === 409) { // the page was out of date; if this fails too, the first message is enough
+      if ((error as ApiError).status === 409) { // the page was out of date; if this fails too, the first error is enough
         await getReview(review.run_id).then(setReview, () => {})
       }
+      return error as ApiError
+    } finally {
+      setSaving(false)
     }
-    setSaving(false)
+  }
+
+  async function act(action: Action, text?: string) {
+    if (selectedId === undefined) return
+    setProblem('')
+    const error = await send(action, [selectedId], text)
+    if (error) setProblem(error.message)
+    else focusItem()
   }
 
   function saveName(name: string) {
@@ -162,14 +170,16 @@ function OpenReview({ first, report }: { first: Review; report: Report }) {
         {selected && (
           <aside
             aria-label="Decide"
-            className="sticky bottom-0 max-h-[50vh] overflow-y-auto border-t-2 border-edge-light bg-white px-5.5 pt-5 pb-6 min-[1030px]:top-0 min-[1030px]:bottom-auto min-[1030px]:max-h-screen min-[1030px]:self-start min-[1030px]:border-t-0 min-[1030px]:pt-6 min-[1030px]:pb-8"
+            className="sticky bottom-0 flex max-h-[50vh] flex-col gap-7 overflow-y-auto border-t-2 border-edge-light bg-white px-5.5 pt-5 pb-6 min-[1030px]:top-0 min-[1030px]:bottom-auto min-[1030px]:max-h-screen min-[1030px]:self-start min-[1030px]:border-t-0 min-[1030px]:pt-6 min-[1030px]:pb-8"
           >
             <SelectedItem
               finding={selected} check={review.checks.find((check) => check.skill === selected.skill)}
               others={sameFont ? sameFont.findings.length - 1 : 0}
               reviewer={reviewer} saving={saving} problem={problem} titleRef={itemTitle}
               onAct={act} onName={saveName} onMove={move}
+              onPreview={(text) => previewReplacement(review.run_id, selected.id, text)}
             />
+            {reviewer && <AllFixes checks={review.checks} findings={findings} saving={saving} onSend={send} />}
           </aside>
         )}
       </div>
