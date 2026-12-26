@@ -6,6 +6,7 @@ import pytest
 from docqa import storage
 from docqa.config import LLMSettings, Settings, Storage
 from docqa.llm_client import FakeBackend, LLMClient, LLMResponse, ToolCall, TransientLLMError
+from docqa.models import CheckChoices
 from docqa.run_logging import check_and_log
 
 DOC = "data/synthetic/dev/engagement_letter_19.docx"  # fake heading (14), tracked change (18)
@@ -86,3 +87,14 @@ def test_rejected_input_is_logged_too(settings, tmp_path):
     conn = storage.connect(settings.storage.database())
     assert storage.list_runs(conn)[0]["status"] == "rejected_input"
     conn.close()
+
+
+@pytest.mark.parametrize("choices", [CheckChoices(document_type="european", font="arial_10"), None],
+                         ids=["chosen", "none"])
+def test_choices_are_saved_with_the_run(settings, choices):
+    _, log = check_and_log(DOC, settings, client=None, choices=choices)
+    assert log.choices == choices
+    conn = storage.connect(settings.storage.database())
+    saved = storage.run_report(conn, log.run_id)["choices"]
+    conn.close()
+    assert saved == ({"document_type": "european", "font": "arial_10"} if choices else None)

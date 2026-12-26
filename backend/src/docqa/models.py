@@ -84,6 +84,32 @@ class FindingsReport(BaseModel):
     findings: list[LLMFinding]
 
 
+class HouseStyle(BaseModel):
+    """The house style documents are checked against."""
+
+    body_font: str = "Calibri"
+    body_size: float = 11.0
+
+
+DocumentType = Literal["us", "european"]  # european covers European, financial and marketing
+FontChoice = Literal["arial_10", "times_new_roman_12"]
+
+FONT_STYLES: dict[FontChoice, HouseStyle] = {
+    "arial_10": HouseStyle(body_font="Arial", body_size=10),
+    "times_new_roman_12": HouseStyle(body_font="Times New Roman", body_size=12),
+}
+
+
+class CheckChoices(BaseModel):
+    """The two answers the user gives before a check."""
+
+    document_type: DocumentType
+    font: FontChoice
+
+    def house_style(self) -> HouseStyle:
+        return FONT_STYLES[self.font]
+
+
 class SkillStats(BaseModel):
     """What one skill did in one run."""
 
@@ -124,6 +150,7 @@ class RunLog(BaseModel):
     word_count: int | None = None
     model: str | None = None  # None for a rules-only run
     prompt_versions: dict[str, str] = {}
+    choices: CheckChoices | None = None  # None when the config.yaml style was used
     confidence_threshold: float
     discard_below: float
     latency_seconds: float  # whole run, wall clock
@@ -132,10 +159,3 @@ class RunLog(BaseModel):
     errors: list[dict] = []  # API errors that were retried: skill, kind, attempt
     trace_id: str | None = None   # Langfuse trace for this run, when tracing is on
     trace_url: str | None = None
-
-
-class HouseStyle(BaseModel):
-    """The house style documents are checked against."""
-
-    body_font: str = "Calibri"
-    body_size: float = 11.0

@@ -1,8 +1,10 @@
 """Workflow tests: routing, the bad-input branch and human review. Fake LLM only."""
 import pytest
+from docx.shared import Pt
 
 from docqa.config import LLMSettings, Routing, Settings
 from docqa.llm_client import FakeBackend, LLMClient, LLMResponse, ToolCall, TransientLLMError
+from docqa.models import CheckChoices
 from docqa.workflow import apply_review, build_workflow, check_document
 
 # engagement_letter_19 has a fake heading (paragraph 14) and a tracked change (paragraph 18).
@@ -71,6 +73,37 @@ def test_rule_finding_survives_a_tab_or_line_break(new_doc, tmp_path, text):
     result = check_document(str(path), Settings(), client=None)
     assert [(f.skill, f.quote) for f in result.findings] == [("font_and_size", text)]
     assert result.blocked == []
+
+
+def font_findings(document, tmp_path, font, size, choices=None):
+    """Quotes the font rule reports for one paragraph in the given font."""
+    run = document.add_paragraph().add_run("The fee is due.")
+    run.font.name, run.font.size = font, Pt(size)
+    path = tmp_path / "sample.docx"
+    document.save(path)
+    result = check_document(str(path), Settings(), client=None, choices=choices)
+    return [f.quote for f in result.findings if f.skill == "font_and_size"]
+
+
+@pytest.mark.parametrize("font, size, matching, other", [
+    ("Arial", 10, "arial_10", "times_new_roman_12"),
+    ("Times New Roman", 12, "times_new_roman_12", "arial_10"),
+])
+def test_font_choice_sets_the_expected_font(new_doc, tmp_path, font, size, matching, other):
+    def found(choice):
+        choices = CheckChoices(document_type="us", font=choice)
+        return font_findings(new_doc, tmp_path, font, size, choices)
+
+    assert found(matching) == []
+    assert found(other) == ["The fee is due."] * 2  # each call adds one paragraph
+
+
+@pytest.mark.parametrize("font, size, expected", [
+    ("Calibri", 11, []),
+    ("Arial", 10, ["The fee is due."]),
+])
+def test_without_choices_the_config_font_is_used(new_doc, tmp_path, font, size, expected):
+    assert font_findings(new_doc, tmp_path, font, size) == expected
 
 
 def test_bad_input_takes_the_short_branch(tmp_path):
