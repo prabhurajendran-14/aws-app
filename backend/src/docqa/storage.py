@@ -18,6 +18,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from docqa.display import group_font_findings
 from docqa.models import RunLog
 
 if TYPE_CHECKING:
@@ -142,6 +143,8 @@ def run_report(conn: sqlite3.Connection, run_id: str) -> dict | None:
         return None
     findings = get_findings(conn, run_id)
     log = json.loads(run["data"])
+    report = [f for f in findings if f["route"] == "reported"
+              or (f["route"] == "queued" and f["accepted"] == 1)]
     return {
         "run_id": run_id,
         "document": run["document"],
@@ -150,8 +153,8 @@ def run_report(conn: sqlite3.Connection, run_id: str) -> dict | None:
         "error": log.get("error"),
         "choices": log.get("choices"),  # None for runs saved before choices existed
         "failed_skills": {name: s["failed"] for name, s in log["skills"].items() if s["failed"]},
-        "report": [f for f in findings if f["route"] == "reported"
-                   or (f["route"] == "queued" and f["accepted"] == 1)],
+        "report": report,
+        "font_groups": group_font_findings(report),  # the font findings again, grouped for display
         "pending_review": [f for f in findings if f["route"] == "queued" and f["accepted"] is None],
         "rejected_by_reviewer": [f for f in findings if f["route"] == "queued" and f["accepted"] == 0],
         "dismissed": [f for f in findings if f["route"] == "dismissed"],

@@ -92,11 +92,12 @@ class HouseStyle(BaseModel):
 
 
 DocumentType = Literal["us", "european"]  # european covers European, financial and marketing
-FontChoice = Literal["arial_10", "times_new_roman_12"]
+FontChoice = Literal["arial_10", "times_new_roman_12", "calibri_11"]
 
 FONT_STYLES: dict[FontChoice, HouseStyle] = {
     "arial_10": HouseStyle(body_font="Arial", body_size=10),
     "times_new_roman_12": HouseStyle(body_font="Times New Roman", body_size=12),
+    "calibri_11": HouseStyle(body_font="Calibri", body_size=11),
 }
 
 

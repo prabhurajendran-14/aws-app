@@ -2,6 +2,7 @@
 import json
 
 import pytest
+from docx.shared import Pt
 
 from docqa import storage
 from docqa.config import LLMSettings, Settings, Storage
@@ -108,3 +109,34 @@ def test_new_checks_appear_in_the_run_log(settings):
 
     _, log = check_and_log(DOC, settings, client=None)
     assert "non_breaking_spaces" not in log.skills  # it did not run, so it must not look clean
+
+
+def test_same_wrong_fonts_are_grouped_with_a_count(new_doc, tmp_path, settings):
+    for text, font, size in [("One.", "Arial", 10), ("Two.", "Georgia", 11), ("Three.", "Arial", 10),
+                             ("Four.", "Arial", 12), ("Five.", "Calibri", 11)]:
+        run = new_doc.add_paragraph().add_run(text)
+        run.font.name, run.font.size = font, Pt(size)
+    path = tmp_path / "fonts.docx"
+    new_doc.save(path)
+    choices = CheckChoices(document_type="us", font="calibri_11")
+    _, log = check_and_log(path, settings, client=None, choices=choices)
+
+    conn = storage.connect(settings.storage.database())
+    saved = storage.run_report(conn, log.run_id)
+    conn.close()
+    groups = saved["font_groups"]
+    assert [g["summary"] for g in groups] == [
+        "2 paragraphs: Body text is in Arial 10.0 pt; house style is Calibri 11 pt.",
+        "1 paragraph: Body text is in Georgia 11.0 pt; house style is Calibri 11 pt.",
+        "1 paragraph: Body text is in Arial 12.0 pt; house style is Calibri 11 pt.",
+    ]
+    assert [g["count"] for g in groups] == [2, 1, 1]
+    assert [[f["quote"] for f in g["findings"]] for g in groups] == [["One.", "Three."], ["Two."], ["Four."]]
+    assert len(saved["report"]) == 4  # the separate findings are all still there
+
+
+def test_no_font_findings_means_no_groups(settings):
+    _, log = check_and_log(DOC, settings, client=None)
+    conn = storage.connect(settings.storage.database())
+    assert storage.run_report(conn, log.run_id)["font_groups"] == []
+    conn.close()

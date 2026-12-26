@@ -88,6 +88,7 @@ def font_findings(document, tmp_path, font, size, choices=None):
 @pytest.mark.parametrize("font, size, matching, other", [
     ("Arial", 10, "arial_10", "times_new_roman_12"),
     ("Times New Roman", 12, "times_new_roman_12", "arial_10"),
+    ("Calibri", 11, "calibri_11", "arial_10"),
 ])
 def test_font_choice_sets_the_expected_font(new_doc, tmp_path, font, size, matching, other):
     def found(choice):
@@ -96,6 +97,17 @@ def test_font_choice_sets_the_expected_font(new_doc, tmp_path, font, size, match
 
     assert found(matching) == []
     assert found(other) == ["The fee is due."] * 2  # each call adds one paragraph
+
+
+@pytest.mark.parametrize("choice", ["arial_10", "times_new_roman_12", "calibri_11"])
+def test_document_in_any_other_font_is_accepted(new_doc, tmp_path, choice):
+    new_doc.add_paragraph().add_run("The fee is due.").font.name = "Georgia"
+    path = tmp_path / "sample.docx"
+    new_doc.save(path)
+    result = check_document(str(path), Settings(), client=None,
+                            choices=CheckChoices(document_type="us", font=choice))
+    assert result.status == "final" and result.error is None
+    assert [f.skill for f in result.findings] == ["font_and_size"]
 
 
 @pytest.mark.parametrize("font, size, expected", [

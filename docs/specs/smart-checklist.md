@@ -14,7 +14,11 @@ Document teams check formatting by hand against a list. The right rule often dep
 | Choice | Options |
 |---|---|
 | Document type | US, or European / financial / marketing |
-| Font | Arial 10 pt, or Times New Roman 12 pt |
+| Font | Arial 10 pt, Times New Roman 12 pt, or Calibri 11 pt |
+
+The user picks one font, and the document is checked against that one only. A document in any other font is still accepted, and its text is reported as the wrong font.
+
+Findings with the same wrong font and size are shown as one line with a count, with the separate findings underneath.
 
 ### 2. Run the checklist on the body text
 

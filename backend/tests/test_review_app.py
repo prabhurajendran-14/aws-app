@@ -9,6 +9,7 @@ from docqa import config, storage
 from docqa.config import LLMSettings, Settings, Storage
 from docqa.display import highlight
 from docqa.llm_client import FakeBackend, LLMClient, LLMResponse, ToolCall
+from docqa.models import CheckChoices
 from docqa.run_logging import check_and_log
 
 APP = str(Path(__file__).resolve().parents[1] / "app" / "review_app.py")
@@ -67,6 +68,24 @@ def test_review_queue_accept_finalises_run(db):
     conn = storage.connect(db_path)
     assert storage.run_report(conn, run_id)["status"] == "final"
     conn.close()
+
+
+def test_report_shows_wrong_fonts_as_one_line_with_the_findings_underneath(db):
+    db_path, _ = db
+    settings = Settings(storage=Storage(db_path=str(db_path), log_dir=str(db_path.parent / "logs")))
+    choices = CheckChoices(document_type="us", font="arial_10")
+    report, log = check_and_log(DOC, settings, client=None, choices=choices)
+    fonts = [f for f in report.findings if f.skill == "font_and_size"]
+    assert len(fonts) > 1
+
+    at = AppTest.from_file(APP, default_timeout=30)
+    at.session_state["last_run"] = log.run_id
+    at.run()
+    assert not at.exception
+    [line] = at.expander
+    assert line.label.startswith(f"{len(fonts)} paragraphs: Body text is in Calibri 11.0 pt")
+    assert sum("**font_and_size**" in m.value for m in line.markdown) == len(fonts)
+    assert sum("**font_and_size**" in m.value for m in at.main.markdown) == len(fonts)  # not listed twice
 
 
 def test_metrics_page_shows_numbers(db):

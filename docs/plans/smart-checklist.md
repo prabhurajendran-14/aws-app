@@ -20,7 +20,7 @@ Status: Tasks 1 to 3 are built. Tasks 4 and 5 wait for the owner's go-ahead.
 | Font check uses the chosen font | Font as a fix (step 3) |
 | Tab and line break fix in the parser | Pass / To fix / Needs a person results, and any front end |
 
-Until the React page exists, the choices are tried through the form at `/docs`. The Streamlit app and `check_one.py` stay as they are, with Calibri 11 and without the new checks.
+Until the React page exists, the choices are tried through the form at `/docs`. The Streamlit app and `check_one.py` do not ask for the choices. They use Calibri 11 and leave out the new checks.
 
 ## Facts measured before planning
 
@@ -62,7 +62,7 @@ Inputs the spec implies but does not mention. Each has a test in the task shown.
 
 1. The evaluation font stays in `config.yaml` as Calibri 11 pt, read through `settings.house_style`. Neither file changes.
 2. The user's choices travel separately, as an optional `choices` argument that defaults to `None`. `run_eval.py` never passes it.
-3. With `choices=None`, only the five existing rules run, using `settings.house_style`.
+3. With `choices=None`, only the five existing rules run, using `settings.house_style`. This is separate from the user picking Calibri 11, which also runs the new checks.
 4. The new checks are listed in `CHECKLIST_SKILLS`, not `RULE_SKILLS`. The evaluation builds its tables from `RULE_SKILLS`, so it gains no rows.
 5. Task 1 proves the parsed text is unchanged. The prompts are built from that text, so the AI checks receive the same input. They are not re-run, because that costs money.
 
@@ -126,12 +126,12 @@ Second commit: the fix.
 ```python
 # models.py
 DocumentType = Literal["us", "european"]          # european = European, financial or marketing
-FontChoice = Literal["arial_10", "times_new_roman_12"]
+FontChoice = Literal["arial_10", "times_new_roman_12", "calibri_11"]   # calibri_11 added after Task 3
 
 class CheckChoices(BaseModel):
     document_type: DocumentType
     font: FontChoice
-    def house_style(self) -> HouseStyle: ...      # Arial 10.0, or Times New Roman 12.0
+    def house_style(self) -> HouseStyle: ...      # Arial 10, Times New Roman 12 or Calibri 11
 
 # RunLog gains:  choices: CheckChoices | None = None
 # workflow.py:   build_workflow(settings, client, choices: CheckChoices | None = None)
@@ -286,6 +286,17 @@ def run_checklist(doc: Document) -> list[Finding]                 # Task 4 adds 
 - [x] **4. Run the full suite.** Expected: all pass. The evaluation test and `test_every_rule_quote_is_in_its_paragraph` pass unedited.
 - [x] **5. Commit** `feat: suggest non-breaking spaces`.
 
+### After Task 3: Calibri and grouped font findings
+
+Asked for by the owner on 26 December 2026.
+
+**Files:** `models.py`, `display.py`, `storage.py`, `app/review_app.py`, with tests in `test_workflow.py`, `test_run_logging.py` and `test_review_app.py`.
+
+- [x] **1. Third font.** `calibri_11` works like the other two. A document in a font that is not on the list is checked and accepted, not refused.
+- [x] **2. Grouping.** `storage.run_report` returns `font_groups`, a list of `summary`, `count` and `findings`. One group covers one wrong font and size, for example "12 paragraphs: Body text is in Arial 10.0 pt; house style is Calibri 11 pt." The separate findings also stay in `report`, unchanged. The Streamlit report shows each group as one line that opens.
+
+The grouping happens when a report is read, not when a document is checked. `Finding` and the evaluation are not affected.
+
 ### Task 4: Check 2, spacing
 
 **Files**
@@ -383,11 +394,11 @@ Decimals, times and web addresses contain no spaces, so they are never touched.
 
 | Test | Checks |
 |---|---|
-| `test_upload_needs_both_choices` | Either one missing, or `font=calibri`: 422, and `GET /runs` is empty |
+| `test_upload_needs_both_choices` | Either one missing, or `font=georgia_11`: 422, and `GET /runs` is empty |
 | `test_choices_are_returned` | They appear in the response and in `GET /runs/{id}` |
 | `test_document_type_changes_the_spacing_result` | One generated document gives different `spacing` findings for `us` and `european` |
 
-- [ ] **2. Update the existing API tests.** The `upload` helper sends `us` and `arial_10`. In `test_check_returns_report_and_queue` and `test_works_rules_only_without_a_key`, add `font_and_size` and `non_breaking_spaces` to the expected skills. This is intended: the sample is in Calibri, which is no longer a choice, and it contains `section 5` and `45 days`. It has no spacing mistakes in its body text.
+- [ ] **2. Update the existing API tests.** The `upload` helper sends `us` and `calibri_11`, the font of the sample. In `test_check_returns_report_and_queue` and `test_works_rules_only_without_a_key`, add `non_breaking_spaces` to the expected skills. This is intended: the sample contains `section 5` and `45 days`. It has no spacing mistakes in its body text.
 - [ ] **3. Implement, then run the full suite.**
 - [ ] **4. Try it for real.** Start the API with `DOCQA_DB_PATH` and `DOCQA_LOG_DIR` pointing at a temporary folder and no API key. Upload one made-up document as `us`, then as `european`. Record both results in the pull request.
 - [ ] **5. Update the documents.** In `README.md`, change the "Non-breaking space check" row to say the check exists in the backend. The decision record explains why the evaluation keeps Calibri 11 and leaves out the new checks. The cost is that no evaluation score covers them, only tests.
