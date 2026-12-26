@@ -4,6 +4,7 @@ from pathlib import Path
 
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
+from docx.shared import Pt
 
 from docqa.parser import parse_docx
 
@@ -84,3 +85,42 @@ def test_text_of_all_40_samples_is_unchanged():
     assert len(text) == 40
     digest = hashlib.sha256(json.dumps(text, sort_keys=True).encode()).hexdigest()
     assert digest == SAMPLE_TEXT_SHA256
+
+
+def test_tabs_and_line_breaks_are_kept(new_doc, parse):
+    new_doc.add_paragraph("Pay the fee\twithin\n30 days.")  # python-docx writes w:tab and w:br
+    assert parse(new_doc).paragraphs[0].text == "Pay the fee\twithin\n30 days."
+
+
+def test_non_breaking_hyphen_is_kept(new_doc, parse):
+    paragraph = new_doc.add_paragraph("long")
+    paragraph.runs[0]._r.append(OxmlElement("w:noBreakHyphen"))
+    paragraph.add_run("term")
+    assert parse(new_doc).paragraphs[0].text == "long-term"
+
+
+def test_tab_stop_settings_are_not_text(new_doc, parse):
+    paragraph = new_doc.add_paragraph("Fee")
+    paragraph.paragraph_format.tab_stops.add_tab_stop(Pt(72))  # also stored as w:tab
+    assert parse(new_doc).paragraphs[0].text == "Fee"
+
+
+def test_tab_in_tracked_insertion_is_kept(new_doc, parse):
+    paragraph = new_doc.add_paragraph("Pay within 30 days ")
+    add_tracked(paragraph, "w:ins", "of")
+    inserted_run = paragraph._p.find(qn("w:ins")).find(qn("w:r"))
+    inserted_run.add_tab()
+    inserted_run.add_t("invoice")
+    p = parse(new_doc).paragraphs[0]
+    assert p.inserted_text == ["of\tinvoice"]
+    assert p.text == "Pay within 30 days of\tinvoice"
+
+
+def test_text_is_the_runs_joined(new_doc, parse):
+    paragraph = new_doc.add_paragraph("Pay\t")
+    paragraph.add_run("the fee").bold = True
+    add_tracked(paragraph, "w:del", " promptly")
+    add_tracked(paragraph, "w:ins", " in full")
+    p = parse(new_doc).paragraphs[0]
+    assert p.text == "Pay\tthe fee in full"
+    assert p.text == "".join(run.text for run in p.runs)

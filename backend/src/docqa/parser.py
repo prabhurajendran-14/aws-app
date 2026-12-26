@@ -52,6 +52,12 @@ def read_run(r_element, docx_paragraph) -> Run:
     )
 
 
+def text_of(runs: list[Run]) -> str:
+    """The runs' text joined. python-docx has already turned tabs, line breaks and
+    non-breaking hyphens into characters, so the text matches the runs exactly."""
+    return "".join(run.text for run in runs)
+
+
 def read_paragraph(index: int, docx_paragraph, comment_text: dict[int, str]) -> Paragraph:
     p = docx_paragraph._p
 
@@ -68,11 +74,12 @@ def read_paragraph(index: int, docx_paragraph, comment_text: dict[int, str]) -> 
     style_name = docx_paragraph.style.name if docx_paragraph.style is not None else "Normal"
     return Paragraph(
         index=index,
-        text="".join(t.text or "" for t in p.iter(qn("w:t"))),
+        text=text_of(runs),
         style=style_name,
         heading_level=heading_level(style_name),
         runs=runs,
-        inserted_text=["".join(t.text or "" for t in ins.iter(qn("w:t"))) for ins in p.iter(qn("w:ins"))],
+        inserted_text=[text_of([read_run(r, docx_paragraph) for r in ins.iter(qn("w:r"))])
+                       for ins in p.iter(qn("w:ins"))],
         deleted_text=["".join(t.text or "" for t in d.iter(qn("w:delText"))) for d in p.iter(qn("w:del"))],
         comments=[comment_text.get(i, "") for i in sorted(comment_ids)],
     )
