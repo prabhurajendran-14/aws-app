@@ -64,18 +64,18 @@ This comes from the AWS documentation and the Terraform provider's source code. 
 
 ![Option 2, proposed and awaiting approval: GitHub Actions and Terraform deploy one container on ECS Fargate](diagrams/02-ecs-fargate.png)
 
-[Editable draw.io file](diagrams/02-ecs-fargate.drawio). Badges 1 to 8 are the request flow below. Badges D1 to D10 are the [deployment](#deployment-and-rollback). CloudWatch logs and alarms, and the IAM roles the running application uses, are not drawn.
+[Editable draw.io file](diagrams/02-ecs-fargate.drawio). Badges 1 to 8 are the request flow below. Badges D1 to D10 are the [deployment](#deployment-and-rollback). CloudWatch is drawn for logs only. Its alarms, and the IAM roles the running application uses, are not drawn.
 
 ## How a request flows
 
 1. The user opens the CloudFront address and enters the access code. FastAPI serves the React page.
-2. The user uploads a Word document. FastAPI checks the size and type and saves it in a private S3 bucket.
+2. The user picks a document type and a font, and uploads a Word document. FastAPI checks the size and type and saves it in a private S3 bucket, under the run ID.
 3. FastAPI saves a run marked `checking` and answers straight away with a run ID.
 4. A background thread runs the existing LangGraph workflow: the rule checks and the three AI checks.
 5. It saves the findings and marks the run `needs_review` or `final`. The document stays in S3.
-6. The page asks "is it ready?" every two seconds, then shows the report. The user accepts or rejects findings, applies fixes and can undo them.
-7. For a download, FastAPI builds the corrected copy from the original and the fixes in force, and sends it straight to the browser. The copy is not stored.
-8. "Delete now" removes the document and the quoted text at once. Otherwise they are removed automatically, as described below.
+6. The page asks "is it ready?" every two seconds, then shows the document with its findings highlighted. The user accepts or rejects fixes, types a replacement, marks the other findings, and can undo any of it. FastAPI reads the original from S3 each time.
+7. For a download, FastAPI builds the corrected copy from the original and the accepted changes, checks it, and sends it straight to the browser. If a safety check fails, there is no file and the page says why. The copy is not stored.
+8. "Delete now" removes the document, the quotes, the typed text and the file name at once. Otherwise they are removed automatically, as described below.
 
 **The weak point is step 4.** The check exists only inside this container. With `stopTimeout` set to 120 in Terraform (the default is 30), a normal release gives it up to 120 seconds to finish. Recorded checks took 4 to 8 seconds. If the container crashes, the check is lost, so the app must mark any run stuck for ten minutes as `failed` and let the user try again. The document is still in S3, so they don't have to upload it a second time.
 
@@ -85,12 +85,12 @@ Results are in **DynamoDB**: one table for runs, findings and review decisions. 
 
 The Word document is in a **private, encrypted S3 bucket**, separate from the Terraform state. It is kept for about 24 hours, so the user can undo fixes and download a corrected copy, even if a release replaces the container in between.
 
-- **The original is never changed.** Undo removes a fix from the list, and the next download is built again from the original.
-- **"Delete now"** deletes the document and the findings straight away.
-- **Automatic deletion:** a one-day S3 rule deletes the file. The findings quote the document, so they get the same 24-hour expiry in DynamoDB.
+- **The original is never changed.** The app saves each decision and builds the corrected copy from the original every time, so an undo only leaves a change out.
+- **"Delete now"** deletes the document, the quotes, the typed text and the file name straight away.
+- **Automatic deletion:** a one-day S3 rule deletes the file. In DynamoDB, the quotes, typed text and file name get a 24-hour expiry. DynamoDB expires whole records, so they must be stored apart from the status, counts and decisions.
 - **AWS deletes late.** S3 counts the day from the next midnight UTC, so a file can last up to about 48 hours. DynamoDB can take a few days. The app must therefore refuse to show or download anything older than 24 hours, even if it still exists.
 - **Versioning stays off** for this bucket. With it on, a deleted document would survive as an old version.
-- The run's status, counts and decisions contain no quoted text. They expire after 30 days.
+- **Kept for 30 days:** the run's status, counts and decisions, meaning which check, what was decided, by whom and when. No quotes, typed text or file name.
 - `terraform destroy` removes the table. It removes the bucket only if `force_destroy` is set, because S3 won't delete a bucket that still holds files.
 
 ## Who may do what
@@ -133,16 +133,15 @@ The settings this needs, and what it does not cover, are under [Does rollback wo
 
 ## Which code must change
 
-On top of the [changes every option needs](comparison.md#code-changes-every-option-needs):
+Reviewing, undo, typed replacements and the corrected download already work, in `review/` and the API, and need no change for this option. On top of the [changes every option needs](comparison.md#code-changes-every-option-needs):
 
 | File today | Change | Size |
 |---|---|---|
-| `storage.py` | Replace the SQLite functions with DynamoDB ones | Large |
+| `review/stores.py`, `storage.py` | Add S3 and DynamoDB versions, as listed under [Storage in S3 and DynamoDB](comparison.md#storage-in-s3-and-dynamodb) | Medium to large |
 | `api.py` | On shutdown, let a running check finish | Small |
-| New document storage | Read, save and delete files in S3. Today the upload sits in a temporary folder during the check | Small |
 | `config.py` | None for the key: it already reads `ANTHROPIC_API_KEY` | None |
 
-The parser, rules, prompts, guardrails and LangGraph workflow stay as they are.
+The parser, rules, prompts, guardrails, LangGraph workflow and review logic stay as they are.
 
 ## Estimated cost
 

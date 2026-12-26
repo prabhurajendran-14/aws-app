@@ -19,7 +19,7 @@ Prices are eu-west-2 list prices from AWS's public price list, read on 25 Decemb
 | Results stored in | DynamoDB | DynamoDB | SQLite on the server |
 | Document kept for about 24 hours in | Private S3 bucket | Private S3 bucket | Folder on the server's disk |
 | Automatic deletion by | S3 and DynamoDB expiry | S3 and DynamoDB expiry | Daily job we write |
-| "Delete now" | Yes | Yes | Not included |
+| "Delete now" | Yes | Yes | Yes |
 | HTTPS from | CloudFront | CloudFront | Caddy and Let's Encrypt |
 | Needs a domain | No | No | No, but better with one |
 | Who can read the API key | The worker only | The one container | Everything on the server |
@@ -39,7 +39,7 @@ Prices are eu-west-2 list prices from AWS's public price list, read on 25 Decemb
 For this demo, yes. It is not the best at everything:
 
 - **It is the most expensive.** Over two weeks that is $10 to $18 more than the others, which is small next to the time saved on a rollback script. Over a year it would be nearly $500, which is hard to justify for one small application.
-- **It is not the least work.** Option 3 keeps SQLite, but then needs a server set-up and a rollback script.
+- **It is not the least work.** Option 3 keeps SQLite and the documents folder, but then needs a server set-up and a rollback script.
 - **It is not the safest for the key.** Option 1 is.
 
 It wins on what you asked for: Docker images in ECR, everything in Terraform, and automatic rollback, with no custom deployment code. It is also easy to explain from end to end.
@@ -82,33 +82,40 @@ Moving from ECS to serverless later is realistic. The checks, the React page, th
 
 ### How long documents are kept
 
-The app keeps the uploaded document for about 24 hours, so the user can undo fixes and download a corrected copy. After that, the document and the text quoted from it are deleted.
+The app keeps the uploaded document for about 24 hours, so the user can undo fixes and download a corrected copy. After that, everything that holds document text is deleted: the document, any corrected copy, the quotes and the text the user typed. The file name goes too.
 
 | | Options 1 and 2 | Option 3 |
 |---|---|---|
 | Where | A private, encrypted S3 bucket with versioning off | A folder on the server's encrypted disk |
-| Deleted on request | "Delete now" removes the document and the quoted text | Not included |
-| Deleted automatically | One-day S3 rule, and a 24-hour expiry in DynamoDB | Daily clean-up job |
-| What stays for 30 days | Status, counts and decisions, without quoted text | The same |
+| Deleted on request | "Delete now" removes all of it at once | The same |
+| Deleted automatically | One-day S3 rule, and a 24-hour expiry in DynamoDB | Daily clean-up job, for both the folder and SQLite |
+| What stays for 30 days | Status, counts and decisions, with the reviewer's name and the time | The same |
 
 **"About 24 hours" needs care.** S3 rounds one day up to the next midnight UTC, so a file can last up to about 48 hours. The daily job in Option 3 has the same effect. DynamoDB can take a few days to remove expired items. So the app itself must refuse anything older than 24 hours, whatever is still stored. If exact deletion is ever required, the app has to do it on a schedule.
 
+### Logs
+
+In every option the application's logs go to CloudWatch. They hold the run ID, status, counts, cost and kind of error, never document text, typed text or file names. CloudWatch keeps logs for ever unless told otherwise, so Terraform must set a limit. 30 days would match the runs.
+
 ### Code changes every option needs
 
-Based on `ai-document-qa-workflow` at commit `c8a4f02`. FastAPI, LangGraph, the five rule checks, the three AI checks, the prompts and the guardrails are kept. No new checks are added.
+Based on `backend/` at commit `464524f`. FastAPI, LangGraph, the seven rule checks, the three AI checks, the prompts and the guardrails are kept. Hosting adds no new checks.
+
+**Already built**, in `backend/src/docqa/review/` and the API: accepting and rejecting fixes, typed replacements, undo, the history, the safety checks and the corrected `.docx`. Only the React page for them is missing.
 
 | Today | Problem | Change |
 |---|---|---|
-| Streamlit screen (`app/review_app.py`) | Being replaced | New React and TypeScript page: upload, progress, report, review queue |
+| Streamlit screen (`app/review_app.py`) | Being replaced | New React and TypeScript page: the two choices, upload, progress, review screen, undo, download and "Delete now" |
 | `POST /check` waits for the whole check | A long check outlasts the web request | Answer at once with a run ID, check in the background, let the page ask for the result |
-| A run is saved only when it finishes | The page can't show progress | Add `checking` and `failed` states, plus `waiting` in Option 1. Mark a run stuck for ten minutes as `failed`, so the user can try again |
+| A run is saved only when it finishes | The page can't show progress | Add `checking` and `failed` states, plus `waiting` in Option 1. Mark a run stuck for ten minutes as `failed`, so the user can try again. Until a check finishes, the review endpoints must say so |
+| The original is saved only after the check | A crash loses it, so the user must upload again | Save it first, and delete it if the document is refused |
 | `run_logging.py` runs the check and saves it | Mixes logic and storage, against `AGENTS.md` | Split them |
 | Run logs go to a file in the project folder | The file is lost with the container | Write them to standard output, which AWS collects. Leave out the file name |
 | A missing API key quietly gives a rules-only report | A broken release looks healthy | Refuse to start without the key. In Option 1 this applies to the worker only, because the API can't read the key |
 | `/health` always answers `ok` | Rollback depends on this answer | Report unhealthy when set-up is wrong, and include the release version. Don't call Anthropic from it |
-| The upload is deleted when the check ends | Nothing is left to correct or download | Keep it for about 24 hours, as described above |
-| Nothing applies a fix. `suggested_fix` is a sentence such as "use one name throughout", not replacement text | Undo and a corrected copy need an exact change to make | New feature: apply, undo and build a corrected `.docx`. It needs its own spec |
-| Findings, with their quotes and paragraph text, are kept for good | Quoted text would outlive the document | Store them so they can be deleted with the document, apart from the run's counts and decisions |
+| Nothing is ever deleted | Documents and quotes are kept for good | Add a delete to both storage interfaces, a "Delete now" endpoint and the automatic deletion. If a check is still running, throw its results away |
+| Nothing looks at a document's age | AWS and the daily job delete late | Refuse to show, change or download anything more than 24 hours after its upload |
+| Document text is mixed with facts we keep. Findings hold quotes, paragraph text and AI sentences that can quote the document. The history holds typed text. The run holds the file name, twice | Text would outlive the document | Separate them, so the text goes after 24 hours and the status, counts and decisions stay for 30 days |
 | No limit on the total time of a check | 30 AI calls of 60 seconds could take half an hour | Add an overall limit and return a partial report |
 | The size limit covers only the zipped file | A small `.docx` can unpack to something huge | Limit the unpacked size too |
 | Anyone can use the API | Strangers could spend the API credit | Add the shared access code described below |
@@ -116,7 +123,25 @@ Based on `ai-document-qa-workflow` at commit `c8a4f02`. FastAPI, LangGraph, the 
 | One requirements file, with Streamlit and test tools | Large image | Drop Streamlit, separate the development tools |
 | No Dockerfile | Needed for ECR | One image: build React with Node, then copy it into the Python image. Option 1 also uploads the built page to S3 |
 
-**Long documents need testing.** Each AI check has at most 8 turns and reads up to 60 paragraphs at a time, so it can run out on documents of more than about 420 paragraphs. Text in tables, headers, footers and footnotes isn't checked today.
+The deletion rows are planned as [their own pull request](../specs/smart-checklist.md#build-order), for the folder and SQLite. Options 1 and 2 then need the same for S3 and DynamoDB.
+
+### Storage in S3 and DynamoDB
+
+For Options 1 and 2. The review code already reaches its data through two small interfaces in `review/stores.py`: `OriginalStore` for files, and `RunStore` for runs and decisions. Today a folder and SQLite sit behind them. **Not everything goes through them yet.** Saving a run, the run list, the report and the older review queue still call SQLite directly, from `api.py` and `run_logging.py`.
+
+| Part | Change | Size |
+|---|---|---|
+| `OriginalStore` | S3 version: save once, read, delete | Small |
+| `RunStore` | DynamoDB version: load a run, read its history, add a decision. A conditional write refuses a decision number that is already taken | Medium |
+| The direct SQLite calls | Move them behind an interface too, with a DynamoDB version | Medium |
+| Finding numbers | SQLite counts them across all runs, which DynamoDB can't do. Count within each run | Small |
+| `POST /findings/{id}/review` | It doesn't say which run it means. Drop it: `POST /runs/{run_id}/decisions` does the same job | Small |
+
+### Long documents need testing
+
+Each AI check has at most 8 turns and reads up to 60 paragraphs at a time, so it can run out on documents of more than about 420 paragraphs. Text in tables, headers, footers and footnotes isn't checked today, and the report says so.
+
+The corrected copy is built and checked again for every result and download. That took 4.6 seconds for 400 paragraphs with 2,800 fixes ([decision 0004](../decisions/0004-change-text-in-place.md)), and the app accepts up to 2,000 paragraphs. A small container or function may be slower, and web requests have time limits: 30 seconds at API Gateway in Option 1, and 30 by default at CloudFront in Option 2. Measure it on AWS, then lower the paragraph limit if needed.
 
 ### Pipeline
 
@@ -146,7 +171,9 @@ Also set a monthly spend limit in the Anthropic workspace, a daily limit on chec
 
 ### Documents leave the UK
 
-The document text is sent to Anthropic, which currently offers only "global" or "US" processing and deletes API data within 30 days by default. Deleting a document in our app, even with "Delete now", does not delete Anthropic's copy. That is fine for made-up test documents. Get approval before using real ones.
+The document text and the file name are sent to Anthropic, which currently offers only "global" or "US" processing and deletes API data within 30 days by default. Deleting a document in our app, even with "Delete now", does not delete Anthropic's copy. That is fine for made-up test documents. Get approval before using real ones.
+
+The code can also send run details, including the file name, to Langfuse, a tracing service outside AWS. It does so only if Langfuse keys are set, so don't set them on AWS.
 
 ### After the demo
 
@@ -167,7 +194,7 @@ The document text is sent to Anthropic, which currently offers only "global" or 
 - Nothing here has been built or run on AWS. The rollback behaviour comes from AWS's documentation and the Terraform provider's source code.
 - 60 seconds per document and 0.5 vCPU with 1 GB for the container are guesses. Measure them.
 - Lambda's start-up delay and the image size are unknown until the image exists.
-- The deletion times come from AWS's documentation. Test that "Delete now" and the automatic deletion really remove the document and the quoted text.
+- The deletion times come from AWS's documentation. Test that "Delete now" and the automatic deletion really remove the document, the quotes, the typed text and the file name, and that none of them reach the logs, even through an error message.
 - Costs leave out tax, unusual traffic and anything else in the AWS account.
 
 ## Decisions
@@ -175,7 +202,9 @@ The document text is sent to Anthropic, which currently offers only "global" or 
 | Question | Decision | Status |
 |---|---|---|
 | Hosting | Standard ECS on Fargate | **Proposed, awaiting approval** |
-| Uploaded documents | Keep for about 24 hours, then delete with the quoted text | Chosen by the owner |
+| Uploaded documents | Keep for about 24 hours, then delete with the quotes, typed text and file name. The app refuses anything older than 24 hours | Chosen by the owner |
+| "Delete now" | In every option | Chosen by the owner |
+| Status, counts and decisions | Keep for 30 days, without document text | Chosen by the owner |
 | Who can get in | One shared access code | Chosen by the owner |
 | After the demo | Switch it off | Chosen by the owner |
 | Web address | The `cloudfront.net` address, no domain | Chosen by the owner |
@@ -186,8 +215,8 @@ The other choices also fit Option 1. Option 3 can't use a `cloudfront.net` addre
 
 - ECS: [Express Mode resources](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/express-service-work.html), [Express Mode releases and rollback](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/express-service-update-full.html), [circuit breaker](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-circuit-breaker.html), [deregistered task definitions](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deregister-task-definition-v2.html), [ECS Gateway](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/gateway-overview.html)
 - Terraform: [`aws_ecs_express_gateway_service`](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/ecs_express_gateway_service), [`aws_ecs_service`](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/ecs_service), [`aws_cloudfront_vpc_origin`](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudfront_vpc_origin)
-- Deletion: [S3 expiry timing](https://repost.aws/knowledge-center/s3-lifecycle-rule-delay), [DynamoDB expiry](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TTL.html), [S3 events and loops](https://docs.aws.amazon.com/lambda/latest/dg/with-s3.html)
-- HTTPS: [CloudFront private origins](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-vpc-origins.html), [AWS certificates need a domain you control](https://docs.aws.amazon.com/acm/latest/userguide/acm-public-certificates.html), [Let's Encrypt certificates for IP addresses](https://letsencrypt.org/2026/01/15/6day-and-ip-general-availability)
+- Deletion: [S3 expiry timing](https://repost.aws/knowledge-center/s3-lifecycle-rule-delay), [DynamoDB expiry](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TTL.html), [SQLite `secure_delete`](https://www.sqlite.org/pragma.html#pragma_secure_delete), [S3 events and loops](https://docs.aws.amazon.com/lambda/latest/dg/with-s3.html)
+- HTTPS: [CloudFront private origins](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-vpc-origins.html), [CloudFront time limits](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/DownloadDistValuesOrigin.html), [AWS certificates need a domain you control](https://docs.aws.amazon.com/acm/latest/userguide/acm-public-certificates.html), [Let's Encrypt certificates for IP addresses](https://letsencrypt.org/2026/01/15/6day-and-ip-general-availability)
 - Lambda: [limits](https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html), [retries](https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-error-handling.html), [aliases](https://docs.aws.amazon.com/lambda/latest/dg/configuration-aliases.html), [API Gateway limits](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-quotas.html)
 - Prices: [AWS public price list](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/price-changes.html), [CloudFront](https://aws.amazon.com/cloudfront/pricing/pay-as-you-go/)
 - Anthropic: [data residency](https://platform.claude.com/docs/en/manage-claude/data-residency), [data retention](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data)

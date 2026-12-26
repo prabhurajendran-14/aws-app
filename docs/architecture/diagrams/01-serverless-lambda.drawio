@@ -79,6 +79,9 @@
         <mxCell id="ps" value="Parameter Store&lt;br&gt;Anthropic key" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;fillColor=#E7157B;strokeColor=none;pointerEvents=1;shape=mxgraph.aws4.parameter_store;" vertex="1" parent="app">
           <mxGeometry x="642" y="437" width="56" height="56" as="geometry" />
         </mxCell>
+        <mxCell id="cw" value="CloudWatch&lt;br&gt;logs" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=12;fontStyle=0;aspect=fixed;fillColor=#E7157B;strokeColor=#ffffff;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.cloudwatch_2;" vertex="1" parent="app">
+          <mxGeometry x="642" y="52" width="56" height="56" as="geometry" />
+        </mxCell>
         <mxCell id="e-pr" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#232F3E;strokeWidth=1.5;endArrow=open;endFill=0;endSize=8;startArrow=none;dashed=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="1" source="pr" target="ci">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
@@ -185,6 +188,9 @@
             </Array>
           </mxGeometry>
         </mxCell>
+        <mxCell id="e-logs" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#232F3E;strokeWidth=1.5;endArrow=open;endFill=0;endSize=8;startArrow=none;dashed=1;dashPattern=1 3;exitX=1;exitY=0.0512821;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" parent="1" source="fns" target="cw">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
         <mxCell id="title" value="Option 1: Serverless (Lambda)" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;fontColor=#232F3E;fontSize=18;fontStyle=1;align=left;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
           <mxGeometry x="40" y="18" width="620" height="28" as="geometry" />
         </mxCell>
@@ -236,6 +242,9 @@
         <mxCell id="badge-7-1" value="7" style="ellipse;html=1;aspect=fixed;fillColor=#232F3E;strokeColor=none;fontColor=#FFFFFF;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
           <mxGeometry x="372" y="614" width="22" height="22" as="geometry" />
         </mxCell>
+        <mxCell id="badge-9-4" value="9" style="ellipse;html=1;aspect=fixed;fillColor=#232F3E;strokeColor=none;fontColor=#FFFFFF;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="398" y="614" width="22" height="22" as="geometry" />
+        </mxCell>
         <mxCell id="badge-1-2" value="1" style="ellipse;html=1;aspect=fixed;fillColor=#232F3E;strokeColor=none;fontColor=#FFFFFF;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
           <mxGeometry x="584" y="540" width="22" height="22" as="geometry" />
         </mxCell>
@@ -262,6 +271,9 @@
         </mxCell>
         <mxCell id="badge-8-2" value="8" style="ellipse;html=1;aspect=fixed;fillColor=#232F3E;strokeColor=none;fontColor=#FFFFFF;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
           <mxGeometry x="744" y="690" width="22" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="badge-7-4" value="7" style="ellipse;html=1;aspect=fixed;fillColor=#232F3E;strokeColor=none;fontColor=#FFFFFF;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="744" y="664" width="22" height="22" as="geometry" />
         </mxCell>
         <mxCell id="badge-9-2" value="9" style="ellipse;html=1;aspect=fixed;fillColor=#232F3E;strokeColor=none;fontColor=#FFFFFF;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
           <mxGeometry x="744" y="716" width="22" height="22" as="geometry" />
@@ -359,7 +371,7 @@
         <mxCell id="badge-2-5" value="2" style="ellipse;html=1;aspect=fixed;fillColor=#232F3E;strokeColor=none;fontColor=#FFFFFF;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
           <mxGeometry x="750" y="1057" width="22" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="legend-2" value="The page asks the API to start a run. The API saves it and returns a one-time upload form." style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;fontColor=#232F3E;fontSize=12;fontStyle=0;align=left;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+        <mxCell id="legend-2" value="The user picks a document type and a font. The API saves a run and returns a one-time upload form." style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;fontColor=#232F3E;fontSize=12;fontStyle=0;align=left;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
           <mxGeometry x="782" y="1057" width="658" height="22" as="geometry" />
         </mxCell>
         <mxCell id="badge-3-2" value="3" style="ellipse;html=1;aspect=fixed;fillColor=#232F3E;strokeColor=none;fontColor=#FFFFFF;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
@@ -389,22 +401,22 @@
         <mxCell id="badge-7-3" value="7" style="ellipse;html=1;aspect=fixed;fillColor=#232F3E;strokeColor=none;fontColor=#FFFFFF;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
           <mxGeometry x="750" y="1182" width="22" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="legend-7" value="The page shows the report. The user accepts, rejects, applies and undoes fixes." style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;fontColor=#232F3E;fontSize=12;fontStyle=0;align=left;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+        <mxCell id="legend-7" value="The page shows the document and its findings. The user accepts, rejects, types a replacement or undoes." style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;fontColor=#232F3E;fontSize=12;fontStyle=0;align=left;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
           <mxGeometry x="782" y="1182" width="658" height="22" as="geometry" />
         </mxCell>
         <mxCell id="badge-8-3" value="8" style="ellipse;html=1;aspect=fixed;fillColor=#232F3E;strokeColor=none;fontColor=#FFFFFF;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
           <mxGeometry x="750" y="1207" width="22" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="legend-8" value="The API builds the corrected copy in S3. The browser downloads it with a five-minute link." style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;fontColor=#232F3E;fontSize=12;fontStyle=0;align=left;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+        <mxCell id="legend-8" value="The API builds the corrected copy, checks it and saves it in S3. The browser gets a five-minute link." style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;fontColor=#232F3E;fontSize=12;fontStyle=0;align=left;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
           <mxGeometry x="782" y="1207" width="658" height="22" as="geometry" />
         </mxCell>
         <mxCell id="badge-9-3" value="9" style="ellipse;html=1;aspect=fixed;fillColor=#232F3E;strokeColor=none;fontColor=#FFFFFF;fontSize=11;fontStyle=1;align=center;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
           <mxGeometry x="750" y="1232" width="22" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="legend-9" value="&quot;Delete now&quot;, or the 1-day limit, removes the document, the copy and the quoted text." style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;fontColor=#232F3E;fontSize=12;fontStyle=0;align=left;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+        <mxCell id="legend-9" value="&quot;Delete now&quot;, or the 1-day limit, removes the files, the quotes, the typed text and the file name." style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;fontColor=#232F3E;fontSize=12;fontStyle=0;align=left;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
           <mxGeometry x="782" y="1232" width="658" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="legend-lines" value="Solid arrow: a step. Dashed arrow: an image or a key being read. Two-headed arrow: data goes both ways." style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;fontColor=#5A6C86;fontSize=11;fontStyle=0;align=left;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
+        <mxCell id="legend-lines" value="Solid arrow: a step. Dashed arrow: an image or a key being read. Dotted arrow: logs being sent. Two-headed arrow: data goes both ways." style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;fontColor=#5A6C86;fontSize=11;fontStyle=0;align=left;verticalAlign=middle;spacing=0;" vertex="1" parent="1">
           <mxGeometry x="40" y="1317" width="1400" height="20" as="geometry" />
         </mxCell>
       </root>
