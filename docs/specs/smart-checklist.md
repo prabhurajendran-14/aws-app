@@ -1,0 +1,164 @@
+# Smart checklist with approved fixes
+
+Status: Approved
+Approved by and date: project owner, 26 December 2026
+
+## The problem
+
+Document teams check formatting by hand against a list. The right rule often depends on the type of document, and small fixes, such as adding non-breaking spaces, are repeated many times. The app finds some problems today, but it uses one fixed style and cannot correct anything.
+
+## What it must do
+
+### 1. Ask two questions before checking
+
+| Choice | Options |
+|---|---|
+| Document type | US, or European / financial / marketing |
+| Font | Arial 10 pt, or Times New Roman 12 pt |
+
+### 2. Run the checklist on the body text
+
+**Fix** means the app suggests a correction and a person approves it. **Flag** means the app shows the problem and a person corrects it in Word.
+
+| # | Check | Action | State |
+|---|---|---|---|
+| 1 | Non-breaking spaces | Fix | New |
+| 2 | Spacing between sentences and words | Fix | New |
+| 3 | Quotes all curly or all straight | Fix | New |
+| 4 | Placeholders left in | Flag | Exists |
+| 5 | Font and size | Fix | Exists as a flag, with one fixed font |
+| 6 | Same justification throughout | Flag | New |
+| 7 | Hard page breaks | Flag | New |
+| 8 | Real heading styles used | Flag | Exists |
+| 9 | Headings stay with the text below them | Fix | New |
+| 10 | Clause numbers in order | Flag | Exists |
+| 11 | Tracked changes, comments or highlighting left in | Flag | Exists |
+| 12 | Defined terms consistent (AI) | Flag | Exists |
+| 13 | Cross-references correct (AI) | Flag | Exists |
+| 14 | Party names consistent (AI) | Flag | Exists |
+
+Each check ends as Pass, To fix, Needs a person, or Not checked with a reason.
+
+### 3. Rules for non-breaking spaces
+
+In the examples, `°` stands for a non-breaking space.
+
+| Where | Example |
+|---|---|
+| After Article, Section, Subsection, Clause, Paragraph, Subparagraph, Exhibit, Series, Rule, Title, Appendix or Schedule, and their plurals, when a number, letter or bracketed reference follows | `Section°4`, `paragraph°(a)` |
+| After a month when a day follows | `January°5` |
+| After Mr., Mrs., Ms. and Dr. | `Dr.°Smith` |
+| After a list number inside a paragraph | `(a)°the Supplier` |
+| Before day, days, month or months after a number | `30°days` |
+| The same when the number is in brackets | `thirty (30)°days` |
+| Before million or billion after a number | `$25°billion` |
+
+No change is suggested where the word is used normally, such as "this section explains".
+
+### 4. Rules for spacing
+
+- **US:** two spaces after a full stop, colon or question mark that is followed by more text.
+- **European, financial or marketing:** one space.
+- Any other run of two or more spaces becomes one.
+- Leave abbreviations, initials, decimals, times and web addresses alone.
+- If a space must also be non-breaking, the non-breaking rule wins. "Dr.°Smith" never gets a second space.
+
+### 5. Let the user approve fixes one by one or together
+
+- The user downloads a corrected `.docx` built from the fixes they accept.
+- **Accept** or **Reject** on a single fix, showing the text before and after.
+- **Accept all** for one check.
+- **Accept all fixes** for the whole document. The app first shows how many fixes each check will make and asks for confirmation.
+- The user can untick any fix before confirming.
+- Accept all never touches flagged items, because each one needs a decision.
+
+### 6. Let the user undo at any time
+
+- The uploaded file is never changed. The app saves the list of decisions, and builds the corrected document from the original plus the accepted fixes.
+- **Undo** on any accepted fix, in any order, without affecting the others.
+- **Undo all** for one check, or for the whole document.
+- Undo still works after a refresh or after closing the page, until the document is deleted (see How long documents are kept).
+- A file already downloaded does not change. The user downloads a new copy after an undo.
+- The history records each accept, reject and undo, with the reviewer's name and the time.
+
+### 7. Check each fix before offering it
+
+The app tries every fix on a temporary copy first. It is offered only if both checks pass:
+
+1. **Right place.** The text to change is still exactly where the finding says it is.
+2. **Only the intended change.** Nothing changes except the spaces, quote marks or formatting that the rule covers. No word, number or other punctuation changes.
+
+If either fails, the item becomes a Flag with the reason, so a person looks at it.
+
+### 8. Check the whole document before the download
+
+After the fixes are applied, the corrected copy must pass three checks:
+
+1. **Same words.** Ignoring spaces and quote style, its text is identical to the original.
+2. **Same document.** It opens, has the same number of paragraphs and tables, and keeps bold, italics and other formatting that no fix was meant to change.
+3. **Checklist again.** The rule checks run on the new copy. Every accepted fix is gone from the results, and no new problem has appeared.
+
+If any check fails, the download is blocked and the app names the check and the fix involved. The user can undo that fix and try again.
+
+### 9. Show whether the document is ready
+
+| Result | Meaning |
+|---|---|
+| **Ready** | All three checks passed, and every fix and flag has a decision |
+| **Draft** | All three checks passed, but some items are still undecided or a check could not run. Can be downloaded, and the app lists what is left |
+| **Blocked** | One of the three checks failed. Cannot be downloaded |
+
+A flag is decided when a person marks it as a real problem to correct in Word, or as not a problem. The final summary lists the real ones still to correct.
+
+## What it won't do
+
+These are not checked in this version, and every report says so:
+
+- Tables, headers, footers and footnotes
+
+Left for future development:
+
+- Page numbers, margins, section breaks, table of contents and the order of definitions
+- Correcting flagged items automatically
+- Accepting or rejecting tracked changes
+
+## How we will know it works
+
+- Each rule has tests for text that should change and similar text that should not.
+- The same document gives different spacing results for the US and European choices.
+- `thirty (30) days` gets a non-breaking space before "days".
+- Accept all, then Undo all, gives a document with the same text and formatting as the original.
+- Undoing one fix leaves every other accepted fix in place.
+- Checking the corrected copy finds none of the accepted fixes still outstanding.
+- A deliberately broken fix that changes a word is caught before it is offered, and again before the download.
+- Two fixes in the same place, such as `Dr. Smith`, do not damage each other.
+- A document with undecided items shows Draft, never Ready.
+- The original file is identical before and after.
+- After deletion, no document text or file name is left in storage, the database or the logs.
+- The existing tests still pass, and the evaluation results for the existing checks do not get worse.
+
+## Cost and security
+
+- The new checks are rules, so they add no AI cost.
+- Test documents are made up. No workplace documents or guidelines go in this repository.
+
+### How long documents are kept
+
+- The uploaded file, the corrected copy and any text quoted from them are deleted automatically about 24 hours after upload.
+- **Delete now** removes them straight away.
+- The upload page says this before the user chooses a file.
+- Only information without document text is kept: the date, the number of findings per check, the decisions, the cost and the time taken. The file name is removed too.
+- Files are private and encrypted while stored. Document text is never written to the logs.
+- Text sent for the AI checks is also covered by the AI provider's own retention period, and the upload page says so.
+
+## Build order
+
+Each step is its own pull request.
+
+1. The two choices, plus checks 1 and 2.
+2. Accept, reject, accept all, undo, the safety checks, and the corrected download.
+3. Font as a fix, then checks 3, 6, 7 and 9.
+
+## Questions
+
+None open.
