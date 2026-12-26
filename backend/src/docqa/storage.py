@@ -1,11 +1,12 @@
 """SQLite storage. One file, no server: right for a single-user tool and a demo.
 
-Three tables:
+Four tables:
   runs      one row per checked document (key numbers + the full RunLog as JSON)
   findings  every finding from a run, with where it went: reported, queued,
             dismissed or blocked, plus the paragraph text for reviewers. Findings on
             spaces also have their exact position in that text and the replacement
-  reviews   a reviewer's decision on a queued finding
+  reviews   the current decision on a queued finding
+  history   every decision and undo in a run, in order. The table reviews follows from it
 
 A run's status in the runs table is the live one: it changes from needs_review
 to final when the last queued finding is decided. The RunLog JSON records the
@@ -21,6 +22,7 @@ from typing import TYPE_CHECKING
 
 from docqa.display import group_font_findings, not_checked
 from docqa.models import RunLog, SpaceFinding
+from docqa.review.models import HistoryEntry
 
 if TYPE_CHECKING:
     from docqa.workflow import Report
@@ -66,6 +68,16 @@ CREATE TABLE IF NOT EXISTS reviews (
     accepted        INTEGER NOT NULL,
     reviewer        TEXT NOT NULL,
     decided_at      TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS history (
+    run_id          TEXT NOT NULL REFERENCES runs(run_id),
+    number          INTEGER NOT NULL,
+    action          TEXT NOT NULL,
+    finding_ids     TEXT NOT NULL,
+    text            TEXT,
+    reviewer        TEXT NOT NULL,
+    at              TEXT NOT NULL,
+    PRIMARY KEY (run_id, number)
 );
 CREATE INDEX IF NOT EXISTS findings_by_run ON findings(run_id);
 """
@@ -227,17 +239,51 @@ def record_decision(conn: sqlite3.Connection, finding_id: int, accepted: bool,
     if row["decided"] is not None:
         raise ReviewError(f"Finding {finding_id} has already been reviewed.")
 
-    conn.execute("INSERT INTO reviews (finding_id, accepted, reviewer, decided_at) VALUES (?, ?, ?, ?)",
-                 (finding_id, int(accepted), reviewer,
-                  datetime.now(UTC).isoformat(timespec="seconds")))
-    waiting = conn.execute(
-        """SELECT COUNT(*) FROM findings f LEFT JOIN reviews r ON r.finding_id = f.id
-           WHERE f.run_id = ? AND f.route = 'queued' AND r.finding_id IS NULL""",
-        (row["run_id"],)).fetchone()[0]
-    status = "needs_review" if waiting else "final"
-    conn.execute("UPDATE runs SET status = ? WHERE run_id = ?", (status, row["run_id"]))
-    conn.commit()
-    return status
+    run_id = row["run_id"]
+    entry = HistoryEntry(number=len(get_history(conn, run_id)) + 1,
+                         action="correct_in_word" if accepted else "not_a_problem",
+                         finding_ids=[finding_id], reviewer=reviewer,
+                         at=datetime.now(UTC).isoformat(timespec="seconds"))
+    try:
+        add_history(conn, run_id, entry)
+    except sqlite3.IntegrityError as error:
+        raise ReviewError("Someone else changed this document at the same moment. Try again.") from error
+    return conn.execute("SELECT status FROM runs WHERE run_id = ?", (run_id,)).fetchone()["status"]
+
+
+def get_history(conn: sqlite3.Connection, run_id: str) -> list[HistoryEntry]:
+    rows = conn.execute("SELECT * FROM history WHERE run_id = ? ORDER BY number", (run_id,)).fetchall()
+    return [HistoryEntry(**{**dict(row), "finding_ids": json.loads(row["finding_ids"])}) for row in rows]
+
+
+def add_history(conn: sqlite3.Connection, run_id: str, entry: HistoryEntry) -> None:
+    """Save one decision, and bring the review queue and the run's status in line with it.
+
+    Raises sqlite3.IntegrityError, with nothing saved, if the number is already taken.
+    """
+    with conn:  # commits, or rolls back on an error
+        conn.execute(
+            """INSERT INTO history (run_id, number, action, finding_ids, text, reviewer, at)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (run_id, entry.number, entry.action, json.dumps(entry.finding_ids), entry.text,
+             entry.reviewer, entry.at))
+        queued = {row["id"] for row in conn.execute(
+            "SELECT id FROM findings WHERE run_id = ? AND route = 'queued'", (run_id,))}
+        decided = sorted(queued.intersection(entry.finding_ids))
+        if not decided:
+            return
+        conn.executemany("DELETE FROM reviews WHERE finding_id = ?", [(id,) for id in decided])
+        if entry.action != "undo":
+            accepted = int(entry.action not in ("not_a_problem", "reject"))
+            conn.executemany(
+                "INSERT INTO reviews (finding_id, accepted, reviewer, decided_at) VALUES (?, ?, ?, ?)",
+                [(id, accepted, entry.reviewer, entry.at) for id in decided])
+        waiting = conn.execute(
+            """SELECT COUNT(*) FROM findings f LEFT JOIN reviews r ON r.finding_id = f.id
+               WHERE f.run_id = ? AND f.route = 'queued' AND r.finding_id IS NULL""",
+            (run_id,)).fetchone()[0]
+        conn.execute("UPDATE runs SET status = ? WHERE run_id = ?",
+                     ("needs_review" if waiting else "final", run_id))
 
 
 def rejected_findings(conn: sqlite3.Connection) -> list[dict]:

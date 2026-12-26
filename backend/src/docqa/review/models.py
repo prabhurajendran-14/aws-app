@@ -5,6 +5,10 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from docqa.models import CheckChoices
+
+Action = Literal["accept", "reject", "replace", "correct_in_word", "not_a_problem", "undo"]
+
 
 class TextEdit(BaseModel, frozen=True):
     """Replace text[start:end] of one paragraph. Positions count characters the way Python does."""
@@ -33,6 +37,29 @@ class SavedFinding(BaseModel):
     start_position: int | None = None
     end_position: int | None = None
     replacement: str | None = None
+
+
+class CheckedRun(BaseModel):
+    """A checked document, as far as a review needs it."""
+
+    run_id: str
+    document: str
+    status: str
+    choices: CheckChoices | None
+    failed_skills: dict[str, str]
+    not_checked: list[str]
+    findings: list[SavedFinding]
+
+
+class HistoryEntry(BaseModel):
+    """One decision by one person. Accepting many fixes at once is one entry."""
+
+    number: int  # 1, 2, 3... within the run
+    action: Action
+    finding_ids: list[int]
+    text: str | None = None  # the final text of a typed replacement
+    reviewer: str
+    at: str  # ISO 8601, UTC
 
 
 class Place(BaseModel):

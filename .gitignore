@@ -30,6 +30,7 @@ coverage/
 *.db
 *.sqlite
 *.sqlite3
+backend/uploads/
 *.log
 
 # System

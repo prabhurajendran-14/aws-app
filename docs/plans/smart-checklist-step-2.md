@@ -386,7 +386,7 @@ CREATE TABLE IF NOT EXISTS history (
 - `add_history` also updates `reviews` and the run status for queued findings, in the same transaction. `record_decision`, used by Streamlit and `POST /findings/{id}/review`, adds a history entry in the same way. The two views never disagree.
 - Older databases get the new table when they are opened.
 
-- [ ] **1. Write the failing tests.** Those on the interfaces take the store from a fixture, so S3 and DynamoDB versions can be added to it later.
+- [x] **1. Write the failing tests.** Those on the interfaces take the store from a fixture, so S3 and DynamoDB versions can be added to it later.
 
 | Test | Checks |
 |---|---|
@@ -398,8 +398,8 @@ CREATE TABLE IF NOT EXISTS history (
 | `test_old_review_endpoint_is_in_the_history` | `record_decision` adds one entry with the name |
 | `test_older_database_still_opens` | The old database from `test_positions.py` works and has an empty history |
 
-- [ ] **2. Run them.** Expected: fail.
-- [ ] **3. Implement, run the full suite, then commit** `feat: keep the original file and a history of decisions`.
+- [x] **2. Run them.** Expected: fail.
+- [x] **3. Implement, run the full suite, then commit** `feat: keep the original file and a history of decisions`.
 
 ### Task 5: Accept, reject, type and undo
 

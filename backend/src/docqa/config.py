@@ -58,6 +58,10 @@ class Storage(BaseModel):
     def database(self) -> Path:
         return REPO_ROOT / self.db_path
 
+    def uploads(self) -> Path:
+        """The original files, next to the database that refers to them."""
+        return self.database().parent / "uploads"
+
 
 class Demo(BaseModel):
     replay_file: str | None = None      # recorded LLM findings to replay instead of calling the API

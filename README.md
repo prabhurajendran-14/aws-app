@@ -2,6 +2,8 @@
 
 A proof of concept based on the [AI Document QA Workflow](https://github.com/prabhurajendran-14/ai-document-qa-workflow). The aim is to run it as a web application on AWS. Today this repository holds the backend and a tested sign-in from GitHub to AWS. Nothing is hosted yet.
 
+> **Do not put this app online yet.** It keeps every uploaded document, in `backend/uploads`, and quotes from it in its database. Nothing deletes them automatically. Deleting documents after about 24 hours, and a Delete now button, come in the next pull request.
+
 ## Purpose
 
 Checking a Word document by hand before it goes out is slow, and small problems are easy to miss. This application checks fonts, headings, numbering, leftover markup, placeholders, defined terms, cross-references and party names, then shows a report. Uncertain findings go to a person to accept or reject.
