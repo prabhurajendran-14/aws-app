@@ -16,8 +16,11 @@ class Run(BaseModel):
     text: str
     font_name: str | None  # None means the font could not be worked out
     font_size: float | None  # in points
-    direct_font_name: str | None = None  # set by hand on this text, None when it comes from the style
+    direct_font_name: str | None = None  # set by hand on this text, None when it comes from a style
     direct_font_size: float | None = None
+    character_style: str | None = None
+    character_style_font_name: str | None = None
+    character_style_font_size: float | None = None
     bold: bool
     highlight: bool
     inserted: bool  # inside an unaccepted tracked insertion
@@ -27,7 +30,7 @@ class Paragraph(BaseModel):
     index: int  # position in python-docx's document.paragraphs
     text: str  # visible text, including unaccepted tracked insertions
     style: str
-    style_font_name: str | None = None  # what the style gives, before any formatting by hand
+    style_font_name: str | None = None  # what the style and the document defaults give
     style_font_size: float | None = None
     heading_level: int | None  # 0 for Title, 1+ for Heading 1+, None for body text
     runs: list[Run]
@@ -43,6 +46,10 @@ class Paragraph(BaseModel):
     def is_body(self) -> bool:
         return not self.is_heading and bool(self.text.strip())
 
+    @property
+    def has_unreadable_font(self) -> bool:
+        return any(run.font_name is None or run.font_size is None for run in self.runs if run.text.strip())
+
 
 class DocumentMeta(BaseModel):
     title: str | None
@@ -50,6 +57,7 @@ class DocumentMeta(BaseModel):
     paragraph_count: int
     table_count: int
     word_count: int
+    unreadable_font_count: int = 0  # body paragraphs with text whose font or size could not be worked out
 
 
 class Document(BaseModel):
@@ -164,6 +172,7 @@ class RunLog(BaseModel):
     paragraph_count: int | None = None
     table_count: int | None = None
     word_count: int | None = None
+    unreadable_font_count: int | None = None  # None for runs saved before it was counted
     model: str | None = None  # None for a rules-only run
     prompt_versions: dict[str, str] = {}
     choices: CheckChoices | None = None  # None when the config.yaml style was used

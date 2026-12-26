@@ -26,8 +26,8 @@ def highlight(context: str | None, quote: str) -> str:
             + html.escape(context[end:]))
 
 
-def not_checked(status: str, table_count: int | None, has_choices: bool,
-                failed_skills: dict[str, str]) -> list[str]:
+def not_checked(status: str, table_count: int | None, unreadable_font_count: int,
+                has_choices: bool, failed_skills: dict[str, str]) -> list[str]:
     """What a reader must not take as checked, one sentence each.
 
     Worked out from the run log when a report is read, so runs saved earlier have it too.
@@ -45,6 +45,9 @@ def not_checked(status: str, table_count: int | None, has_choices: bool,
         "Headers, footers and footnotes are not checked.",
         "Headings are not checked for font or spacing.",
     ]
+    if unreadable_font_count:
+        plural = "" if unreadable_font_count == 1 else "s"
+        lines.append(f"The font of {unreadable_font_count} paragraph{plural} could not be read.")
     if not has_choices:
         lines.append("Non-breaking spaces and spacing were not checked, because no document type was chosen.")
     for skill, reason in failed_skills.items():

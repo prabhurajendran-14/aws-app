@@ -485,6 +485,16 @@ Accept, undo and the download are still step 2.
 - [x] Without choices the advice is the same sentence as before, because the saved evaluation results contain it.
 - [x] Only `suggested_fix` changed. The same text is reported as before, and no document is changed.
 
+**4. The real font of each run**
+
+Added on the same day, after a test showed that a document whose font comes only from the Word theme got no font findings.
+
+- [x] `fonts.py` works out the font and size in Word's order: by hand, character style, paragraph style, document defaults, with theme fonts at every level.
+- [x] A wrong character style is named in the advice, like a paragraph style.
+- [x] A font that cannot be worked out is never guessed. The "not checked" list says "The font of N paragraphs could not be read", counting body paragraphs only.
+- [x] Styles that are based on each other no longer make the parser run for ever.
+- [x] The parsed text and every rule finding on the 40 samples are the same before and after. The test documents were compared, not scored.
+
 ## Known limits after this step
 
 - A US sentence ending in a listed abbreviation or a single letter, such as `Schedule B. The fee`, is not corrected. For the same reason `signed by J.··Smith` is not reduced to one space in a US document. Missing one is safer than a wrong suggestion.
@@ -494,7 +504,8 @@ Accept, undo and the download are still step 2.
 - For the same reason, a negative amount after a comma, `and` or `or` still looks like a label, as in `in 2025, (25) in 2026`.
 - `the 5th day` and `the 1st time` are not changed. Only a plain number counts before a unit.
 - `under clause 5 days means` is suggested as `5°days`, because days after a number always count as a quantity.
-- **A font set only by the Word theme or the document defaults is not checked.** The parser cannot read it, so such text gets no font finding, whatever font the user chose. New Word documents often work this way. The same applies to a font set by a character style.
+- The font is the one Word uses for Latin text. Word can use another font for East Asian or right-to-left text, and that is not checked.
+- When neither the styles nor the document defaults set a font or size, the paragraph counts as "could not be read". Word would use its own built-in default there.
 - The font advice covers the text that the finding quotes. If other text in the same paragraph is wrong for another reason, it shows up on the next check.
 - The advice names the paragraph's own style, even when that style takes the font from another one, such as `Body Text` from `Normal`.
 - Without choices, in the Streamlit app and `check_one.py`, the font advice is still the old fixed sentence.
@@ -517,6 +528,7 @@ Given on 26 December 2026, before Task 3.
 
 ## Problems we hit
 
+- **Fonts:** the parser read fonts only from formatting by hand and paragraph styles. New Word documents usually set the font in the theme, so the font check passed them without looking. Our samples all set the font in `Normal`, which hid it.
 - **Task 4:** the speed test for 25,000 sentences took over half of its limit and failed on a busy machine. The abbreviation patterns now search only the last word, and the paragraph number patterns run only after a number. The time went from 1.3 to about 0.7 seconds. The speed tests now take the best of three runs in processor time, with the same limit.
 - **Task 4:** trying the finished check on harder text showed that `the Supplier's. The fee` was missed, because the last `s` looked like an initial. It also gave wrong suggestions for `Vol. II`, `No. [●]` and `(a). The Supplier`. All now have tests.
 - **Task 3:** trying the finished check on harder text showed that `(a)(i) the Supplier` and `the Series A Preferred` were missed. Both now have tests. The second came from an exception in this plan that was too broad.

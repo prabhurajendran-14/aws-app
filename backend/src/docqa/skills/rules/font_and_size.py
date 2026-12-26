@@ -22,12 +22,15 @@ def is_wrong(font_name: str | None, font_size: float | None, style: HouseStyle) 
 
 
 def advice_for_the_cause(paragraph: Paragraph, run: Run, style: HouseStyle) -> str:
-    """Whether to clear formatting done by hand, change the paragraph's style, or both."""
+    """Whether to clear formatting done by hand, change a style, or both."""
+    change = f"to {style.body_font} {style.body_size:g} pt."
     advice = []
     if is_wrong(run.direct_font_name, run.direct_font_size, style):
         advice.append("Clear the direct formatting on this text.")
+    if is_wrong(run.character_style_font_name, run.character_style_font_size, style):
+        advice.append(f"Change the {run.character_style} style {change}")
     if is_wrong(paragraph.style_font_name, paragraph.style_font_size, style):
-        advice.append(f"Change the {paragraph.style} style to {style.body_font} {style.body_size:g} pt.")
+        advice.append(f"Change the {paragraph.style} style {change}")
     return " ".join(advice)
 
 

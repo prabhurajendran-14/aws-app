@@ -23,8 +23,10 @@ Findings with the same wrong font and size are shown as one line with a count, w
 The advice on a wrong font depends on the cause:
 
 - Text changed by hand: "Clear the direct formatting on this text."
-- The paragraph's style has the wrong font or size: the style is named with the chosen font, as in "Change the Normal style to Times New Roman 12 pt."
-- Both, when both apply.
+- The paragraph's style or a character style has the wrong font or size: the style is named with the chosen font, as in "Change the Normal style to Times New Roman 12 pt."
+- All of these that apply.
+
+The font and size are worked out the way Word does it: formatting by hand, then the character style, then the paragraph style and the styles it is based on, then the document defaults. Theme fonts count at every level.
 
 ### 2. Run the checklist on the body text
 
@@ -148,6 +150,7 @@ These are not checked in this version, and every report says so:
 
 - Tables, headers, footers and footnotes. If the document has tables, the report gives their number.
 - Font and spacing in headings
+- Paragraphs whose font could not be read, with their number
 
 The report also names each AI check that did not run, with the reason. This list does not change the status of the report.
 
