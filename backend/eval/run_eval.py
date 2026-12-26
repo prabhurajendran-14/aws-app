@@ -7,8 +7,8 @@ Usage:
     python eval/run_eval.py --run B --split test --confirm-test   # held-out set, once, at the end
 
 Matching rule: a finding is correct when its skill matches a label and it cites the
-labelled paragraph. (The evidence check already guarantees the quote is in that
-paragraph.) Several findings for the same skill and paragraph count once.
+labelled paragraph. (For LLM findings, the evidence check already guarantees the quote
+is in that paragraph.) Several findings for the same skill and paragraph count once.
 
 "Surfaced" findings are everything the checker shows a person: the report plus the
 review queue. "Report-only" scores count just the confident findings, which shows

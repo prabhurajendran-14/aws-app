@@ -84,10 +84,10 @@ def build_workflow(settings: Settings, client: LLMClient | None):
 
     def guardrails(state: CheckState) -> dict:
         # The evidence check runs before routing, so an invented finding never
-        # reaches the report or wastes a reviewer's time.
-        kept, blocked = evidence_check(state["document"],
-                                       state["rule_findings"] + state["llm_findings"])
-        return {"checked": kept, "blocked": blocked}
+        # reaches the report or wastes a reviewer's time. Rules read the document
+        # directly and cannot invent text, so only LLM findings are checked.
+        kept, blocked = evidence_check(state["document"], state["llm_findings"])
+        return {"checked": state["rule_findings"] + kept, "blocked": blocked}
 
     def route(state: CheckState) -> dict:
         # Three ways out: report (sure), review queue (unsure), dismissed (the model

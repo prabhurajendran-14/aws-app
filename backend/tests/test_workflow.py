@@ -1,4 +1,6 @@
 """Workflow tests: routing, the bad-input branch and human review. Fake LLM only."""
+import pytest
+
 from docqa.config import LLMSettings, Routing, Settings
 from docqa.llm_client import FakeBackend, LLMClient, LLMResponse, ToolCall, TransientLLMError
 from docqa.workflow import apply_review, build_workflow, check_document
@@ -58,6 +60,17 @@ def test_invented_finding_is_blocked_before_routing():
     result = run(report(finding(4, "clause 99", 0.3)), report(), report())
     assert result.review_queue == []  # a reviewer never sees it
     assert [b.finding.quote for b in result.blocked] == ["clause 99"]
+
+
+@pytest.mark.parametrize("text", ["Pay the fee\twithin 30 days.", "Pay the fee\nwithin 30 days."],
+                         ids=["tab", "line break"])
+def test_rule_finding_survives_a_tab_or_line_break(new_doc, tmp_path, text):
+    new_doc.add_paragraph().add_run(text).font.name = "Arial"  # house style is Calibri
+    path = tmp_path / "sample.docx"
+    new_doc.save(path)
+    result = check_document(str(path), Settings(), client=None)
+    assert [(f.skill, f.quote) for f in result.findings] == [("font_and_size", text)]
+    assert result.blocked == []
 
 
 def test_bad_input_takes_the_short_branch(tmp_path):
