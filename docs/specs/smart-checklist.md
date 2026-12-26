@@ -51,6 +51,8 @@ The font and size are worked out the way Word does it: formatting by hand, then 
 | 13 | Cross-references correct (AI) | Flag | Exists |
 | 14 | Party names consistent (AI) | Flag | Exists |
 
+A bold paragraph that contains a web address is not reported by check 8.
+
 Each check ends as Pass, To fix, Needs a person, or Not checked with a reason.
 
 ### 3. Rules for non-breaking spaces

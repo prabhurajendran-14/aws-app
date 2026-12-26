@@ -500,6 +500,7 @@ Added on the same day, after a test showed that a document whose font comes only
 Asked for by the owner on 26 December 2026. One commit each, tested with made-up text.
 
 - [x] **1. CSS words as font names.** `inherit`, `initial` and similar words, and general names such as `sans-serif`, are reported as text without a real font name. The advice does not change.
+- [x] **2. Web addresses in bold.** The heading style check leaves out a paragraph with `http://`, `https://`, `www.` or a name with a common ending, such as `example.co.uk`.
 
 ## Known limits after this step
 

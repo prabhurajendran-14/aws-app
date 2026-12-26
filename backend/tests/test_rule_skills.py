@@ -1,3 +1,4 @@
+import pytest
 from docx.enum.text import WD_COLOR_INDEX
 from docx.shared import Pt
 
@@ -42,6 +43,25 @@ def test_heading_flags_bold_body_heading(new_doc, parse):
 def test_heading_ignores_bold_sentences(new_doc, parse):
     new_doc.add_paragraph().add_run("This bold sentence ends with a full stop.").bold = True
     assert heading_styles.check(parse(new_doc), STYLE) == []
+
+
+@pytest.mark.parametrize("text", [
+    "https://www.example.com/fees",
+    "Read more at http://example.com",
+    "www.example.com",
+    "Visit WWW.EXAMPLE.COM today",
+    "Find us at example.co.uk/contact",
+    "example.org",
+])
+def test_heading_ignores_bold_text_with_a_web_address(new_doc, parse, text):
+    new_doc.add_paragraph().add_run(text).bold = True
+    assert heading_styles.check(parse(new_doc), STYLE) == []
+
+
+@pytest.mark.parametrize("text", ["2.1 Fees", "Fees and com.pliance", "ASP.NET Services", "Web addresses"])
+def test_heading_without_a_web_address_is_still_flagged(new_doc, parse, text):
+    new_doc.add_paragraph().add_run(text).bold = True
+    assert [f.quote for f in heading_styles.check(parse(new_doc), STYLE)] == [text]
 
 
 # leftover_markup -----------------------------------------------------------
