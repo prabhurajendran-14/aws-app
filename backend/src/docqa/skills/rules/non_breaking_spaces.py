@@ -40,7 +40,7 @@ IN_LATER_REFERENCE = re.compile(rf"{KEYWORD}{GAP}{REFERENCE}(?:{SEPARATOR}{REFER
 
 # --- Numbers and units: 30 days, thirty (30) days, 30 business days ----------------
 
-PERIOD = rf"(?i:(?:(?:business|calendar|working){GAP})?days?|weeks?|months?|years?|hours?)"
+PERIOD = rf"(?i:(?:(?:business|calendar|working){GAP})?(?:days?|weeks?|months?|years?|hours?))"
 UNIT = rf"(?:{PERIOD}|(?i:million|billion)|times?)\b"  # "5 Times Square" is a place
 # Always a quantity, even after a keyword: send Schedule 30 days before.
 PERIOD_QUANTITY = re.compile(rf"\d[\d,.]*{GAP}(?:{PERIOD}|times)\b")
@@ -62,16 +62,19 @@ STARTS_DAY = re.compile(rf"{DAY}(?!\w|[.:]\d|,\d{{3}}\b)")
 AFTER_DAY = re.compile(rf"(?<!\w)(?<!\d[.,:/]){DAY}\Z")
 STARTS_MONTH = re.compile(rf"{MONTH}\b")
 
-# --- Names and list numbers: Dr. Smith, (a) the Supplier ----------------------------
+# --- Names and labels: Dr. Smith, (a) the Supplier, condition (1) is met -------------
 
 AFTER_TITLE_WITH_STOP = re.compile(r"\b(?:Mr|Mrs|Ms|Dr)\.\Z")
 AFTER_TITLE = re.compile(r"\b(?:Mr|Mrs|Ms|Dr)\Z")
-AFTER_LETTER_LABEL = re.compile(rf"(?<![\w)])(?:{LETTER_LABEL})+\Z")
-AFTER_NUMBER_LABEL = re.compile(rf"(?:^|[:;,.]\s*|\b(?:and|or)\s+){NUMBER_LABEL}\Z")
+AFTER_LABEL = re.compile(rf"(?<![\w)])(?:{LETTER_LABEL}|{NUMBER_LABEL})+\Z")
+# A number in brackets after a number is a quantity: thirty (30) units, 30 (30) units.
+NUMBER_WORD = (r"(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen"
+               r"|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy"
+               r"|eighty|ninety|hundred|thousand|million|billion|dozen)")
+ENDS_NUMBER = re.compile(rf"(?:\b(?i:{NUMBER_WORD})|\d)[ {NBSP}]*\Z")
 # Labels that name items instead of starting one: (a) and (b), (a) to (c).
 BEFORE_NEXT_LABEL = re.compile(rf"(?:and|or)\b|to\s+{LABEL}")
-AFTER_LABEL_SERIES = re.compile(
-    rf"(?:{ANY_LETTER_LABEL}{SEPARATOR}(?:{LABEL})+|{NUMBER_LABEL}{SEPARATOR}{NUMBER_LABEL})\Z")
+AFTER_LABEL_SERIES = re.compile(rf"{LABEL}{SEPARATOR}(?:{LABEL})+\Z")
 COPYRIGHT_YEAR = re.compile(r"\d{4}\b")
 
 
@@ -113,14 +116,20 @@ def is_name(left: str, right: str) -> bool:
     return bool(AFTER_TITLE.search(left)) and right[:1].isupper()
 
 
-def is_list_number(left: str, right: str) -> bool:
-    if not left.endswith(")") or not right or right[0].isspace():
+def is_bracketed_quantity(left: str, label: re.Match[str]) -> bool:
+    """Whether the bracket holds a quantity and not a label: thirty (30) units."""
+    return label.group()[1].isdigit() and bool(ENDS_NUMBER.search(left[:label.start()]))
+
+
+def is_after_label(left: str, right: str) -> bool:
+    """The gap after a single label: (a) | the Supplier, condition (1) | is met."""
+    if not left.endswith(")") or not right or right[0].isspace() or BEFORE_NEXT_LABEL.match(right):
         return False
-    if BEFORE_NEXT_LABEL.match(right) or AFTER_LABEL_SERIES.search(left):
+    label = AFTER_LABEL.search(left)
+    if not label or is_bracketed_quantity(left, label):
         return False
-    if AFTER_NUMBER_LABEL.search(left):
-        return True
-    if not AFTER_LETTER_LABEL.search(left):
+    series = AFTER_LABEL_SERIES.search(left)
+    if series and not is_bracketed_quantity(left, series):  # hire fifty (50), and (b) pay is no series
         return False
     return not (left.endswith("(c)") and COPYRIGHT_YEAR.match(right))
 
@@ -128,7 +137,7 @@ def is_list_number(left: str, right: str) -> bool:
 def keeps_together(left: str, right: str) -> bool:
     """Whether the gap between left and right must be a non-breaking space."""
     return (is_reference(left, right) or is_date(left, right) or is_name(left, right)
-            or is_quantity(left, right) or is_list_number(left, right))
+            or is_quantity(left, right) or is_after_label(left, right))
 
 
 def suggest(text: str) -> list[SpaceEdit]:

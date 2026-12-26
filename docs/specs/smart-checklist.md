@@ -53,9 +53,9 @@ In the examples, `°` stands for a non-breaking space.
 | Between a month and a day (1 to 31), in either order | `January°5`, `5°January`, `5th°January` |
 | After Mr., Mrs., Ms. and Dr. | `Dr.°Smith` |
 | After Mr, Mrs, Ms and Dr without a full stop, when a capitalised name follows | `Mr°Smith` |
-| After a single bracketed label, including after a word such as condition, item, paragraph or clause | `(a)°the Supplier`, `condition (a)°is met`, `paragraph°(c)°sets out` |
+| After a single bracketed label, including after a word such as condition, item, paragraph or clause | `(a)°the Supplier`, `condition (a)°is met`, `paragraph°(2)°applies` |
 | Between a number and day, week, month, year, hour or time, or their plurals | `30°days`, `2°weeks`, `24°hours` |
-| Between a number and business days, working days or calendar days | `30°business days` |
+| The same with business, working or calendar before the period | `30°business days`, `30°calendar months` |
 | Between a number and million or billion | `$25°billion` |
 | The same when the number is in brackets | `thirty (30)°days`, `five (5)°years`, `thirty (30)°business days` |
 
@@ -66,6 +66,7 @@ No change is suggested where the word is used normally, such as "this section ex
 - A year is not a day. "January 2026" and "2026 January" are not changed.
 - A number that belongs to a reference is not a quantity. "Clause 5 time is of the essence" becomes "Clause°5 time is of the essence".
 - When days, weeks, months, years, hours or "times" follow the number, it is a quantity. "Send Schedule 30 days before" becomes "send Schedule 30°days before", and "send Schedule 30 business days before" becomes "send Schedule 30°business days before".
+- A number in brackets after another number is a quantity, not a label. "Thirty (30) units" is not changed.
 - Labels joined by "and", "or" or "to" are left alone. Nothing changes after the brackets in "conditions (a) and (b) are met", "(a) or (b)" and "paragraphs (a) to (c)".
 - A number means digits. "Thirty days" is not changed.
 - "Time" and "times" count in lower case only. "5 Times Square" is not changed.
@@ -78,10 +79,11 @@ These apply to body text only, not to headings.
 
 - **US:** two spaces after a full stop, colon or question mark that is followed by more text. A closing quote or bracket may come in between, as in `the "Fee." The Supplier`.
 - **European, financial or marketing:** one space.
+- When only a blank line of underscores follows a colon, as in "By: ____", US documents have one space.
 - Any other run of two or more spaces becomes one.
 - Abbreviations, initials, decimals, times and web addresses do not end a sentence, as in "e.g. this", "No. 5", "J. Smith", "Acme Ltd. shall", "10:30" and "4.2".
 - Some text can be read both ways in a US document, such as "Acme Ltd. The Supplier" or "Schedule B. The fee". One space and two spaces are both accepted there.
-- Tabs, line breaks and spaces at the end of a line or paragraph are left alone.
+- Tabs, line breaks, spaces at the start of a paragraph and spaces at the end of a line or paragraph are left alone.
 - A number or letter at the start of a paragraph, such as "1. The Supplier", "2.1. Fees", "a. Payment" or "iv. Term", is not the end of a sentence. It never gets a second space.
 - If a space must also be non-breaking, the non-breaking rule wins. "Dr.°Smith" never gets a second space. The two checks never suggest a change to the same space.
 

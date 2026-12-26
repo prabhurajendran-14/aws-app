@@ -68,6 +68,15 @@ NBSP_CHANGES = [
     ("clause (iv) applies", "clause°(iv)°applies"),
     ("this paragraph (a) applies", "this paragraph°(a)°applies"),
     ("paragraph (a)(i) applies", "paragraph°(a)(i)°applies"),
+    ("paragraph (2) applies", "paragraph°(2)°applies"),
+    ("condition (1) is met", "condition (1)°is met"),
+    ("item (12) applies", "item (12)°applies"),
+    ("paragraph (2)(a) applies", "paragraph°(2)(a)°applies"),
+    ("(1) hire fifty (50), and (2) pay", "(1)°hire fifty (50), and (2)°pay"),
+    ("paragraphs (1) and (2) apply", "paragraphs°(1) and (2) apply"),
+    ("paragraph (a) and paragraph (b) apply", "paragraph°(a) and paragraph°(b)°apply"),
+    ("paragraph (a) and the Schedule", "paragraph°(a) and the Schedule"),
+    ("paragraph (2) and the Schedule", "paragraph°(2) and the Schedule"),
     ("paragraphs (a) or (b) apply", "paragraphs°(a) or (b) apply"),
     ("paragraphs (a), (b) and (c) apply", "paragraphs°(a), (b) and (c) apply"),
     # numbers and units
@@ -92,6 +101,12 @@ NBSP_CHANGES = [
     ("within 30 calendar days", "within 30°calendar days"),
     ("30 Business Days", "30°Business Days"),
     ("1 business day", "1°business day"),
+    ("30 calendar months", "30°calendar months"),
+    ("2 working weeks", "2°working weeks"),
+    ("24 business hours", "24°business hours"),
+    ("3 calendar years", "3°calendar years"),
+    ("six (6) calendar months", "six (6)°calendar months"),
+    ("send Schedule 3 calendar months before", "send Schedule 3°calendar months before"),
     ("thirty (30) business days", "thirty (30)°business days"),
     # a reference or a quantity
     ("send Schedule 30 business days before", "send Schedule 30°business days before"),
@@ -143,12 +158,26 @@ NBSP_LEFT_ALONE = [
     "the Mr and Mrs titles",
     "a Dr will attend",
     "two (2) copies",
+    "thirty (30) units",
+    "Twenty-five (25) units",
+    "one hundred (100) units",
+    "one hundred and twenty (120) units",
+    "thirty(30) units",
+    "30 (30) units",
+    "at least one (1) of them",
+    "one (1) or more units",
     "conditions (a) and (b) are met",
     "conditions (a) or (b) are met",
     "conditions (a) to (c) are met",
     "(a) or (b)",
     "(a), (b) and (c) are met",
     "items (1) and (2) are met",
+    "items (a), (b) and (c) are due",
+    "items (1), (2) and (3) are due",
+    "items (1) and (a) are due",
+    "items (1) to (3) are due",
+    "Section°4(a) the Supplier",
+    "Section°4(2) the Supplier",
     "send the schedule 10 minutes before",
     "the Supplier(s) shall",
     "thirty days",
@@ -179,9 +208,9 @@ def test_corrected_text_has_nothing_left_to_fix(before, after):
 
 @pytest.mark.parametrize("text", [" " * 100_000, "the fee " * 25_000], ids=["one gap", "many gaps"])
 def test_very_long_paragraph_is_fast(text):
-    start = time.perf_counter()
+    start = time.process_time()
     assert non_breaking_spaces.suggest(text) == []
-    assert time.perf_counter() - start < 2
+    assert time.process_time() - start < 2
 
 
 def test_finding_quotes_the_document(new_doc, parse):
@@ -251,6 +280,9 @@ SPACING_EXAMPLES = [
     ("See www.example.com. The fee", "See www.example.com.··The fee", "See www.example.com. The fee"),
     ("It is the Supplier's. The fee", "It is the Supplier's.··The fee", "It is the Supplier's. The fee"),
     ("It is the Supplier’s. The fee", "It is the Supplier’s.··The fee", "It is the Supplier’s. The fee"),
+    ("Present: R. Penhale", "Present:··R. Penhale", "Present: R. Penhale"),
+    ("By:··____", "By:·____", "By:·____"),  # only a blank line follows
+    ("By: ____ (the Supplier)", "By:··____ (the Supplier)", "By: ____ (the Supplier)"),
     ("shall: (a)°deliver", "shall:··(a)°deliver", "shall: (a)°deliver"),
     ("One. Two: three? Four", "One.··Two:··three?··Four", "One. Two: three? Four"),
     # any other run of spaces becomes one
@@ -269,6 +301,8 @@ SPACING_EXAMPLES = [
     ('Acme Ltd.··(the "Supplier")', 'Acme Ltd.·(the "Supplier")', 'Acme Ltd.·(the "Supplier")'),
     ("5 p.m.··on", "5 p.m.·on", "5 p.m.·on"),
     ("Prof.··Smith", "Prof.·Smith", "Prof.·Smith"),
+    ("Gen.··Smith", "Gen.·Smith", "Gen.·Smith"),
+    ("signed by J.··Smith", "signed by J.··Smith", "signed by J.·Smith"),  # could be either
     ("approx.··5", "approx.·5", "approx.·5"),
     # paragraph numbers
     ("1.··The Supplier", "1.·The Supplier", "1.·The Supplier"),
@@ -318,6 +352,17 @@ SPACING_LEFT_ALONE = [
     "Mr. Smith",
     "Mr.°Smith",
     "Prof. Smith",
+    "Gen. Smith",
+    "Rev. Smith",
+    "Hon. Smith",
+    "St. Mary",
+    "By: ____",
+    "By: ____·",
+    "By: ____\tDate: ____",
+    "By: ____\nDate: ____",
+    "··The fee",
+    "·····The fee",
+    "··",
     "Acme Ltd. shall",
     "Acme Ltd. The Supplier",
     'Acme Inc. (the "Supplier")',
@@ -458,6 +503,6 @@ def test_inserted_text_is_checked_and_deleted_text_is_not(new_doc, parse):
     ("It ends.   " * 25_000 + "The", 25_000),
 ], ids=["only spaces", "one gap", "many gaps"])
 def test_spacing_is_fast_on_a_very_long_paragraph(text, count, document_type):
-    start = time.perf_counter()
+    start = time.process_time()
     assert len(spacing.suggest(text, document_type)) == count
-    assert time.perf_counter() - start < 2
+    assert time.process_time() - start < 2

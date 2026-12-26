@@ -212,13 +212,13 @@ def run_checklist(doc: Document) -> list[Finding]                 # Task 4 adds 
 | Day then month | The same kind of day, not part of a reference | A full month name with a capital |
 | Name | `Mr.`, `Mrs.`, `Ms.`, `Dr.` | A letter |
 | Name without a full stop | `Mr`, `Mrs`, `Ms`, `Dr` | A capital letter |
-| List number | A bracketed letter or Roman numeral. A bracketed digit counts only at the start, or after `:` `;` `,` `.` `and` `or` | Any text |
-| Number and unit | Digits, with or without brackets, that are not part of a reference | `day`, `week`, `month`, `year`, `hour` and their plurals, `business`, `working` or `calendar` followed by `day` or `days`, `million` or `billion`, in any case. `time` or `times`, in lower case only |
+| Label | A single bracketed letter, Roman numeral or number of up to three digits. A bracketed number straight after a number word or digit is a quantity instead | Any text |
+| Number and unit | Digits, with or without brackets, that are not part of a reference | `day`, `week`, `month`, `year`, `hour` and their plurals, any of these after `business`, `working` or `calendar`, `million` or `billion`, in any case. `time` or `times`, in lower case only |
 
 **Exceptions**
 - **Reference or quantity:** a number straight after a keyword belongs to the reference, so `clause 5 time` gives `clause°5` and nothing else. There are two exceptions:
-  - A day, week, month, year or hour (or the plural), business, working or calendar days, or `times`, follows the number. It is then always a quantity, as in `send Schedule 30 days before`.
-  - `million`, `billion`, `minute(s)`, `business`, `calendar` or `working` follows the number, and the keyword is an ordinary noun: it is plural, or comes after `the`, `this`, `that`, `a`, `an`, `each`, `every`, `any`, `such`, `its`, `their`, `our` or `your`. `minute(s)` never gets a non-breaking space itself, and `business`, `calendar` and `working` get one only before `day` or `days`.
+  - A day, week, month, year or hour (or the plural), with or without `business`, `working` or `calendar`, or `times`, follows the number. It is then always a quantity, as in `send Schedule 30 days before`.
+  - `million`, `billion`, `minute(s)`, `business`, `calendar` or `working` follows the number, and the keyword is an ordinary noun: it is plural, or comes after `the`, `this`, `that`, `a`, `an`, `each`, `every`, `any`, `such`, `its`, `their`, `our` or `your`. `minute(s)` never gets a non-breaking space itself, and `business`, `calendar` and `working` get one only before a day, week, month, year or hour.
 - **Later numbers in a reference:** in `clauses 4 and 5 time is`, the 5 also belongs to the reference. Before any other unit it is a quantity, as in `Section 4 and 30 days after`.
 - **Month or quantity:** `In May 30 days` is not a date.
 - **Percentages:** `this section 5% interest` is not a reference.
@@ -236,7 +236,8 @@ def run_checklist(doc: Document) -> list[Finding]                 # Task 4 adds 
 | `Sections 4 and 5` | `Sections°4 and 5` |
 | `under paragraph (a) the Supplier` | `under paragraph°(a)°the Supplier` |
 | `condition (a) is met`, `item (b) applies` | `condition (a)°is met`, `item (b)°applies` |
-| `paragraph (c) sets out` | `paragraph°(c)°sets out` |
+| `paragraph (c) sets out`, `paragraph (2) applies` | `paragraph°(c)°sets out`, `paragraph°(2)°applies` |
+| `30 calendar months` | `30°calendar months` |
 | `on January 5, 2026`, `January 5th` | `on January°5, 2026`, `January°5th` |
 | `on 5 January 2026`, `5th January`, `31 May` | `on 5°January 2026`, `5th°January`, `31°May` |
 | `Dr. Smith and Mrs. de Souza` | `Dr.°Smith and Mrs.°de Souza` |
@@ -269,10 +270,12 @@ def run_checklist(doc: Document) -> list[Finding]                 # Task 4 adds 
 | `5 Times Square` | `time` and `times` count in lower case only |
 | `10 minutes` | Not on the owner's list |
 | `the Mr and Mrs titles`, `a Dr will attend` | No capitalised name follows |
-| `two (2) copies` | Not a list number |
+| `two (2) copies`, `thirty (30) units` | A quantity, not a label |
+| `items (a), (b) and (c) are due` | Joined labels |
+| `Section°4(a) the Supplier` | The label is part of the number |
 | `conditions (a) and (b) are met`, `(a) or (b)` | Joined labels |
 | `thirty days`, `30-day`, `thirty business days` | No digit and space before the unit |
-| `30 business meetings` | Only business days count |
+| `30 business meetings` | Not a period |
 | `Section⇥4`, `(a)⇥the Supplier` | A tab, not a space |
 | `(c) 2026 Acme` | Copyright notice |
 
@@ -332,7 +335,7 @@ Only `is_body` paragraphs are checked. Headings are not.
 
 **Order of decisions for each gap.** The first match wins.
 
-1. Nothing follows on the line: the end of the paragraph, a line break or a tab. Leave it.
+1. The gap starts the paragraph, or nothing follows on the line: the end of the paragraph, a line break or a tab. Leave it.
 2. The gap contains a non-breaking space: leave it. Someone put it there on purpose.
 3. The gap already has a right number of spaces, from the table below: leave it.
 4. `keeps_together` is true: leave it to check 1.
@@ -345,12 +348,13 @@ A **sentence end** is `.`, `:` or `?`, then any closing quotes or brackets.
 | European, any gap | One |
 | US, not after `.`, `:` or `?` | One |
 | US, after a full stop that does not end a sentence | One |
+| US, after a colon with only underscores following | One |
 | US, could be read both ways | One or two. Three or more become one |
 | US, after any other sentence end | Two |
 
 A full stop **does not end a sentence** when:
 - it belongs to a number or letter that starts the line, such as `1.`, `2.1.`, `a.`, `iv.` or `(a).`
-- the word is always followed by more: `e.g i.e eg ie viz vs cf approx est tel Mr Mrs Ms Dr Messrs Prof Rev Hon`
+- the word is always followed by more: `e.g i.e eg ie viz vs cf approx est tel Mr Mrs Ms Dr Messrs Prof Gen Rev Hon`
 - the word is in this list, starts with a capital, and a digit follows: `No Nos Art Arts Sec Secs Cl Para Paras p pp Vol Fig Ex Sch App`
 - a small letter follows, and the word is a single letter (`J.`, `U.S.`, `p.m.`) or in this list: `Inc Ltd Co Corp Plc Pty Bros Dept Sr Jr St Ave al etc`, or a short month name
 
@@ -408,6 +412,17 @@ Decimals, times and web addresses contain no spaces, so they are never touched.
 - [x] **2. Run them.** Expected: the new tests fail.
 - [x] **3. Implement, run the full suite, then commit** `feat: check spacing for the chosen document type`.
 
+### After Task 4: answers on labels, colons and indents
+
+Asked for by the owner on 26 December 2026, when approving Task 4.
+
+- [x] **1. Numbered labels** work like letters, except for quantities such as `thirty (30) units`.
+- [x] **2. Business, working and calendar** work with every period word.
+- [x] **3. Colons in US documents** take two spaces, also after labels such as `Present:`. They take one when only a blank line of underscores follows, up to a tab or the end of the line.
+- [x] **4. Spaces at the start of a paragraph** are left alone.
+- [x] **5. `Gen.`** joins `Prof.`, `Rev.`, `Hon.` and `St.` as an abbreviation. `St.` can still end a sentence, as in `Main St. The`.
+- [x] **6. Confirmed as built:** `signed by J.··Smith` in a US document, joined labels, and `Section 4(a) the Supplier`.
+
 ### Task 5: Ask for the choices on upload
 
 **Files**
@@ -433,11 +448,10 @@ Decimals, times and web addresses contain no spaces, so they are never touched.
 ## Known limits after this step
 
 - A US sentence ending in a listed abbreviation or a single letter, such as `Schedule B. The fee`, is not corrected. For the same reason `signed by J.··Smith` is not reduced to one space in a US document. Missing one is safer than a wrong suggestion.
-- An abbreviation that is not listed, followed by a capital letter or a digit, is read as a sentence end in a US document. `Gen. Smith` gets a wrong suggestion of two spaces.
-- The colon rule also applies to labels in a US document, as in `By: ____` and `Present: R. Penhale`.
+- An abbreviation that is not listed, followed by a capital letter or a digit, is read as a sentence end in a US document. `Capt. Smith` gets a wrong suggestion of two spaces.
 - A mix of ordinary and non-breaking spaces is left alone, unless check 1 wants the gap to be non-breaking.
-- Two or more spaces used to indent the start of a paragraph become one.
-- `paragraph (2) applies` and `condition (1) is met` get no non-breaking space after the bracket. Inside a sentence, only letters and Roman numerals count as labels.
+- Spaces that indent a new line inside a paragraph, after a line break, still become one. Only the start of a paragraph is left alone.
+- A bracketed number of up to three digits that is not after another number counts as a label. A negative amount such as `a loss of (25) compared with` gets a wrong suggestion of `(25)°compared`.
 - `the 5th day` and `the 1st time` are not changed. Only a plain number counts before a unit.
 - `under clause 5 days means` is suggested as `5°days`, because days after a number always count as a quantity.
 - The font finding still advises clearing direct formatting, which does not help when the Normal style itself has the wrong font. Changing the wording would change the saved evaluation findings, so it waits for step 3.
@@ -460,6 +474,7 @@ Given on 26 December 2026, before Task 3.
 
 ## Problems we hit
 
+- **Task 4:** the speed test for 25,000 sentences took over half of its limit and failed once on a busy machine. The abbreviation patterns now search only the last word, which roughly halves the time.
 - **Task 4:** trying the finished check on harder text showed that `the Supplier's. The fee` was missed, because the last `s` looked like an initial. It also gave wrong suggestions for `Vol. II`, `No. [●]` and `(a). The Supplier`. All now have tests.
 - **Task 3:** trying the finished check on harder text showed that `(a)(i) the Supplier` and `the Series A Preferred` were missed. Both now have tests. The second came from an exception in this plan that was too broad.
 - **Task 3:** a paragraph of 50,000 words took several seconds. Each rule now looks at the cheaper side of the gap first, which brings it to about a third of a second.
