@@ -26,6 +26,8 @@ The advice on a wrong font depends on the cause:
 - The paragraph's style or a character style has the wrong font or size: the style is named with the chosen font, as in "Change the Normal style to Times New Roman 12 pt."
 - All of these that apply.
 
+A font name that is a CSS word, such as "inherit" or "initial", is not a real font. The finding says "This text has no real font name, probably because it was pasted from a web page", with the same advice.
+
 The font and size are worked out the way Word does it: formatting by hand, then the character style, then the paragraph style and the styles it is based on, then the document defaults. Theme fonts count at every level.
 
 ### 2. Run the checklist on the body text
@@ -48,6 +50,8 @@ The font and size are worked out the way Word does it: formatting by hand, then 
 | 12 | Defined terms consistent (AI) | Flag | Exists |
 | 13 | Cross-references correct (AI) | Flag | Exists |
 | 14 | Party names consistent (AI) | Flag | Exists |
+
+A bold paragraph that contains a web address is not reported by check 8.
 
 Each check ends as Pass, To fix, Needs a person, or Not checked with a reason.
 
@@ -89,6 +93,7 @@ These apply to body text only, not to headings.
 - **European, financial or marketing:** one space.
 - When a blank of underscores directly follows a colon, as in "By: ____ (the Supplier)", US documents have one space.
 - Any other run of two or more spaces becomes one.
+- A gap that mixes ordinary and non-breaking spaces counts as a run of spaces. A single non-breaking space is left alone.
 - Abbreviations, initials, decimals, times and web addresses do not end a sentence, as in "e.g. this", "No. 5", "J. Smith", "Acme Ltd. shall", "10:30" and "4.2".
 - Some text can be read both ways in a US document, such as "Acme Ltd. The Supplier" or "Schedule B. The fee". One space and two spaces are both accepted there.
 - Tabs, line breaks, spaces at the start of a line or paragraph and spaces at the end of a line or paragraph are left alone.

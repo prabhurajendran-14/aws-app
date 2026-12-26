@@ -267,6 +267,23 @@ def test_a_style_that_inherits_the_wrong_font_is_named(new_doc, font_advice):
     assert font_advice(new_doc) == ["Change the Body Text style to Times New Roman 12 pt."]
 
 
+@pytest.mark.parametrize("name", ["inherit", "initial", "Inherit", "unset", "sans-serif"])
+def test_css_word_as_a_font_name_is_explained(new_doc, tmp_path, name):
+    set_normal(new_doc)
+    new_doc.add_paragraph().add_run("Copied from a page").font.name = name
+    new_doc.add_paragraph().add_run("In a real font").font.name = "Initial Gothic"
+    path = tmp_path / "fonts.docx"
+    new_doc.save(path)
+    result = check_document(str(path), Settings(), client=None,
+                            choices=CheckChoices(document_type="us", font="times_new_roman_12"))
+    pasted, real = [f for f in result.findings if f.skill == "font_and_size"]
+    assert pasted.quote == "Copied from a page"
+    assert pasted.issue == ("This text has no real font name, probably because it was pasted "
+                            "from a web page.")
+    assert pasted.suggested_fix == CLEAR
+    assert real.issue == "Body text is in Initial Gothic 12.0 pt; house style is Times New Roman 12 pt."
+
+
 def test_without_choices_the_font_advice_is_as_before(new_doc, font_advice):
     new_doc.add_paragraph().add_run("The fee is due.").font.name = "Arial"
     assert font_advice(new_doc, None) == ["Clear the direct formatting so the text follows the Normal style."]

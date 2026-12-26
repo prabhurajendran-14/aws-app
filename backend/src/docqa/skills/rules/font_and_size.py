@@ -8,6 +8,10 @@ from docqa.models import Document, Finding, HouseStyle, Paragraph, Run
 SKILL = "font_and_size"
 
 
+# Words that CSS allows in place of a font name. Text pasted from a web page can bring them along.
+CSS_WORDS = {"inherit", "initial", "unset", "revert", "revert-layer",
+             "serif", "sans-serif", "monospace", "cursive", "fantasy", "system-ui"}
+
 Advice = Callable[[Paragraph, Run, HouseStyle], str]
 
 
@@ -34,6 +38,13 @@ def advice_for_the_cause(paragraph: Paragraph, run: Run, style: HouseStyle) -> s
     return " ".join(advice)
 
 
+def describe(run: Run, style: HouseStyle) -> str:
+    if run.font_name is not None and run.font_name.strip().lower() in CSS_WORDS:
+        return "This text has no real font name, probably because it was pasted from a web page."
+    found = f"{run.font_name or 'unknown font'} {run.font_size or '?'} pt"
+    return f"Body text is in {found}; house style is {style.body_font} {style.body_size:g} pt."
+
+
 def check(doc: Document, style: HouseStyle, advise: Advice = fixed_advice) -> list[Finding]:
     findings = []
     for paragraph in doc.paragraphs:
@@ -44,12 +55,11 @@ def check(doc: Document, style: HouseStyle, advise: Advice = fixed_advice) -> li
                 continue
             if not is_wrong(run.font_name, run.font_size, style):
                 continue
-            found = f"{run.font_name or 'unknown font'} {run.font_size or '?'} pt"
             findings.append(Finding(
                 skill=SKILL,
                 paragraph_index=paragraph.index,
                 quote=run.text.strip(),
-                issue=f"Body text is in {found}; house style is {style.body_font} {style.body_size:g} pt.",
+                issue=describe(run, style),
                 suggested_fix=advise(paragraph, run, style),
                 severity="low",
                 confidence=1.0,

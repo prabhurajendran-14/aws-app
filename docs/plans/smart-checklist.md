@@ -336,7 +336,7 @@ Only `is_body` paragraphs are checked. Headings are not.
 **Order of decisions for each gap.** The first match wins.
 
 1. The gap starts a line or the paragraph, or nothing follows on the line: the end of the paragraph, a line break or a tab. Leave it.
-2. The gap contains a non-breaking space: leave it. Someone put it there on purpose.
+2. The gap has only non-breaking spaces: leave it. Someone put them there on purpose. A mix with ordinary spaces counts as a run of spaces.
 3. The gap already has a right number of spaces, from the table below: leave it.
 4. `keeps_together` is true: leave it to check 1.
 5. Otherwise suggest the right number of spaces.
@@ -495,11 +495,20 @@ Added on the same day, after a test showed that a document whose font comes only
 - [x] Styles that are based on each other no longer make the parser run for ever.
 - [x] The parsed text and every rule finding on the 40 samples are the same before and after. The test documents were compared, not scored.
 
+### Fixes after testing with a file saved by Word
+
+Asked for by the owner on 26 December 2026. One commit each, tested with made-up text.
+
+- [x] **1. CSS words as font names.** `inherit`, `initial` and similar words, and general names such as `sans-serif`, are reported as text without a real font name. The advice does not change.
+- [x] **2. Web addresses in bold.** The heading style check leaves out a paragraph with `http://`, `https://`, `www.` or a name with a common ending, such as `example.co.uk`.
+- [x] **3. Mixed spaces.** `worldwide.°·We` is a run of two spaces, so it becomes one for European documents. Check 1 still comes first, as in `Section°·4`.
+
 ## Known limits after this step
 
 - A US sentence ending in a listed abbreviation or a single letter, such as `Schedule B. The fee`, is not corrected. For the same reason `signed by J.··Smith` is not reduced to one space in a US document. Missing one is safer than a wrong suggestion.
 - An abbreviation that is not listed, followed by a capital letter or a digit, is read as a sentence end in a US document. `Capt. Smith` gets a wrong suggestion of two spaces.
-- A mix of ordinary and non-breaking spaces is left alone, unless check 1 wants the gap to be non-breaking.
+- Two or more non-breaking spaces with no ordinary space between them are left alone, unless check 1 wants the gap.
+- One ordinary and one non-breaking space after a US sentence count as the right two spaces, so nothing is suggested.
 - A numbered list inside a sentence needs punctuation, `and` or `or` before the number. In `shall (1) deliver and (2) invoice`, only `(2)` gets a non-breaking space.
 - For the same reason, a negative amount after a comma, `and` or `or` still looks like a label, as in `in 2025, (25) in 2026`.
 - `the 5th day` and `the 1st time` are not changed. Only a plain number counts before a unit.
