@@ -19,7 +19,7 @@ The checks were built and evaluated in the original project. This repository add
 | Docker images | Not started |
 | Terraform | Not started |
 | Pull request and deploy pipelines | Not started |
-| Non-breaking space check | Planned for after the first release |
+| Non-breaking space and spacing checks | In the backend, through `POST /check`. Not in a front end yet |
 
 Update this table in the pull request that changes it.
 

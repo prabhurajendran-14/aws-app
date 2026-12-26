@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 Spec: [../specs/smart-checklist.md](../specs/smart-checklist.md) (approved 26 December 2026)
-Status: Tasks 1 to 4 are built. The owner has approved Tasks 1 to 3. Task 5 waits for the owner's go-ahead.
+Status: All five tasks are built. The owner has approved Tasks 1 to 4. Task 5 and the pull request wait for the owner.
 
 **Goal:** the user chooses a document type and a font, and the report shows missing non-breaking spaces (check 1) and wrong spacing (check 2).
 
@@ -431,19 +431,24 @@ Asked for by the owner on 26 December 2026, when approving Task 4.
 
 **Produces:** `POST /check` takes two required form fields, `document_type` and `font`, with the values from Task 2. The response gains `choices`. `/docs` shows both as lists.
 
-- [ ] **1. Write the failing tests.**
+- [x] **1. Write the failing tests.**
 
 | Test | Checks |
 |---|---|
 | `test_upload_needs_both_choices` | Either one missing, or `font=georgia_11`: 422, and `GET /runs` is empty |
 | `test_choices_are_returned` | They appear in the response and in `GET /runs/{id}` |
 | `test_document_type_changes_the_spacing_result` | One generated document gives different `spacing` findings for `us` and `european` |
+| `test_font_choice_reaches_the_font_check` | A Calibri 11 document passes with `calibri_11` and is flagged with `arial_10` |
+| `test_docs_page_offers_the_choices_as_lists` | The API description lists the allowed values, and marks both fields as required |
 
-- [ ] **2. Update the existing API tests.** The `upload` helper sends `us` and `calibri_11`, the font of the sample. In `test_check_returns_report_and_queue` and `test_works_rules_only_without_a_key`, add `non_breaking_spaces` to the expected skills. This is intended: the sample contains `section 5` and `45 days`. It has no spacing mistakes in its body text.
-- [ ] **3. Implement, then run the full suite.**
-- [ ] **4. Try it for real.** Start the API with `DOCQA_DB_PATH` and `DOCQA_LOG_DIR` pointing at a temporary folder and no API key. Upload one made-up document as `us`, then as `european`. Record both results in the pull request.
-- [ ] **5. Update the documents.** In `README.md`, change the "Non-breaking space check" row to say the check exists in the backend. The decision record explains why the evaluation keeps Calibri 11 and leaves out the new checks. The cost is that no evaluation score covers them, only tests.
-- [ ] **6. Commit** `feat: ask for document type and font on upload`. Open the pull request only when the owner asks.
+- [x] **2. Update the existing API tests.** The `upload` helper sends `us` and `calibri_11`, the font of the sample. In `test_check_returns_report_and_queue` and `test_works_rules_only_without_a_key`, add `non_breaking_spaces` to the expected skills. This is intended: the sample contains `section 5` and `45 days`. It has no spacing mistakes in its body text.
+- [x] **3. Implement, then run the full suite.**
+- [x] **4. Try it for real.** Start the API with `DOCQA_DB_PATH` and `DOCQA_LOG_DIR` pointing at a temporary folder and no API key. Upload one made-up document as `us`, then as `european`. Record both results in the pull request.
+
+  Done on 26 December 2026. The document had a heading, two paragraphs and a signature line. As `us` it gave four spacing findings: three missing second spaces and one double space between words. As `european` it gave two: one double space after a sentence, and the same one between words. Both gave the same three non-breaking space findings. Nothing was reported for the heading, `e.g.`, `Ltd.`, the paragraph number or `By: ____`. An upload without the choices returned 422, and no run was saved.
+
+- [x] **5. Update the documents.** In `README.md`, change the "Non-breaking space check" row to say the check exists in the backend. The decision record explains why the evaluation keeps Calibri 11 and leaves out the new checks. The cost is that no evaluation score covers them, only tests.
+- [x] **6. Commit** `feat: ask for document type and font on upload`. Not pushed. Open the pull request only when the owner asks.
 
 ## Known limits after this step
 
@@ -474,7 +479,7 @@ Given on 26 December 2026, before Task 3.
 
 ## Problems we hit
 
-- **Task 4:** the speed test for 25,000 sentences took over half of its limit and failed once on a busy machine. The abbreviation patterns now search only the last word, which roughly halves the time.
+- **Task 4:** the speed test for 25,000 sentences took over half of its limit and failed on a busy machine. The abbreviation patterns now search only the last word, and the paragraph number patterns run only after a number. The time went from 1.3 to about 0.7 seconds. The speed tests now take the best of three runs in processor time, with the same limit.
 - **Task 4:** trying the finished check on harder text showed that `the Supplier's. The fee` was missed, because the last `s` looked like an initial. It also gave wrong suggestions for `Vol. II`, `No. [●]` and `(a). The Supplier`. All now have tests.
 - **Task 3:** trying the finished check on harder text showed that `(a)(i) the Supplier` and `the Series A Preferred` were missed. Both now have tests. The second came from an exception in this plan that was too broad.
 - **Task 3:** a paragraph of 50,000 words took several seconds. Each rule now looks at the cheaper side of the gap first, which brings it to about a third of a second.
