@@ -10,8 +10,7 @@ import io
 import zipfile
 from collections import defaultdict
 from collections.abc import Iterable, Iterator, Sequence
-from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, NamedTuple
 
 from docx import Document as open_docx
 from docx.oxml.ns import qn
@@ -51,8 +50,7 @@ class CannotEdit(Exception):
     """The text cannot be changed safely. The message is safe to show to the user."""
 
 
-@dataclass(frozen=True)
-class Character:
+class Character(NamedTuple):  # a tuple, because a long document has very many of them
     value: str
     run: int  # which visible run of the paragraph
     element: etree._Element | None  # the w:t it is in, None for a tab, line break or hyphen element
@@ -64,6 +62,11 @@ class Character:
 def visible_runs(p) -> list:
     """Every run except those inside a tracked deletion (deleted text uses w:delText)."""
     return [r for r in p.iter(RUN) if r.getparent().tag != qn("w:del")]
+
+
+def text_of(p) -> str:
+    """The visible text, the same as Paragraph.text."""
+    return "".join(run.text for run in visible_runs(p))
 
 
 def ancestors(element, p) -> Iterator[str]:

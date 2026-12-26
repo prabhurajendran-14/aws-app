@@ -11,7 +11,7 @@ from docx.oxml.ns import qn
 
 from docqa.parser import heading_level
 from docqa.review.models import ParagraphBlock, Place, PlaceholderBlock, SavedFinding
-from docqa.review.word_text import visible_runs
+from docqa.review.word_text import text_of
 
 PARAGRAPH, TABLE = qn("w:p"), qn("w:tbl")
 
@@ -29,8 +29,7 @@ def read_blocks(original: bytes) -> list[ParagraphBlock | PlaceholderBlock]:
     index = 0
     for element in document.element.body:
         if element.tag == PARAGRAPH:
-            text = "".join(run.text for run in visible_runs(element))
-            blocks.append(ParagraphBlock(index=index, text=text,
+            blocks.append(ParagraphBlock(index=index, text=text_of(element),
                                          heading_level=levels.get(element.style, default_level)))
             index += 1
         elif element.tag == TABLE:
