@@ -102,9 +102,10 @@ def run_llm_skill(doc: Document, skill: str, client: LLMClient, prompt_version: 
                 except ValidationError as error:
                     schema_failures += 1
                     if schema_failures > client.settings.schema_retries:
+                        times = "1 time" if schema_failures == 1 else f"{schema_failures} times"
+                        # Without the details, because they quote the model's answer.
                         raise LLMSkillError(
-                            f"{skill}: report_findings failed validation "
-                            f"{schema_failures} times: {error}") from error
+                            f"{skill}: the AI's answer was not in the right form, {times}") from error
                     results.append({"type": "tool_result", "tool_use_id": call.id, "is_error": True,
                                     "content": f"Your report did not match the schema. Fix these "
                                                f"errors and call report_findings again:\n{error}"})

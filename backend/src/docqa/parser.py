@@ -7,12 +7,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from docx import Document as open_docx
 from docx.oxml.ns import qn
 from docx.text.run import Run as DocxRun
 
 from docqa.fonts import FontReader
 from docqa.models import Document, DocumentMeta, Paragraph, Run
+from docqa.review.word_text import visible_runs
+from docqa.word_file import open_word
 
 
 def heading_level(style_name: str) -> int | None:
@@ -66,12 +67,7 @@ def read_paragraph(index: int, docx_paragraph, comment_text: dict[int, str],
                    fonts: FontReader) -> Paragraph:
     p = docx_paragraph._p
 
-    # Every run except those inside a tracked deletion (deleted text uses w:delText).
-    runs = [
-        read_run(r, docx_paragraph, fonts)
-        for r in p.iter(qn("w:r"))
-        if r.getparent().tag != qn("w:del")
-    ]
+    runs = [read_run(r, docx_paragraph, fonts) for r in visible_runs(p)]
 
     comment_ids = {int(el.get(qn("w:id"))) for el in p.iter(qn("w:commentRangeStart"))}
     comment_ids |= {int(el.get(qn("w:id"))) for el in p.iter(qn("w:commentReference"))}
@@ -96,8 +92,12 @@ def read_paragraph(index: int, docx_paragraph, comment_text: dict[int, str],
 
 def parse_docx(path: str | Path) -> Document:
     path = Path(path)
-    docx = open_docx(path)
+    with open_word(path) as docx:
+        return read_document(docx, path.name)
 
+
+def read_document(docx, name: str) -> Document:
+    """The Document model of an open python-docx document."""
     comment_text = {comment.comment_id: comment.text for comment in docx.comments}
     fonts = FontReader(docx)
     paragraphs = [read_paragraph(i, p, comment_text, fonts) for i, p in enumerate(docx.paragraphs)]
@@ -111,4 +111,4 @@ def parse_docx(path: str | Path) -> Document:
         word_count=sum(len(p.text.split()) for p in paragraphs),
         unreadable_font_count=sum(p.is_body and p.has_unreadable_font for p in paragraphs),
     )
-    return Document(name=path.name, paragraphs=paragraphs, tables=tables, meta=meta)
+    return Document(name=name, paragraphs=paragraphs, tables=tables, meta=meta)
