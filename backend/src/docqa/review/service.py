@@ -21,16 +21,25 @@ from docqa.review.models import (
     DecisionRequest,
     HistoryEntry,
     ParagraphBlock,
+    Problem,
+    Result,
     Review,
     ReviewFinding,
     SavedFinding,
     TextEdit,
 )
 from docqa.review.places import blocks_of, place_findings
-from docqa.review.safety import check_edits, check_fix, space_edit
+from docqa.review.safety import (
+    check_edits,
+    check_fix,
+    checklist_again,
+    same_document,
+    same_words,
+    space_edit,
+)
 from docqa.review.stores import OriginalStore, RunStore
 from docqa.review.typed_text import cannot_type, final_text, overlap, typed_edits
-from docqa.review.word_text import open_fields
+from docqa.review.word_text import CannotEdit, corrected_docx, open_fields
 from docqa.skills.llm import LLM_SKILLS
 from docqa.skills.rules.spaces import GAP
 
@@ -118,6 +127,9 @@ class OpenReview:
             conflicts_with=conflicts,
             decision=Decision(**entry.model_dump(include=set(Decision.model_fields))) if entry else None,
         )
+
+    def accepted_edits(self) -> list[TextEdit]:
+        return [edit for edits in self.accepted.values() for edit in edits]
 
     def review(self) -> Review:
         findings = [self.describe(finding) for finding in self.run.findings]
@@ -216,4 +228,33 @@ class ReviewService:
         return self.review(run_id)
 
     def accepted_edits(self, run_id: str) -> list[TextEdit]:
-        return [edit for edits in self.open(run_id).accepted.values() for edit in edits]
+        return self.open(run_id).accepted_edits()
+
+    def corrected(self, run_id: str) -> tuple[Result, bytes | None]:
+        """The corrected file, built from the original, and whether it is ready. No file when blocked."""
+        state = self.open(run_id)
+        corrected, problems = self.build(state)
+        undecided = [id for id in state.findings if id not in state.decided]
+        if problems:
+            result = "blocked"
+        else:
+            result = "draft" if undecided or state.run.failed_skills else "ready"
+        return Result(
+            result=result, problems=problems, undecided=undecided,
+            correct_in_word=[id for id in state.findings
+                             if id in state.decided and state.decided[id].action == "correct_in_word"],
+            checks_not_run=state.run.failed_skills, not_checked=state.run.not_checked,
+        ), None if problems else corrected
+
+    @staticmethod
+    def build(state: OpenReview) -> tuple[bytes, list[Problem]]:
+        edits = state.accepted_edits()
+        try:
+            corrected = corrected_docx(state.original, edits)
+        except CannotEdit as error:
+            return b"", [Problem(check="same_document", message=f"The file could not be built. {error}")]
+        problems = same_document(state.original, corrected, edits)
+        if not any(problem.paragraph_index is None for problem in problems):  # it opens and is complete
+            problems = same_words(state.original, corrected, edits) + problems
+        # A document that is already wrong would only give misleading results here.
+        return corrected, problems or checklist_again(corrected, edits, state.run.findings, state.run.choices)

@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 Spec: [../specs/smart-checklist.md](../specs/smart-checklist.md), sections 5 to 10. Step 1: [smart-checklist.md](smart-checklist.md), merged.
-Status: Approved by the owner on 26 December 2026. Tasks 1 to 6 are built first. Task 7 waits until the owner has opened a corrected file in Word.
+Status: Approved by the owner on 26 December 2026. Tasks 1 to 6 are built. Task 7 waits until the owner has opened a corrected file in Word.
 
 **Goal:** the user accepts, rejects, types or undoes changes, and downloads a corrected `.docx` that has passed three safety checks.
 
@@ -430,7 +430,7 @@ class ReviewFinding(BaseModel):              # what the screen needs for one fin
     reason: str | None                       # why no fix is offered, or why typing is not possible
     actions: list[Action]
     conflicts_with: list[int]
-    decision: HistoryEntry | None
+    decision: Decision | None                # action, text, reviewer and time
 class Review(BaseModel):
     run_id: str
     document: str
@@ -504,7 +504,7 @@ def corrected(self, run_id: str) -> tuple[Result, bytes | None]      # None when
 
 | Check | How |
 |---|---|
-| Same words | For each paragraph, apply the edits to the original text and compare exactly. Then leave out all spaces and compare with the original plus only the typed edits. The second step catches a space fix that changes a word |
+| Same words | For each paragraph, apply the edits to the original text and compare exactly. A space fix must also replace spaces with spaces, which catches one that changes a word |
 | Same document | The corrected file opens. Paragraph and table counts match. XML outside the edited paragraphs is identical, and inside them `skeleton` and the run of every unchanged character match. All other zip parts are identical |
 | Checklist again | Run the rule checks on the corrected copy and compare with the saved rule findings, moved to their new positions. Space findings are compared by place and replacement, others by check, paragraph and issue without spaces |
 
@@ -512,11 +512,13 @@ def corrected(self, run_id: str) -> tuple[Result, bytes | None]      # None when
 - If building the file fails, the result is `blocked` with a `same_document` problem.
 - `ready` needs no problems, nothing undecided and no check that failed to run. A missing AI check therefore gives `draft`. Dismissed and blocked AI findings need no decision.
 
-- [ ] **1. Write the failing tests.**
+- `scripts/correct_one.py` writes a corrected copy from the command line, so the file can be opened in Word before the API exists.
+
+- [x] **1. Write the failing tests.**
 
 | Test | Checks |
 |---|---|
-| `test_accept_all_then_check_again` | On one dev sample of each kind, for `us` and `european`: no problems, and the saved original has the same bytes |
+| `test_accept_all_on_a_sample` | On one dev sample of each kind, for `us` and `european`: no problems, and the saved original has the same bytes |
 | `test_accept_all_then_undo_all` | The download has the same text and formatting as the original, and the same bytes |
 | `test_undo_one_of_two_fixes_in_a_paragraph` | The other fix is still in the corrected file |
 | `test_fixes_next_to_each_other` | `Dr. Smith (a) the` becomes `Dr.°Smith (a)°the`, and each fix also works without the other |
@@ -530,8 +532,8 @@ def corrected(self, run_id: str) -> tuple[Result, bytes | None]      # None when
 | `test_ready_draft_and_blocked` | Undecided flag: draft. All decided: ready. All decided but an AI check did not run: draft, naming it. No findings at all: ready |
 | `test_correct_in_word_is_listed` | The marked flags are in `correct_in_word` |
 
-- [ ] **2. Run them.** Expected: fail.
-- [ ] **3. Implement, run the full suite, then commit** `feat: build the corrected document and check it`.
+- [x] **2. Run them.** Expected: fail.
+- [x] **3. Implement, run the full suite, then commit** `feat: build the corrected document and check it`.
 
 ### Task 7: The API
 
@@ -597,3 +599,5 @@ Given on 26 December 2026, when approving this plan.
 
 - **Memory:** every document opened with python-docx keeps about 5 MB until Python's garbage collector runs. 40 small documents reach 237 MB, and 47 MB when it runs after each one. The app has always done this. It slowed the tests, so the full suite now runs one process per test file. Look at it again when choosing the memory size for hosting.
 - **Task 3:** the speed test tried 3,000 fixes and took 2 to 4 seconds, depending on how busy the machine was, against a limit of 3. It now tries 600 with the same limit.
+- **Task 5:** with 2,800 fixes in 400 paragraphs, "Accept all" took 9.6 seconds. Fixes that already have a decision are no longer tried again, which brought it to 4.4. The download checks take 4.6 seconds on the same document. Normal documents have far fewer fixes.
+- **Task 6:** the two whole-file checks run first. The checklist runs again only when both pass, because its results mean nothing for a damaged file.

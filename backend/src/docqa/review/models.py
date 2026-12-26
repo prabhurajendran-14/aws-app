@@ -142,3 +142,27 @@ class DecisionRequest(BaseModel):
         if self.action == "replace" and len(self.finding_ids) != 1:
             raise ValueError("Only one finding can be replaced at a time.")
         return self
+
+
+class Problem(BaseModel):
+    """Why the corrected document cannot be downloaded."""
+
+    check: Literal["same_words", "same_document", "checklist_again"]
+    message: str
+    finding_id: int | None = None  # the accepted change that caused it
+    paragraph_index: int | None = None
+    start: int | None = None  # in the original text of the paragraph
+    end: int | None = None
+    original_text: str | None = None  # of the whole paragraph
+    new_text: str | None = None
+
+
+class Result(BaseModel):
+    """Whether the corrected document is ready, and what is left to do."""
+
+    result: Literal["ready", "draft", "blocked"]
+    problems: list[Problem]
+    undecided: list[int]
+    correct_in_word: list[int]
+    checks_not_run: dict[str, str]
+    not_checked: list[str]

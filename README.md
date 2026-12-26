@@ -17,6 +17,7 @@ Those checks were built and evaluated in the original project. This repository a
 | Backend: checks, API and Streamlit review app | In `backend/`, runs locally |
 | Document type and font choices | Done, in the API only |
 | Non-breaking space and spacing checks | Done, in the API only |
+| Accepting fixes, undo and the corrected `.docx` | Built and tested, not in the API yet |
 | GitHub to AWS sign-in (OIDC) | Done, tested |
 | Architecture | Options drafted, awaiting approval |
 | React front end | Not started |
@@ -100,6 +101,14 @@ python scripts/check_one.py data/synthetic/dev/engagement_letter_19.docx --rules
 ```
 
 These two do not ask for the choices. They check against Calibri 11 pt and leave out the non-breaking space and spacing checks.
+
+To get a corrected copy of a document with every suggested fix accepted:
+
+```bash
+python scripts/correct_one.py data/synthetic/dev/engagement_letter_19.docx corrected.docx --type us
+```
+
+It runs no AI checks, never changes the original and never overwrites a file.
 
 ## How changes are made
 

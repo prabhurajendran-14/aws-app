@@ -92,8 +92,11 @@ def read_paragraph(index: int, docx_paragraph, comment_text: dict[int, str],
 
 def parse_docx(path: str | Path) -> Document:
     path = Path(path)
-    docx = open_docx(path)
+    return read_document(open_docx(path), path.name)
 
+
+def read_document(docx, name: str) -> Document:
+    """The Document model of an open python-docx document."""
     comment_text = {comment.comment_id: comment.text for comment in docx.comments}
     fonts = FontReader(docx)
     paragraphs = [read_paragraph(i, p, comment_text, fonts) for i, p in enumerate(docx.paragraphs)]
@@ -107,4 +110,4 @@ def parse_docx(path: str | Path) -> Document:
         word_count=sum(len(p.text.split()) for p in paragraphs),
         unreadable_font_count=sum(p.is_body and p.has_unreadable_font for p in paragraphs),
     )
-    return Document(name=path.name, paragraphs=paragraphs, tables=tables, meta=meta)
+    return Document(name=name, paragraphs=paragraphs, tables=tables, meta=meta)
