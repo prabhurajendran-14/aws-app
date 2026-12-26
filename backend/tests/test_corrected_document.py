@@ -1,4 +1,5 @@
 """The corrected document, its three checks, and whether it is ready."""
+import copy
 import hashlib
 import io
 from pathlib import Path
@@ -7,11 +8,12 @@ import correct_one
 import pytest
 from docx import Document
 from docx.oxml.ns import qn
+from docx.shared import Pt, RGBColor
 from review_setup import Checked
-from word_xml import docx_with, inserted, link, paragraph, real, run, save, show
+from word_xml import docx_with, in_font, inserted, link, paragraph, real, run, save, show
 
 from docqa.review import service
-from docqa.review.models import HistoryEntry, TextEdit
+from docqa.review.models import FontFix, HistoryEntry, TextEdit
 from docqa.review.safety import checklist_again, same_document, same_words
 from docqa.review.word_text import corrected_docx
 
@@ -240,6 +242,127 @@ def test_damage_outside_the_fixes_is_noticed():
         assert message in problem.message
     [problem] = same_document(original, b"not a Word file", edits)
     assert "does not open" in problem.message
+
+
+# --- Font fixes: only the font of the accepted runs may differ ----------------------------
+
+FONT_FIX = FontFix(finding_id=1, paragraph_index=0, runs=(0, 1), font="Arial", size=10)
+TWO_WRONG = [paragraph(run("Pay ", bold=True), run("the fee"), in_font("Arial", 10, " now")),
+             paragraph(run("Not accepted"))]
+
+
+def test_good_font_fix_passes(check):
+    checked = check(*copy.deepcopy(TWO_WRONG), font="arial_10")
+    run_ = checked.runs.load(checked.run_id)
+    assert [(f.id, f.skill, f.paragraph_index) for f in run_.findings] == [
+        (1, "font_and_size", 0), (2, "font_and_size", 1)]
+    good = corrected_docx(checked.data, [], [FONT_FIX])
+    assert same_words(checked.data, good, []) == []
+    assert same_document(checked.data, good, [], [FONT_FIX]) == []
+    assert checklist_again(good, [], run_.findings, run_.choices, [FONT_FIX]) == []
+
+
+def set_font(paragraph_index, run_index, **values):
+    def change(document):
+        font = document.paragraphs[paragraph_index].runs[run_index].font
+        for name, value in values.items():
+            setattr(font, name, value)
+    return change
+
+
+def set_colour(document):
+    document.paragraphs[0].runs[1].font.color.rgb = RGBColor(255, 0, 0)
+
+
+def set_theme_font(document):
+    document.paragraphs[0].runs[0]._r.rPr.rFonts.set(qn("w:asciiTheme"), "minorHAnsi")
+
+
+@pytest.mark.parametrize("damage, named", [
+    (set_font(0, 0, bold=None), 1),
+    (set_colour, 1),
+    (set_font(0, 1, superscript=True), 1),
+    (set_font(0, 2, name="Georgia"), 1),
+    (set_font(0, 2, size=Pt(12)), 1),
+    (set_font(0, 0, name="Georgia"), 1),
+    (set_font(0, 1, size=Pt(12)), 1),
+    (set_theme_font, 1),
+    (set_font(1, 0, name="Arial"), None),
+], ids=["bold lost", "colour", "superscript", "font of the right run", "size of the right run",
+        "another font", "another size", "theme font", "another paragraph"])
+def test_damage_next_to_a_font_fix_is_noticed(damage, named):
+    original = docx_with(*copy.deepcopy(TWO_WRONG))
+    document = Document(io.BytesIO(corrected_docx(original, [], [FONT_FIX])))
+    damage(document)
+    [problem] = same_document(original, save(document), [], [FONT_FIX])
+    assert (problem.check, problem.finding_id) == ("same_document", named)
+    assert problem.paragraph_index == (1 if named is None else 0)
+    assert ("No accepted change explains this." in problem.message) == (named is None)
+    if named:
+        assert (problem.start, problem.end) == (0, len("Pay the fee now"))
+
+
+def test_changed_word_or_style_next_to_a_font_fix_is_noticed():
+    original = docx_with(*copy.deepcopy(TWO_WRONG))
+
+    def damaged(change):
+        document = Document(io.BytesIO(corrected_docx(original, [], [FONT_FIX])))
+        change(document)
+        return save(document)
+
+    def change_word(document):
+        document.paragraphs[0].runs[1].text = "the sum"
+
+    def change_style(document):
+        document.styles["Normal"].font.name = "Arial"
+
+    [problem] = same_words(original, damaged(change_word), [])
+    assert (problem.paragraph_index, problem.new_text) == (0, "Pay the sum now")
+    assert "No accepted change explains this." in problem.message  # a font fix never explains a word
+    [problem] = same_document(original, damaged(change_style), [], [FONT_FIX])
+    assert "other than its text" in problem.message
+
+
+def test_font_fix_and_text_edit_in_one_paragraph_are_told_apart():
+    original = docx_with(paragraph(run("Pay  ", bold=True), run("the fee")))
+    edits = [edit(2, 3, 5, " ")]
+    good = corrected_docx(original, edits, [FONT_FIX])
+    assert same_document(original, good, edits, [FONT_FIX]) == []
+
+    def damaged(change):
+        document = Document(io.BytesIO(good))
+        change(document.paragraphs[0].runs)
+        return save(document)
+
+    def lose_bold(runs):
+        runs[0].bold = None
+
+    def move_a_letter(runs):
+        runs[0].text, runs[1].text = "Pay t", "he fee"
+
+    [problem] = same_document(original, damaged(lose_bold), edits, [FONT_FIX])
+    assert problem.finding_id == 1
+    [problem] = same_document(original, damaged(move_a_letter), edits, [FONT_FIX])
+    assert problem.finding_id == 2
+
+
+def test_font_fix_that_did_nothing_is_noticed(check):
+    checked = check(*copy.deepcopy(TWO_WRONG), font="arial_10")
+    run_ = checked.runs.load(checked.run_id)
+    [problem] = checklist_again(checked.data, [], run_.findings, run_.choices, [FONT_FIX])
+    assert (problem.check, problem.finding_id, problem.paragraph_index) == ("checklist_again", 1, 0)
+    assert "The fix is still needed" in problem.message
+    assert (problem.start, problem.end) == (0, len("Pay the fee now"))
+
+
+def test_new_problem_in_a_paragraph_with_a_font_fix_names_it(check):
+    checked = check(*copy.deepcopy(TWO_WRONG), font="arial_10")
+    run_ = checked.runs.load(checked.run_id)
+    document = Document(io.BytesIO(corrected_docx(checked.data, [], [FONT_FIX])))
+    document.paragraphs[0].runs[1].text = "the  fee [INSERT DATE]"
+    problems = checklist_again(save(document), [], run_.findings, run_.choices, [FONT_FIX])
+    assert [p.finding_id for p in problems] == [1, 1]
+    assert all("new problem" in p.message for p in problems)
 
 
 def test_new_problem_blocks_the_download(check):

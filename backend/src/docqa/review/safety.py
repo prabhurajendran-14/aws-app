@@ -1,6 +1,6 @@
 """Safety checks: nothing may change except what a person approved.
 
-check_fix and check_edits try a change on a copy of one paragraph, before it is offered.
+check_fix, check_font and check_edits try a change on a copy of one paragraph, before it is offered.
 same_words, same_document and checklist_again compare the whole corrected file with the
 original, before it is downloaded.
 """
@@ -17,20 +17,27 @@ from lxml import etree
 
 from docqa.models import CheckChoices, Finding, SpaceFinding
 from docqa.parser import read_document
-from docqa.review.models import Problem, SavedFinding, TextEdit
+from docqa.review.font_fix import cannot_change_font
+from docqa.review.models import FontFix, Problem, SavedFinding, TextEdit
 from docqa.review.word_text import (
     DOCUMENT_XML,
+    FONT_NAMES,
+    SIZE_CS,
+    THEME_FONTS,
     CannotEdit,
     apply_edits,
+    apply_font,
     characters,
     skeleton,
     text_of,
+    visible_runs,
 )
-from docqa.skills.rules import RULE_SKILLS, numbering_gaps, run_checklist, run_rules
+from docqa.skills.rules import RULE_SKILLS, font_and_size, numbering_gaps, run_checklist, run_rules
 from docqa.skills.rules.spaces import NBSP
 from docqa.word_file import open_word
 
 SPACES = {" ", NBSP}
+MOVED_AWAY = "The text is no longer exactly where it was found."
 
 
 def is_spaces(text: str) -> bool:
@@ -63,17 +70,41 @@ def changes_more_than_spaces(text: str, edit: TextEdit) -> bool:
     return edit.spaces_only and not (is_spaces(text[edit.start:edit.end]) and is_spaces(edit.replacement))
 
 
-def keeps_formatting(before, after, edits: Sequence[TextEdit]) -> bool:
-    """The same runs, links and tracked changes, with every character outside the edits still in
-    its own run. The text itself must already be right."""
+def has_font(p, font: FontFix) -> bool:
+    """Every run of the fix has exactly the chosen font and size, and no theme font. Read from the
+    XML and not from apply_font, so that a mistake there is noticed."""
+    half_points = f"{font.size * 2:g}"
+    runs = visible_runs(p)
+    for number in font.runs:
+        properties = runs[number].rPr
+        fonts = properties.find(qn("w:rFonts")) if properties is not None else None
+        if fonts is None or any(fonts.get(name) for name in THEME_FONTS):
+            return False
+        sizes = [properties.find(tag) for tag in (qn("w:sz"), SIZE_CS)]
+        if (any(fonts.get(name) != font.font for name in FONT_NAMES)
+                or any(size is None or size.get(qn("w:val")) != half_points for size in sizes)):
+            return False
+    return True
+
+
+def keeps_look(before, after, font: FontFix | None = None) -> bool:
+    """The same runs, links, tracked changes and formatting, except for the font of the fix."""
+    runs = font.runs if font else ()
+    return skeleton(before, runs) == skeleton(after, runs) and (font is None or has_font(after, font))
+
+
+def keeps_formatting(before, after, edits: Sequence[TextEdit], font: FontFix | None = None) -> bool:
+    """The same look, with every character outside the edits still in its own run. The text itself
+    must already be right."""
     old, new = [char.run for char in characters(before)], [char.run for char in characters(after)]
-    return skeleton(before) == skeleton(after) and all(
+    return keeps_look(before, after, font) and all(
         old[start:end] == new[moved(start, edits):moved(start, edits) + end - start]
         for start, end in unchanged_parts(len(old), edits))
 
 
-def check_edits(p, edits: Sequence[TextEdit], fields_open: int = 0) -> str | None:
-    """Try the edits on a copy of the paragraph. Returns why they are not safe, or None."""
+def check_edits(p, edits: Sequence[TextEdit], fields_open: int = 0, font: FontFix | None = None) -> str | None:
+    """Try the edits, and a font fix if there is one, on a copy of the paragraph. Returns why they
+    are not safe, or None."""
     text = text_of(p)
     if any(changes_more_than_spaces(text, edit) for edit in edits):
         return "The suggested change is not only a change of spaces."
@@ -83,9 +114,11 @@ def check_edits(p, edits: Sequence[TextEdit], fields_open: int = 0) -> str | Non
         apply_edits(trial, edits, fields_open)
     except CannotEdit as error:
         return str(error)
+    if font:
+        apply_font(trial, font)
     if text_of(trial) != edited_text(text, edits):
         return "The text after the change is not what was expected."
-    if not keeps_formatting(p, trial, edits):
+    if not keeps_formatting(p, trial, edits, font):
         return "The change would affect the formatting of other text."
     return None
 
@@ -115,8 +148,17 @@ def check_fix(p, finding: SavedFinding, fields_open: int = 0) -> str | None:
     if edit is None:
         return "The app has no exact correction for this."
     if not is_in_place(text_of(p), finding, edit):
-        return "The text is no longer exactly where it was found."
+        return MOVED_AWAY
     return check_edits(p, [edit], fields_open)
+
+
+def check_font(p, finding: SavedFinding, fix: FontFix, fields_open: int = 0) -> str | None:
+    """Why a font fix cannot be offered, or None when it is safe."""
+    if text_of(p) != finding.context:
+        return MOVED_AWAY
+    if not fix.runs:
+        return "The app found no text in the wrong font here."
+    return cannot_change_font(p, fix.runs, fields_open) or check_edits(p, [], fields_open, fix)
 
 
 # --- The whole document, before the download ---------------------------------------------
@@ -131,6 +173,11 @@ def in_paragraphs(edits: Sequence[TextEdit]) -> dict[int, list[TextEdit]]:
     return grouped
 
 
+def font_in_paragraph(fonts: Sequence[FontFix]) -> dict[int, FontFix]:
+    """At most one for each paragraph, because the font check reports a paragraph once."""
+    return {fix.paragraph_index: fix for fix in fonts}
+
+
 def nearest(position: int, edits: Sequence[TextEdit]) -> TextEdit | None:
     """The edit at a position in the new text of a paragraph, or else the closest one."""
     def distance(edit: TextEdit) -> int:
@@ -139,12 +186,16 @@ def nearest(position: int, edits: Sequence[TextEdit]) -> TextEdit | None:
     return min(edits, key=distance, default=None)
 
 
-def problem(check: str, message: str, index: int, original: str, new: str, cause: TextEdit | None,
-            position: int = 0) -> Problem:
+def problem(check: str, message: str, index: int, original: str, new: str,
+            cause: TextEdit | FontFix | None, position: int = 0) -> Problem:
+    start, end = min(position, len(original)), len(original)
+    if isinstance(cause, TextEdit):
+        start, end = cause.start, cause.end
+    elif cause:  # a font fix is about the whole paragraph
+        start = 0
     return Problem(check=check, message=message if cause else f"{message} {UNEXPLAINED}",
                    finding_id=cause.finding_id if cause else None, paragraph_index=index,
-                   start=cause.start if cause else min(position, len(original)),
-                   end=cause.end if cause else len(original), original_text=original, new_text=new)
+                   start=start, end=end, original_text=original, new_text=new)
 
 
 def first_difference(a: str, b: str) -> int:
@@ -174,8 +225,10 @@ def same_words(original: bytes, corrected: bytes, edits: Sequence[TextEdit]) -> 
     return problems
 
 
-def same_document(original: bytes, corrected: bytes, edits: Sequence[TextEdit]) -> list[Problem]:
-    """Nothing but the accepted text has changed: not the formatting, the tables or the other parts."""
+def same_document(original: bytes, corrected: bytes, edits: Sequence[TextEdit],
+                  fonts: Sequence[FontFix] = ()) -> list[Problem]:
+    """Nothing but the accepted text and fonts has changed: not the other formatting, the tables or
+    the other parts."""
     with open_word(original) as document:
         before, old_size = document.element.body, (len(document.paragraphs), len(document.tables))
     try:
@@ -186,7 +239,8 @@ def same_document(original: bytes, corrected: bytes, edits: Sequence[TextEdit]) 
     if old_size != new_size:
         return [Problem(check="same_document",
                         message=f"The number of paragraphs or tables has changed. {UNEXPLAINED}")]
-    return [*changed_parts(original, corrected), *changed_formatting(before, after, in_paragraphs(edits))]
+    return [*changed_parts(original, corrected),
+            *changed_formatting(before, after, in_paragraphs(edits), font_in_paragraph(fonts))]
 
 
 def changed_parts(original: bytes, corrected: bytes) -> list[Problem]:
@@ -202,23 +256,27 @@ def changed_parts(original: bytes, corrected: bytes) -> list[Problem]:
                             f"header or a picture. {UNEXPLAINED}")]
 
 
-def changed_formatting(before, after, grouped: dict[int, list[TextEdit]]) -> list[Problem]:
+def changed_formatting(before, after, grouped: dict[int, list[TextEdit]],
+                       fonts: dict[int, FontFix]) -> list[Problem]:
     problems = []
     index = -1  # of the paragraph
     for old, new in zip(before, after, strict=False):
         is_paragraph = old.tag == qn("w:p")
         index += is_paragraph
         edits = grouped.get(index, []) if is_paragraph else []
-        if edits:
+        font = fonts.get(index) if is_paragraph else None
+        if edits or font:
             # A wrong text is reported by same_words.
-            same = text_of(new) != edited_text(text_of(old), edits) or keeps_formatting(old, new, edits)
+            same = text_of(new) != edited_text(text_of(old), edits) or keeps_formatting(old, new, edits, font)
         else:
             same = etree.tostring(old) == etree.tostring(new)
         if same:
             continue
         if is_paragraph:
+            # With the right look, only a text edit can have moved words to other formatting.
+            by_an_edit = edits and (font is None or keeps_look(old, new, font))
             problems.append(problem("same_document", "The formatting of this paragraph has changed.", index,
-                                    text_of(old), text_of(new), edits[0] if edits else None))
+                                    text_of(old), text_of(new), edits[0] if by_an_edit else font))
         else:
             kind = "A table" if old.tag == qn("w:tbl") else "Another part of the document"
             problems.append(Problem(check="same_document", message=f"{kind} has changed. {UNEXPLAINED}"))
@@ -230,19 +288,20 @@ def without_spaces(text: str) -> str:
 
 
 def checklist_again(corrected: bytes, edits: Sequence[TextEdit], findings: Sequence[SavedFinding],
-                    choices: CheckChoices) -> list[Problem]:
+                    choices: CheckChoices, fonts: Sequence[FontFix] = ()) -> list[Problem]:
     """The rule checks on the corrected copy: every accepted fix is gone, and nothing is new."""
     with open_word(corrected) as document:
         doc = read_document(document, "corrected")
-    grouped = in_paragraphs(edits)
+    grouped, font_fixes = in_paragraphs(edits), font_in_paragraph(fonts)
     spaces = run_checklist(doc, choices.document_type)
     others = run_rules(doc, choices.house_style(), chosen_font=True)
     texts = [paragraph.text for paragraph in doc.paragraphs]
-    return [*space_problems(spaces, grouped, findings, texts), *other_problems(others, grouped, findings, texts)]
+    return [*space_problems(spaces, grouped, font_fixes, findings, texts),
+            *other_problems(others, grouped, font_fixes, findings, texts)]
 
 
 def space_problems(found: Sequence[SpaceFinding], grouped: dict[int, list[TextEdit]],
-                   findings: Sequence[SavedFinding], texts: list[str]) -> list[Problem]:
+                   fonts: dict[int, FontFix], findings: Sequence[SavedFinding], texts: list[str]) -> list[Problem]:
     left_alone = set()  # findings nobody accepted, at their new places
     for finding in findings:
         edits = grouped[finding.paragraph_index]
@@ -260,7 +319,7 @@ def space_problems(found: Sequence[SpaceFinding], grouped: dict[int, list[TextEd
         message = (f'The fix is still needed: "{finding.quote}".' if at_the_fix
                    else f'There is a new problem at "{finding.quote}": {finding.issue}')
         problems.append(problem("checklist_again", message, index, original_text(findings, index) or texts[index],
-                                texts[index], cause, finding.start_position))
+                                texts[index], cause or fonts.get(index), finding.start_position))
     return problems
 
 
@@ -270,7 +329,7 @@ def original_text(findings: Sequence[SavedFinding], index: int) -> str | None:
 
 
 def other_problems(found: Sequence[Finding], grouped: dict[int, list[TextEdit]],
-                   findings: Sequence[SavedFinding], texts: list[str]) -> list[Problem]:
+                   fonts: dict[int, FontFix], findings: Sequence[SavedFinding], texts: list[str]) -> list[Problem]:
     # An accepted fix can change the spaces inside a quoted placeholder. That is not a new problem.
     def key(finding: Finding | SavedFinding) -> tuple[str, int, str]:
         return finding.skill, finding.paragraph_index, without_spaces(finding.issue)
@@ -278,16 +337,20 @@ def other_problems(found: Sequence[Finding], grouped: dict[int, list[TextEdit]],
     known = Counter(key(finding) for finding in findings if finding.skill in RULE_SKILLS)
     problems = []
     for finding in found:
+        index = finding.paragraph_index
+        original = original_text(findings, index) or texts[index]
+        if finding.skill == font_and_size.SKILL and index in fonts:  # even though it was there before
+            problems.append(problem("checklist_again", f"The fix is still needed: {finding.issue}", index,
+                                    original, texts[index], fonts[index]))
+            continue
         if known[key(finding)]:
             known[key(finding)] -= 1
             continue
-        index = finding.paragraph_index
         edits = grouped.get(index, [])
         if not edits and finding.skill == numbering_gaps.SKILL:  # an earlier heading can cause it
             earlier = max((other for other in grouped if other < index and grouped[other]), default=index)
             edits = grouped.get(earlier, [])
         position = max(texts[index].find(finding.quote), 0)
         problems.append(problem("checklist_again", f"There is a new problem: {finding.issue}", index,
-                                original_text(findings, index) or texts[index], texts[index],
-                                nearest(position, edits), position))
+                                original, texts[index], nearest(position, edits) or fonts.get(index), position))
     return problems

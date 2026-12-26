@@ -10,7 +10,7 @@ import copy
 import io
 import zipfile
 from collections import defaultdict
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Collection, Iterable, Iterator, Sequence
 from typing import Literal, NamedTuple
 
 from docx.oxml.ns import qn
@@ -213,9 +213,27 @@ def apply_font(p, fix: FontFix) -> None:
         size_cs.set(qn("w:val"), size.get(qn("w:val")))
 
 
-def skeleton(p) -> bytes:
-    """The paragraph's XML without its text: runs, formatting, links and tracked changes."""
+def remove_font(properties) -> None:
+    fonts = properties.find(qn("w:rFonts"))
+    if fonts is not None:
+        for name in (*FONT_NAMES, *THEME_FONTS):
+            fonts.attrib.pop(name, None)
+        if not fonts.attrib:
+            properties.remove(fonts)
+    for size in properties.findall(qn("w:sz")) + properties.findall(SIZE_CS):
+        properties.remove(size)
+    if len(properties) == 0:
+        properties.getparent().remove(properties)
+
+
+def skeleton(p, any_font_in: Collection[int] = ()) -> bytes:
+    """The paragraph's XML without its text: runs, formatting, links and tracked changes.
+    The font name and size are left out for the runs with these numbers."""
     bare = copy.deepcopy(p)
+    if any_font_in:
+        for number, r in enumerate(visible_runs(bare)):
+            if number in any_font_in and r.rPr is not None:
+                remove_font(r.rPr)
     for element in bare.iter(TEXT):
         element.text = ""
         element.attrib.pop(SPACE, None)
