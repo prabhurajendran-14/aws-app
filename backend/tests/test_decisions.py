@@ -7,7 +7,7 @@ from review_setup import NOW, Checked
 from word_xml import docx_with, field, in_font, inserted, paragraph, real, run
 
 from docqa.models import CheckChoices
-from docqa.review.models import CheckedRun, DecisionRequest, ParagraphBlock
+from docqa.review.models import CheckedRun, DecisionRequest, FontPiece, ParagraphBlock
 from docqa.review.safety import edited_text
 from docqa.review.service import DecisionRefused, ReviewService, ReviewUnavailable, RunNotFound
 from docqa.review.typed_text import TypedTextError
@@ -34,7 +34,8 @@ def text_now(checked):
 
 def test_review_has_the_text_and_every_finding(checked):
     review = checked.review()
-    assert review.blocks == [ParagraphBlock(index=0, text=TEXT, heading_level=None)]
+    assert review.blocks == [ParagraphBlock(index=0, text=TEXT, heading_level=None, fonts=[
+        FontPiece(start=0, end=len(TEXT), font="Calibri", size=11)])]
     assert (review.run_id, review.document) == (checked.run_id, "made-up.docx")
     assert [TEXT[f.start:f.end] for f in review.findings] == [
         "[INSERT DATE]", " ", " ", "  ", "  ", "the Provider", "Provider pays"]

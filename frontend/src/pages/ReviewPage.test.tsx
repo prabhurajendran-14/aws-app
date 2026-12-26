@@ -5,7 +5,7 @@ import { apiAnswers, madeUpReview, REPORT } from '../test-api'
 import type { Block } from '../types/api'
 
 const paragraph = (index: number, text: string, heading_level: number | null = null): Block =>
-  ({ type: 'paragraph', index, text, heading_level })
+  ({ type: 'paragraph', index, text, heading_level, fonts: [] })
 
 function open(blocks: Block[]) {
   apiAnswers({

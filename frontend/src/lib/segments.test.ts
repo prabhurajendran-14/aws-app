@@ -8,6 +8,9 @@ const at = (id: number, highlight_start: number, highlight_end: number, more: Pa
 const shape = (text: string, findings: ReviewFinding[]) =>
   segments(text, findings).map((piece) => [piece.text, piece.findings.map((finding) => finding.id)])
 
+const accepted = { action: 'accept', text: null, reviewer: 'Asha Example', at: '' } as const
+const replaced = { ...accepted, action: 'replace' } as const
+
 test('text without findings is one piece', () => {
   expect(shape('All is well.', [])).toEqual([['All is well.', []]])
   expect(shape('', [])).toEqual([])
@@ -36,14 +39,26 @@ test('a finding without any text gives no piece', () => {
   expect(shape('', [at(1, 0, 0)])).toEqual([])
 })
 
+test('the text is also cut where the font changes', () => {
+  const fonts = [{ start: 0, end: 3, font: 'Arial', size: 10 }, { start: 3, end: 6, font: 'Georgia', size: 12 }]
+  const pieces = segments('abcdef', [at(1, 2, 4)], fonts)
+  expect(pieces.map((piece) => [piece.text, piece.look?.font, piece.findings.length])).toEqual([
+    ['ab', 'Arial', 0], ['c', 'Arial', 1], ['d', 'Georgia', 1], ['ef', 'Georgia', 0]])
+})
+
+test('new words have the font of the words they replace, and added words that of the words before', () => {
+  const fonts = [{ start: 0, end: 3, font: 'Arial', size: 10 }, { start: 3, end: 6, font: 'Georgia', size: 12 }]
+  const typed = at(1, 0, 6, { decision: replaced, changes: [
+    { start: 3, end: 3, text: '+' }, { start: 4, end: 6, text: 'new' }] })
+  expect(segments('abcdef', [typed], fonts).map((piece) => [piece.text, piece.look?.font])).toEqual([
+    ['abc', 'Arial'], ['+', 'Arial'], ['d', 'Georgia'], ['new', 'Georgia']])
+})
+
 test('the pieces always join back to the text, also with an emoji', () => {
   const text = '🙂 See Section 4 and 😀 the Provider'
   const found = [at(1, 7, 16, { start: 14, end: 15 }), at(2, 0, text.length), at(3, 10, 22), at(4, 24, 36)]
   expect(segments(text, found).map((piece) => piece.text).join('')).toBe(text)
 })
-
-const accepted = { action: 'accept', text: null, reviewer: 'Asha Example', at: '' } as const
-const replaced = { ...accepted, action: 'replace' } as const
 
 test('an accepted change is shown in place of the original text', () => {
   const fix = at(1, 3, 12, { start: 4, end: 5, decision: accepted, changes: [{ start: 4, end: 5, text: '\u00a0' }] })

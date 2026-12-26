@@ -22,6 +22,7 @@ from docqa.review.models import (
     FontFix,
     HistoryEntry,
     ParagraphBlock,
+    PlaceholderBlock,
     Problem,
     Result,
     Review,
@@ -40,6 +41,7 @@ from docqa.review.safety import (
     same_words,
     space_edit,
 )
+from docqa.review.shown_fonts import font_pieces, look_after, look_before
 from docqa.review.stores import OriginalStore, RunStore
 from docqa.review.typed_text import cannot_type, final_text, overlap, typed_edits
 from docqa.review.word_text import CannotEdit, corrected_docx, open_fields
@@ -70,7 +72,8 @@ class OpenReview:
         with open_word(original) as document:
             self.blocks = blocks_of(document)
             self.paragraphs = [paragraph._p for paragraph in document.paragraphs]
-            self.font_fixes = self.find_font_fixes(FontReader(document))  # finding ID -> its fix
+            self.fonts = FontReader(document)
+        self.font_fixes = self.find_font_fixes()  # finding ID -> its fix
         self.fields_open = open_fields(self.paragraphs)
         self.text_blocks = [block for block in self.blocks if isinstance(block, ParagraphBlock)]
 
@@ -95,11 +98,11 @@ class OpenReview:
         self.accepted_fonts = [fix for id, fix in self.font_fixes.items()
                                if id in self.decided and self.decided[id].action == "accept"]
 
-    def find_font_fixes(self, fonts: FontReader) -> dict[int, FontFix]:
+    def find_font_fixes(self) -> dict[int, FontFix]:
         style = self.run.choices.house_style()
         return {finding.id: FontFix(
                     finding_id=finding.id, paragraph_index=finding.paragraph_index,
-                    runs=wrong_runs(self.paragraphs[finding.paragraph_index], fonts, style),
+                    runs=wrong_runs(self.paragraphs[finding.paragraph_index], self.fonts, style),
                     font=style.body_font, size=style.body_size)
                 for finding in self.run.findings if finding.skill == font_and_size.SKILL}
 
@@ -149,6 +152,8 @@ class OpenReview:
             highlight_start=highlight_start, highlight_end=highlight_end,
             kind="fix" if is_fix else "flag",
             after=after,
+            font_before=look_before(p, self.fonts, font) if is_fix and font else None,
+            font_after=look_after(font) if is_fix and font else None,
             changes=[TextChange(start=edit.start, end=edit.end, text=edit.replacement)
                      for edit in self.accepted.get(finding.id, [])],
             reason=reason,
@@ -160,12 +165,19 @@ class OpenReview:
     def accepted_edits(self) -> list[TextEdit]:
         return [edit for edits in self.accepted.values() for edit in edits]
 
+    def shown_blocks(self) -> list[ParagraphBlock | PlaceholderBlock]:
+        """The blocks with the fonts as they are now."""
+        accepted = {fix.paragraph_index: fix for fix in self.accepted_fonts}
+        return [block.model_copy(update={
+                    "fonts": font_pieces(self.paragraphs[block.index], self.fonts, accepted.get(block.index))})
+                if isinstance(block, ParagraphBlock) else block for block in self.blocks]
+
     def review(self) -> Review:
         findings = [self.describe(finding) for finding in self.run.findings]
         return Review(
             run_id=self.run.run_id, document=self.run.document,
             document_type=self.run.choices.document_type, font=self.run.choices.font,
-            checks=check_states(findings, self.run.failed_skills), blocks=self.blocks, findings=findings,
+            checks=check_states(findings, self.run.failed_skills), blocks=self.shown_blocks(), findings=findings,
             fixes_per_check=dict(Counter(f.skill for f in findings if "accept" in f.actions)))
 
     # --- Refusing a decision ----------------------------------------------------------

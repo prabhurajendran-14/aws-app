@@ -81,11 +81,27 @@ class Place(BaseModel):
     repeated: bool = False  # the quote is in the paragraph more often than it was reported
 
 
+class FontLook(BaseModel):
+    """A font and its size. None: the document does not say, or it could not be read."""
+
+    font: str | None  # as the document names it, so it can hold anything
+    size: float | None  # in points
+
+
+class FontPiece(FontLook):
+    """A part of a paragraph's text in one font and size."""
+
+    start: int
+    end: int
+
+
 class ParagraphBlock(BaseModel):
     type: Literal["paragraph"] = "paragraph"
     index: int  # the paragraph_index that findings use
     text: str
     heading_level: int | None
+    # The whole text in pieces, as it looks now: an accepted font fix counts. Positions are in text.
+    fonts: list[FontPiece] = []
 
 
 class PlaceholderBlock(BaseModel):
@@ -131,6 +147,8 @@ class ReviewFinding(BaseModel):
     highlight_end: int
     kind: Literal["fix", "flag"]
     after: str | None  # the quote after the fix
+    font_before: FontLook | None  # for a font fix only: the look of the wrong words
+    font_after: FontLook | None
     changes: list[TextChange]  # what the accepted fix or typed text changed. Empty for anything else
     reason: str | None  # why no fix is offered, or why the words cannot be typed over
     actions: list[Action]  # what the user can do now

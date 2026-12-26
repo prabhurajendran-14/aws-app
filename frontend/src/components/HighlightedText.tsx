@@ -1,11 +1,13 @@
 import { Fragment, type KeyboardEvent } from 'react'
 import { findingLabel } from '../lib/findings'
 import { segments, type Segment } from '../lib/segments'
-import type { ReviewFinding } from '../types/api'
+import { fontStyle } from '../lib/fonts'
+import type { FontPiece, ReviewFinding } from '../types/api'
 import { VisibleSpaces } from './VisibleSpaces'
 
 type Props = {
   text: string
+  fonts: FontPiece[]
   findings: ReviewFinding[]
   names: Record<string, string> // the readable name of each check
   selectedId: number | undefined
@@ -25,6 +27,12 @@ function look({ kind, decision, changes }: ReviewFinding): string {
 /** Whether a finding is about spaces only: then its highlight has the words around them too. */
 const isAboutSpaces = (finding: ReviewFinding) =>
   finding.highlight_end - finding.highlight_start > finding.end - finding.start
+
+/** A piece in its own font and size, unless the highlight around it already has them. */
+function Piece({ piece, around }: { piece: Segment; around?: FontPiece }) {
+  const text = <PieceText piece={piece} />
+  return piece.look && piece.look !== around ? <span style={fontStyle(piece.look)}>{text}</span> : text
+}
 
 /** The spaces of an open finding, and those of an accepted fix, are drawn. All other text is plain. */
 function PieceText({ piece }: { piece: Segment }) {
@@ -50,16 +58,19 @@ function groups(pieces: Segment[]): Segment[][] {
 }
 
 /** One paragraph. Each finding that can be seen is one button for the keyboard, in the flow of the text. */
-export function HighlightedText({ text, findings, names, selectedId, onPick }: Props) {
+export function HighlightedText({ text, fonts, findings, names, selectedId, onPick }: Props) {
   const reached = new Set<number>()
-  return groups(segments(text, findings)).map((pieces, position) => {
-    const content = pieces.map((piece, index) => <PieceText key={index} piece={piece} />)
-    const finding = pieces[0].findings[0]
+  return groups(segments(text, findings, fonts)).map((pieces, position) => {
+    const { findings: [finding], look: around } = pieces[0]
+    const content = pieces.map((piece, index) => (
+      <Piece key={index} piece={piece} around={finding && around} />
+    ))
     if (!finding) return <Fragment key={position}>{content}</Fragment>
     const selected = pieces.every((piece) => piece.findings.some(({ id }) => id === selectedId))
     const pick = () => onPick(finding.id)
     const shared = {
       className: `cursor-pointer scroll-mt-24 scroll-mb-[55vh] rounded-[3px] box-decoration-clone py-0.5 min-[1030px]:scroll-mb-24 ${look(finding)} ${selected ? 'relative z-1 ring-3 ring-ink' : ''}`,
+      style: around && fontStyle(around), // the highlight is as high as its text
       'data-selected': selected || undefined,
       onClick: pick,
     }

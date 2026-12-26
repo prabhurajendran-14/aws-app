@@ -5,7 +5,7 @@ that converts them. Nothing is changed in place, because one finding can be in t
 """
 from __future__ import annotations
 
-from docqa.review.models import ParagraphBlock, Problem, Result, Review, ReviewFinding, TextChange
+from docqa.review.models import ParagraphBlock, PlaceholderBlock, Problem, Result, Review, ReviewFinding, TextChange
 from docqa.review.places import to_javascript
 
 
@@ -24,6 +24,16 @@ def report_for_javascript(report: dict) -> dict:
                         for group in report["font_groups"]]}
 
 
+def block_for_javascript(block: ParagraphBlock | PlaceholderBlock) -> ParagraphBlock | PlaceholderBlock:
+    if not isinstance(block, ParagraphBlock):
+        return block
+    fonts, end = [], 0
+    for piece in block.fonts:  # each starts where the one before it ends
+        start, end = end, end + to_javascript(block.text[piece.start:piece.end], piece.end - piece.start)
+        fonts.append(piece.model_copy(update={"start": start, "end": end}))
+    return block.model_copy(update={"fonts": fonts})
+
+
 def review_for_javascript(review: Review) -> Review:
     texts = {block.index: block.text for block in review.blocks if isinstance(block, ParagraphBlock)}
 
@@ -36,7 +46,8 @@ def review_for_javascript(review: Review) -> Review:
         changes = [change.model_copy(update=convert(change, text, "start", "end")) for change in finding.changes]
         findings.append(finding.model_copy(update={
             "changes": changes, **convert(finding, text, "start", "end", "highlight_start", "highlight_end")}))
-    return review.model_copy(update={"findings": findings})
+    return review.model_copy(update={
+        "findings": findings, "blocks": [block_for_javascript(block) for block in review.blocks]})
 
 
 def result_for_javascript(result: Result) -> Result:

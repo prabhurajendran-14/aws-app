@@ -6,6 +6,7 @@ import {
   user, FLAG, FONT, spacing, date, term, REVIEW, by, decided, open, paper, highlight, item, itemButtons,
   press, sent,
 } from '../test-review'
+import type { FontPiece, Review } from '../types/api'
 
 beforeEach(() => {
   window.location.hash = '#/review/run-1'
@@ -98,6 +99,62 @@ test('the line works from the keyboard, and is pale once accepted', async () => 
   expect(lineLook()).not.toContain('bg-primary')
 })
 
+/** The first paragraph in these fonts, as the API would send it. */
+function inFonts(review: Review, ...fonts: FontPiece[]): Review {
+  return { ...review, blocks: review.blocks.map((block) =>
+    block.type === 'paragraph' && block.index === 0 ? { ...block, fonts } : block) }
+}
+const looks = () => [...paper().children[0].querySelectorAll<HTMLElement>('[style]')]
+  .map((element) => [element.textContent, element.style.fontFamily, element.style.fontSize])
+
+test('text is drawn in the font and size that it has now', async () => {
+  const calibri = { font: 'Calibri', size: 11 }, times = { font: 'Times New Roman', size: 12 }
+  const review = inFonts({ ...REVIEW, findings: [FONT] }, { start: 0, end: 22, ...calibri })
+  const fixed = inFonts(decided(review, 9, 'accept'), { start: 0, end: 22, ...times })
+  let now = fixed
+  await open(review, {}, () => Response.json(now))
+  const before = [['Paid. Next. Then rest.', 'Calibri, sans-serif', '17.6px']]
+  expect(looks()).toEqual(before)
+  await press('Accept')
+  await within(item()).findByText(/^Accepted/)
+  expect(looks()).toEqual([['Paid. Next. Then rest.', 'Times New Roman, Tinos, serif', '19.2px']])
+  now = review
+  await press('Undo')
+  await within(item()).findByRole('button', { name: 'Accept' })
+  expect(looks()).toEqual(before)
+})
+
+test('highlights keep working when the font changes inside them', async () => {
+  await open(inFonts(REVIEW, { start: 0, end: 6, font: 'Arial', size: 10 }, { start: 6, end: 22, font: 'Georgia', size: 12 }))
+  expect(highlight(/^Spacing/).textContent).toBe('Paid.·Next')
+  expect(looks().map(([text, family]) => [text, family])).toEqual([
+    ['Paid.·Next', 'Arial, sans-serif'], // the highlight itself, so that it is as high as its text
+    ['Next', 'Georgia, sans-serif'], ['. Then rest.', 'Georgia, sans-serif']])
+})
+
+test('headings are drawn in their font too', async () => {
+  const fonts = [{ start: 0, end: 4, font: 'Georgia', size: 16 }]
+  await open({ ...REVIEW, blocks: [{ type: 'paragraph', index: 0, text: 'Fees', heading_level: 1, fonts }], findings: [] })
+  expect(within(screen.getByRole('heading', { name: 'Fees' })).getByText('Fees').style.fontFamily).toBe('Georgia, sans-serif')
+})
+
+test('a harmful font name can only choose a font', async () => {
+  const font = 'x"; position: fixed; background: url(https://evil.example/a.png) } body { display: none }'
+  await open(inFonts(REVIEW, { start: 0, end: 22, font, size: 11 }))
+  const drawn = paper().children[0].querySelector<HTMLElement>('[style]')!
+  expect([...drawn.style]).toEqual(['font-family', 'font-size'])
+  expect(drawn.getAttribute('style')).not.toMatch(/url\(|[{}]/)
+})
+
+test('a font finding shows a few words before and after, each in its own font', async () => {
+  await open({ ...REVIEW, findings: [{ ...FONT, quote: 'One two three four five six seven', after: 'One two three four five six seven' }] })
+  const shown = within(item()).getAllByRole('definition')
+  expect(shown.map((element) => element.textContent)).toEqual([
+    'One two three four five…Calibri 11 pt', 'One two three four five…Times New Roman 12 pt'])
+  expect(shown.map((element) => element.querySelector<HTMLElement>('[style]')!.style.fontFamily)).toEqual([
+    'Calibri, sans-serif', 'Times New Roman, Tinos, serif'])
+})
+
 test('a rejected wrong font has no line until the mouse or the keyboard is on it', async () => {
   await open(decided({ ...REVIEW, findings: [FONT, date] }, 9, 'reject'))
   expect(lineLook()).toContain('bg-transparent')
@@ -106,7 +163,7 @@ test('a rejected wrong font has no line until the mouse or the keyboard is on it
 })
 
 test('a wrong font that cannot be fixed is red like every flag', async () => {
-  const flag = { ...FONT, ...FLAG, actions: [...FLAG.actions], reason: 'This paragraph has tracked changes.' }
+  const flag = { ...FONT, ...FLAG, font_before: null, font_after: null, actions: [...FLAG.actions], reason: 'This paragraph has tracked changes.' }
   await open({ ...REVIEW, findings: [flag] })
   expect(line().className).toContain('bg-flag-pale')
 })
@@ -183,7 +240,7 @@ test('Next and Previous go through every finding, also one without any text', as
     highlight_end: 0, ...FLAG, actions: [...FLAG.actions] })
   await open({
     ...REVIEW,
-    blocks: [...REVIEW.blocks, { type: 'paragraph', index: 2, text: '', heading_level: null }],
+    blocks: [...REVIEW.blocks, { type: 'paragraph', index: 2, text: '', heading_level: null, fonts: [] }],
     checks: [...REVIEW.checks, madeUpCheck({ skill: 'heading_styles', name: 'Heading styles' })],
     findings: [empty, term, date, spacing], // the page puts them in the order of the document
   })
@@ -222,10 +279,8 @@ test('the reason why there is no fix is shown', async () => {
 })
 
 test('a wrong font says how many other paragraphs have it', async () => {
-  const font = madeUpFinding({ id: 9, skill: 'font_and_size', after: 'Paid. Next' })
-  await open({ ...REVIEW, findings: [font] }, { font_groups: [{ findings: [{ id: 9 }, { id: 10 }, { id: 11 }] }] })
+  await open({ ...REVIEW, findings: [FONT] }, { font_groups: [{ findings: [{ id: 9 }, { id: 10 }, { id: 11 }] }] })
   expect(item().textContent).toContain('2 other paragraphs have the same problem.')
-  expect(item().textContent).not.toContain('Before') // no word changes
 })
 
 test('words that were not found are explained', async () => {

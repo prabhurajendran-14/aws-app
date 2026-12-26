@@ -1,5 +1,6 @@
 import type { FormEvent, ReactNode, Ref } from 'react'
-import type { Action, CheckState, Decision, ReviewFinding } from '../types/api'
+import { fontName, fontStyle } from '../lib/fonts'
+import type { Action, CheckState, Decision, FontLook, ReviewFinding } from '../types/api'
 import { ChangeText } from './ChangeText'
 import { Message } from './Message'
 import { Button } from './ui/button'
@@ -29,6 +30,24 @@ function Version({ name, text }: { name: string; text: string }) {
     <div className="flex gap-3">
       <dt className="w-13 flex-none text-[15px]/7 font-semibold">{name}</dt>
       <dd className="min-w-0 font-document text-lg/7 wrap-anywhere"><VisibleSpaces text={text} /></dd>
+    </div>
+  )
+}
+
+const FEW = 5
+
+/** A few words of the text in the font, with its name and size. */
+function Sample({ name, words, look }: { name: string; words: string; look: FontLook }) {
+  const all = words.split(' ')
+  return (
+    <div className="flex gap-3">
+      <dt className="w-13 flex-none text-[15px]/7 font-semibold">{name}</dt>
+      <dd className="min-w-0 wrap-anywhere">
+        <span className="block leading-7" style={fontStyle(look)}>
+          {all.slice(0, FEW).join(' ')}{all.length > FEW && '…'}
+        </span>
+        <span className="text-sm text-ink-soft">{fontName(look)}</span>
+      </dd>
     </div>
   )
 }
@@ -126,6 +145,12 @@ export function SelectedItem(props: Props) {
         <dl className="flex flex-col gap-1">
           <Version name="Before" text={quote} />
           <Version name="After" text={after} />
+        </dl>
+      )}
+      {finding.font_before && finding.font_after && (
+        <dl className="flex flex-col gap-2">
+          <Sample name="Before" words={quote} look={finding.font_before} />
+          <Sample name="After" words={quote} look={finding.font_after} />
         </dl>
       )}
       {others > 0 && (

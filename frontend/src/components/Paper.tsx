@@ -72,8 +72,7 @@ export function Paper({ blocks, findings, names, selectedId, jump, onPick }: Pro
               />
             ))}
             <HighlightedText
-              text={block.text} findings={here.filter((finding) => !isFontFix(finding))} names={names}
-              selectedId={selectedId} onPick={onPick}
+              text={block.text} fonts={block.fonts} findings={here.filter((finding) => !isFontFix(finding))} names={names} selectedId={selectedId} onPick={onPick}
             />
           </Paragraph>
         )

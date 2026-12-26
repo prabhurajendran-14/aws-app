@@ -24,11 +24,12 @@ export const term = madeUpFinding({
 export const FONT = madeUpFinding({
   id: 9, skill: 'font_and_size', quote: 'Paid. Next. Then rest.', after: 'Paid. Next. Then rest.',
   start: 0, end: 22, highlight_start: 0, highlight_end: 22,
+  font_before: { font: 'Calibri', size: 11 }, font_after: { font: 'Times New Roman', size: 12 },
 })
 export const REVIEW = madeUpReview({
   blocks: [
-    { type: 'paragraph', index: 0, text: 'Paid. Next. Then rest.', heading_level: null },
-    { type: 'paragraph', index: 1, text: 'Due on 5 January the Provider pays.', heading_level: null },
+    { type: 'paragraph', index: 0, text: 'Paid. Next. Then rest.', heading_level: null, fonts: [] },
+    { type: 'paragraph', index: 1, text: 'Due on 5 January the Provider pays.', heading_level: null, fonts: [] },
   ],
   checks: [
     madeUpCheck({ skill: 'non_breaking_spaces', name: 'Non-breaking spaces' }),

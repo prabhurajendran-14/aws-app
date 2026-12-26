@@ -3,11 +3,20 @@
 export type DocumentType = 'us' | 'european'
 export type FontChoice = 'arial_10' | 'times_new_roman_12' | 'calibri_11'
 
+/** null: the document does not say, or it could not be read. */
+export type FontLook = {
+  font: string | null // from the document, so it can hold anything: draw it with lib/fonts only
+  size: number | null // in points
+}
+
+export type FontPiece = FontLook & { start: number; end: number }
+
 export type ParagraphBlock = {
   type: 'paragraph'
   index: number
   text: string
   heading_level: number | null // 0 for the title
+  fonts: FontPiece[] // the whole text in pieces, as it looks now
 }
 
 /** Stands where the document has something that the app does not read. */
@@ -52,6 +61,8 @@ export type ReviewFinding = {
   highlight_end: number
   kind: 'fix' | 'flag'
   after: string | null // the quote after the fix
+  font_before: FontLook | null // for a font fix only
+  font_after: FontLook | null
   changes: TextChange[] // what the accepted fix or typed text changed, empty for anything else
   reason: string | null
   actions: Action[] // what the user can do now

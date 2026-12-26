@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task, in one session without subagents. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 Spec: [../specs/smart-checklist.md](../specs/smart-checklist.md), sections 1, 5, 6, 9 and 10. Screens: [../design/screens/](../design/screens/README.md).
-Status: Tasks 1 to 3 are built, 26 December 2026. The owner still has to try Task 3 with a real API key. Task 4 follows.
+Status: Tasks 1 to 3 are built and approved, 26 December 2026. Task 4 follows.
 
 **Goal:** a person can upload a Word document, review every finding and download the corrected copy, in a React page.
 
@@ -92,6 +92,7 @@ Checked against all six screens.
 | The screen unticks whole checks before "Accept all". The spec lets the user untick any fix | A tick per check, as on the screen. The owner decided on 26 December 2026 that this is enough. A single fix can be rejected first |
 | "Accept all" for one check is not a separate button | Leave only that check ticked |
 | The document on the screen already shows `°` and `··` before a fix is accepted | **Owner's decision, 26 December 2026.** An open fix shows the spaces as they are now, on blue. An accepted fix or typed replacement shows the new text with a thin blue underline. A rejected fix shows the plain original. An open font fix has only a strong blue line beside the paragraph, with no highlight, so that small fixes stand out. The line is pale once accepted. The colour explanation gains "Underlined: fixed" and "Blue line: wrong font or size" |
+| The document on the screen is drawn in one font | **Owner's decision, 26 December 2026.** Text is drawn in the font and size it has now, headings included, so that accepting a font fix is visible. The API sends them (`ParagraphBlock.fonts`). One fixed scale, 1.6 pixels for a point. No font is downloaded: if the computer does not have it, a fallback is drawn. A font finding shows a few words Before and After |
 | "Undo everything" acts at once, and there is no undo for one check | Asks first, as the owner decided, with the same ticks per check |
 | "Change text" acts at once. The spec shows the final text first | "Change text" shows the final text, then "Confirm" |
 | Wrong fonts have no line per font with a count | The checklist gives the count. A font finding says how many others have the same problem, from `font_groups` |
@@ -106,6 +107,7 @@ Checked against all six screens.
 - **Highlights.** The paragraph is cut wherever a finding starts or ends. Each piece takes the look of the shortest finding covering it.
 - **Every finding can be reached without a highlight**, through the checklist and "Previous" and "Next".
 - **Spaces** are drawn as `·` (ordinary) and `°` (non-breaking) in the before and after text, and in the document only at the spaces of an open or accepted fix.
+- **Font names come from the document**, so `src/lib/fonts.ts` is the only place that puts them in a style: letters, digits and a few harmless signs, at most 64, in quotes, with a fallback.
 - **Time limits:** 10 minutes for a check, 30 seconds for the rest. Nothing is retried automatically, because a second check could cost money.
 
 ## Files
@@ -251,6 +253,7 @@ Inputs the request implies but does not mention. Each has a test in the task sho
 ## Problems we hit
 
 - **"Accept all" with 1,200 fixes** (400 paragraphs, each with a wrong font and two wrong spaces) takes about 2.5 to 3 seconds in the browser: 2 or more on the server, which tries every fix alone and then together, and 0.1 to 0.4 on the page. On a busy computer it took up to 8.
+- Drawing the real fonts did not make that slower: 2.1 to 2.3 seconds, against 2.1 to 2.6 just before. The server needs up to 0.2 seconds more, which is less than the difference between two runs.
 - `uvicorn --reload` reads every Python file under `backend/` again and again, `.venv` included, and used half a processor core. With `--reload-dir src` it used under 1%.
 - The last safety check compares findings by their wording. Documents checked earlier have "11.0 pt", so the comparison accepts both forms. Without that, their downloads would have been blocked.
 - Vite allows one development server for each project. To check a change while the owner's is running, serve the built page from a temporary FastAPI on another port.
