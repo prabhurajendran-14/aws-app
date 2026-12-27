@@ -91,6 +91,7 @@ export type Review = {
   document: string
   document_type: DocumentType
   font: FontChoice
+  saved_ai_answers: boolean // the sample document of the tour
   checks: CheckState[]
   blocks: Block[]
   findings: ReviewFinding[]
@@ -128,6 +129,24 @@ export type SafetyCheck = { check: SafetyCheckName; status: 'passed' | 'failed' 
 
 /** A place in the text of the result. */
 export type Mark = { finding_id: number | null; paragraph_index: number; start: number; end: number }
+
+/** One check on the Help page. */
+export type CheckHelp = {
+  skill: string
+  name: string
+  by_ai: boolean
+  finds: string
+  example: string
+  example_fixed: string | null
+  in_app: 'fix' | 'type' | 'word' // corrected by the app, by typing in the app, or in Word only
+}
+
+export type Help = {
+  checks: CheckHelp[]
+  known_limits: { title: string; text: string }[]
+  max_file_mb: number
+  max_paragraphs: number
+}
 
 export type Result = {
   result: 'ready' | 'draft' | 'blocked'

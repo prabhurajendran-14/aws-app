@@ -1,11 +1,15 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { HelpLink } from '../components/HelpLink'
+import { HomeButton } from '../components/HomeLink'
 import { Opening } from '../components/Opening'
 import { ReportTable } from '../components/ReportTable'
+import { SampleNote } from '../components/SampleNote'
 import { Button } from '../components/ui/button'
 import { VisibleSpaces } from '../components/VisibleSpaces'
 import { downloadAddress } from '../lib/address'
 import { DOCUMENT_TYPES, FONTS } from '../lib/choices'
 import { decisionText, fewWords, inOrder } from '../lib/findings'
+import { focusTitle } from '../lib/focus'
 import { fontName } from '../lib/fonts'
 import { changesIn, RESULTS, summary } from '../lib/result'
 import { useResult, type Opened } from '../lib/useResult'
@@ -37,9 +41,9 @@ function After({ finding: { quote, after, font_after, decision } }: { finding: R
   return font_after ? <InFont words={quote} look={font_after} /> : <VisibleSpaces text={after ?? quote} />
 }
 
-function Part({ title, children }: { title: string; children: ReactNode }) {
+function Part({ title, tour, children }: { title: string; tour?: string; children: ReactNode }) {
   return (
-    <section aria-label={title} className="flex flex-col gap-2.5">
+    <section aria-label={title} data-tour={tour} className="flex flex-col gap-2.5">
       <h2 className="break-after-avoid text-xl font-semibold print:text-[13pt]">{title}</h2>
       {children}
     </section>
@@ -55,7 +59,7 @@ export function ReportPage({ runId }: { runId: string }) {
 /** Every decision that counts now, for the file. It comes from the saved history, without undone decisions. */
 function Report({ review, result }: Opened) {
   const title = useRef<HTMLHeadingElement>(null)
-  useEffect(() => title.current?.focus(), [])
+  useEffect(() => focusTitle(title.current), [])
 
   const names = Object.fromEntries(review.checks.map((check) => [check.skill, check.name]))
   const findings = inOrder(review.findings)
@@ -76,9 +80,15 @@ function Report({ review, result }: Opened) {
   return (
     <div className="min-h-screen bg-desk print:bg-white">
       <title>{`Change report - ${review.document}`}</title>
-      <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2.5 bg-primary px-[clamp(20px,2.5vw,32px)] py-4 text-white print:hidden">
-        <a href={downloadAddress(review.run_id)} className="inline-flex min-h-11 items-center font-medium underline">Back to download</a>
-        <Button type="button" variant="light" onClick={() => window.print()}>Print or save as PDF</Button>
+      <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2.5 bg-primary px-[clamp(20px,2.5vw,32px)] py-4.5 text-white print:hidden">
+        <div className="flex flex-wrap gap-x-5 self-start">
+          <HomeButton />
+          <a href={downloadAddress(review.run_id)} className="inline-flex min-h-11 items-center font-medium underline">Back to download</a>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5">
+          <HelpLink />
+          <Button type="button" variant="light" onClick={() => window.print()}>Print or save as PDF</Button>
+        </div>
       </header>
       <main className="mx-auto my-7 flex max-w-5xl flex-col gap-8 bg-white px-[clamp(20px,4vw,48px)] py-9 shadow-sm print:m-0 print:max-w-none print:gap-6 print:p-0 print:text-[10pt] print:shadow-none">
         <h1 ref={title} tabIndex={-1} className="text-[32px]/tight font-semibold outline-none print:text-[18pt]">Change report</h1>
@@ -92,8 +102,9 @@ function Report({ review, result }: Opened) {
             ))}
           </dl>
           <p>{summary(result, changes)}</p>
+          <SampleNote review={review} />
         </Part>
-        <Part title="Decisions">
+        <Part title="Decisions" tour="decisions">
           <p className="text-[15px] text-ink-soft print:text-[9pt]">
             · is a space and ° is a non-breaking space. Times are in {timeZone(review.checked_at)}.
           </p>
@@ -122,7 +133,7 @@ function Report({ review, result }: Opened) {
           )}
         </Part>
         {result.not_checked.length > 0 && (
-          <Part title="Not checked">
+          <Part title="Not checked" tour="not-checked">
             <ul className="flex list-disc flex-col gap-1 pl-5">
               {result.not_checked.map((sentence) => <li key={sentence}>{sentence}</li>)}
             </ul>

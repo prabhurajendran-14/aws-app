@@ -102,7 +102,7 @@ Most of these are already listed in [the architecture comparison](../architectur
 | `rejected_findings`, `apply_review`, `get_run` | Delete. Nothing uses them except tests |
 | Langfuse tracing (`tracing.py`, its tests and package) | Suggest removing. It is off by default and the run log already records cost, time and errors (question 3) |
 | Every run saved to both SQLite and a JSON file | Keep one. **Depends on hosting** |
-| Streamlit app, `display.py`, replay mode and their tests | Delete when React replaces them. The API does not use them |
+| Streamlit app, `display.py`, replay mode and their tests | Delete when React replaces them. The API does not use them. *Since 27 December 2026 the API uses `ReplayClient` for the tour's sample and `display.py` for the "Not checked" sentences, so both stay* |
 | LangGraph | More than this flow needs: one split and one join. Keep it, because `AGENTS.md` names it, but do not build more on it |
 | Three near-identical AI check files | Leave. Merging them saves little |
 

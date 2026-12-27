@@ -1,20 +1,27 @@
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { decide, getReport, getReview, previewReplacement, type ApiError } from '../api/client'
-import { AllFixes } from '../components/AllFixes'
+import { AllFixes, type Sent } from '../components/AllFixes'
 import { Checklist } from '../components/Checklist'
 import { FindingsInText } from '../components/FindingsInText'
+import { HelpLink } from '../components/HelpLink'
+import { HomeButton } from '../components/HomeLink'
 import { LastDecision } from '../components/LastDecision'
 import { Opening } from '../components/Opening'
 import { Paper } from '../components/Paper'
+import { SampleNote } from '../components/SampleNote'
 import { SelectedItem } from '../components/SelectedItem'
 import { Button } from '../components/ui/button'
-import { downloadAddress, UPLOAD_ADDRESS } from '../lib/address'
+import { downloadAddress } from '../lib/address'
 import { DOCUMENT_TYPES, FONTS } from '../lib/choices'
+import { focusTitle } from '../lib/focus'
 import { inOrder } from '../lib/findings'
-import { rememberReviewer, reviewerName } from '../lib/reviewer'
+import { Home } from '../lib/home'
+import { rememberReviewer, reviewerOf } from '../lib/reviewer'
+import { wantedItem, type Wanted } from '../lib/tour'
 import type { Action, Report, Review, ReviewFinding } from '../types/api'
 
-export function ReviewPage({ runId }: { runId: string }) {
+/** wanted: the kind of item that the tour talks about. */
+export function ReviewPage({ runId, wanted }: { runId: string; wanted?: Wanted }) {
   const [opened, setOpened] = useState<{ review: Review; report: Report }>()
   const [problem, setProblem] = useState('')
 
@@ -27,7 +34,7 @@ export function ReviewPage({ runId }: { runId: string }) {
     return () => { left = true }
   }, [runId])
 
-  if (opened) return <OpenReview first={opened.review} report={opened.report} />
+  if (opened) return <OpenReview first={opened.review} report={opened.report} wanted={wanted} />
   return <Opening page="Review" waiting="Opening your document…" problem={problem} />
 }
 
@@ -42,9 +49,9 @@ function nextOpen(findings: ReviewFinding[], id: number): ReviewFinding | undefi
 
 const firstOpen = (findings: ReviewFinding[]) => findings.find((finding) => !finding.decision) ?? findings[0]
 
-function OpenReview({ first, report }: { first: Review; report: Report }) {
+function OpenReview({ first, report, wanted }: { first: Review; report: Report; wanted?: Wanted }) {
   const [review, setReview] = useState(first)
-  const [reviewer, setReviewer] = useState(reviewerName)
+  const [reviewer, setReviewer] = useState(() => reviewerOf(first))
   const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState('')
   const findings = inOrder(review.findings)
@@ -52,10 +59,23 @@ function OpenReview({ first, report }: { first: Review; report: Report }) {
   const picked = useRef(selectedId) // the newest choice, also while a decision is being saved
   const [savedId, setSavedId] = useState<number>() // decided just now, before moving on
   const [jump, setJump] = useState<{ paragraph: number }>()
+  const { touring } = useContext(Home)
   const pageTitle = useRef<HTMLHeadingElement>(null)
   const itemTitle = useRef<HTMLHeadingElement>(null)
   const panel = useRef<HTMLElement>(null)
-  useEffect(() => pageTitle.current?.focus(), []) // the button that led here is gone
+  useEffect(() => focusTitle(pageTitle.current), []) // the button that led here is gone
+
+  // The tour only selects. It neither decides nor takes the focus, and it scrolls the page itself.
+  const [shownFor, setShownFor] = useState<Wanted>()
+  if (wanted !== shownFor) {
+    setShownFor(wanted)
+    const next = wanted && wantedItem(findings, wanted, selectedId)
+    if (next) {
+      setSelectedId(next.id)
+      setProblem('')
+    }
+  }
+  useLayoutEffect(() => { picked.current = selectedId }, [selectedId])
 
   const selected = findings.find((finding) => finding.id === selectedId)
   const names = Object.fromEntries(review.checks.map((check) => [check.skill, check.name]))
@@ -96,7 +116,22 @@ function OpenReview({ first, report }: { first: Review; report: Report }) {
     }
   }
 
-  const send = (action: Action, ids: number[]) => save(action, ids).then(() => null, (error: ApiError) => error)
+  /** One decision for many findings. After accepting, the next open item is shown, as after a single one. */
+  async function send(action: 'accept' | 'undo', ids: number[]): Promise<Sent> {
+    try {
+      const after = inOrder((await save(action, ids)).findings)
+      if (action === 'undo' || selectedId === undefined || picked.current !== selectedId) return 'stayed'
+      const current = after.find((finding) => finding.id === selectedId)
+      const next = current?.decision ? nextOpen(after, selectedId) : current
+      if (!next) return 'stayed'
+      select(next)
+      panel.current?.scrollTo?.({ top: 0 })
+      focusItem()
+      return 'moved'
+    } catch (error) {
+      return error as ApiError
+    }
+  }
 
   async function act(action: Action, text?: string) {
     if (selectedId === undefined) return
@@ -129,7 +164,7 @@ function OpenReview({ first, report }: { first: Review; report: Report }) {
 
   function saveName(name: string) {
     rememberReviewer(name)
-    setReviewer(reviewerName())
+    setReviewer(name.trim())
     focusItem()
   }
 
@@ -137,11 +172,14 @@ function OpenReview({ first, report }: { first: Review; report: Report }) {
     <div className="flex min-h-screen flex-col">
       <title>{`${review.document} - AI Document QA`}</title>
       <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3.5 bg-primary px-[clamp(20px,2.5vw,32px)] py-4.5 text-white">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h1 ref={pageTitle} tabIndex={-1} className="text-2xl/tight font-semibold wrap-anywhere outline-none">
-            {review.document}
-          </h1>
-          <p className="text-[15px]">{DOCUMENT_TYPES[review.document_type]}, {FONTS[review.font]}</p>
+        <div className="flex min-w-0 flex-[1_1_440px] flex-wrap gap-x-5 gap-y-3.5">
+          <HomeButton />
+          <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-1">
+            <h1 ref={pageTitle} tabIndex={-1} className="text-2xl/tight font-semibold wrap-anywhere outline-none">
+              {review.document}
+            </h1>
+            <p className="text-[15px]">{DOCUMENT_TYPES[review.document_type]}, {FONTS[review.font]}</p>
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5">
           <div className="flex flex-col gap-1">
@@ -157,14 +195,15 @@ function OpenReview({ first, report }: { first: Review; report: Report }) {
             )}
             {reviewer && <p className="text-[15px]">Reviewing as {reviewer}</p>}
           </div>
-          <a href={UPLOAD_ADDRESS} className="inline-flex min-h-11 items-center font-medium underline">Check another document</a>
+          <HelpLink />
           <Button asChild variant="light"><a href={downloadAddress(review.run_id)}>Go to download</a></Button>
         </div>
       </header>
 
       {/* On a wide screen both side panels stay in view. On a narrow one the selected item stays at the bottom. */}
       <div className={`flex-1 min-[1030px]:grid ${selected ? 'min-[1030px]:grid-cols-[260px_minmax(0,1fr)_320px]' : 'min-[1030px]:grid-cols-[260px_minmax(0,1fr)]'}`}>
-        <div className="min-[1030px]:sticky min-[1030px]:top-0 min-[1030px]:max-h-screen min-[1030px]:self-start min-[1030px]:overflow-y-auto">
+        {/* During the tour the Home button stays above the checklist. */}
+        <div className={`min-[1030px]:sticky min-[1030px]:self-start min-[1030px]:overflow-y-auto ${touring ? 'min-[1030px]:top-17.5 min-[1030px]:max-h-[calc(100vh-70px)]' : 'min-[1030px]:top-0 min-[1030px]:max-h-screen'}`}>
           <Checklist
             checks={review.checks} notChecked={report.not_checked} selectedSkill={selected?.skill}
             onPick={(skill) => {
@@ -175,6 +214,7 @@ function OpenReview({ first, report }: { first: Review; report: Report }) {
         </div>
         <main className="flex flex-col items-center bg-desk px-[clamp(14px,2vw,28px)] pt-7 pb-10">
           <div className="flex w-full max-w-4xl flex-col gap-3.5">
+            <SampleNote review={review} />
             {report.partial && (
               <p className="rounded-md border-l-4 border-flag bg-white px-4 py-3 font-medium">
                 Some checks did not run, so there may be more problems. See “Not checked”.
@@ -221,7 +261,12 @@ function OpenReview({ first, report }: { first: Review; report: Report }) {
               onAct={act} onName={saveName} onMove={move}
               onPreview={(text) => previewReplacement(review.run_id, selected.id, text)}
             />
-            {reviewer && <AllFixes checks={review.checks} findings={findings} saving={saving} onSend={send} />}
+            {reviewer && (
+              <AllFixes
+                checks={review.checks} findings={findings} saving={saving}
+                downloadAddress={downloadAddress(review.run_id)} onSend={send}
+              />
+            )}
           </aside>
         )}
       </div>

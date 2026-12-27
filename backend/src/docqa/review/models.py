@@ -57,6 +57,7 @@ class CheckedRun(BaseModel):
     document: str
     status: str
     choices: CheckChoices | None
+    saved_ai_answers: bool = False
     failed_skills: dict[str, str]
     not_checked: list[str]
     findings: list[SavedFinding]
@@ -178,6 +179,7 @@ class Review(BaseModel):
     document: str
     document_type: DocumentType
     font: FontChoice
+    saved_ai_answers: bool  # the sample document: its AI findings come from an earlier check
     checks: list[CheckState]  # every check, in the order of the page
     blocks: list[ParagraphBlock | PlaceholderBlock]
     findings: list[ReviewFinding]

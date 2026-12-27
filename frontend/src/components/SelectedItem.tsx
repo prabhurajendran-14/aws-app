@@ -134,10 +134,14 @@ export function SelectedItem(props: Props) {
         <p>Found by AI, so please check it.{finding.uncertain && ' The AI was not sure.'}</p>
       )}
       {problem && <Message>{problem}</Message>}
-      {choices}
-      <div className="flex gap-2.5">
-        <Button type="button" variant="outline" className="flex-1" onClick={() => onMove(-1)}>Previous</Button>
-        <Button type="button" variant="outline" className="flex-1" onClick={() => onMove(1)}>Next</Button>
+      <div data-tour="buttons" className="flex flex-col gap-3.5">
+        <div data-tour={kind === 'flag' ? 'red-buttons' : undefined} className="flex flex-col gap-3.5">
+          {choices}
+        </div>
+        <div className="flex gap-2.5">
+          <Button type="button" variant="outline" className="flex-1" onClick={() => onMove(-1)}>Previous</Button>
+          <Button type="button" variant="outline" className="flex-1" onClick={() => onMove(1)}>Next</Button>
+        </div>
       </div>
     </section>
   )

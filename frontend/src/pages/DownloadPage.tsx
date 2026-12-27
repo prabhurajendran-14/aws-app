@@ -1,15 +1,19 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { correctedUrl, decide, getResult, type ApiError } from '../api/client'
+import { HelpLink } from '../components/HelpLink'
+import { HomeButton } from '../components/HomeLink'
 import { MarkedText, type MarkLook } from '../components/MarkedText'
 import { Message } from '../components/Message'
 import { NameForm } from '../components/NameForm'
 import { Opening } from '../components/Opening'
 import { Paper } from '../components/Paper'
+import { SampleNote } from '../components/SampleNote'
 import { Button } from '../components/ui/button'
-import { reportAddress, reviewAddress, UPLOAD_ADDRESS } from '../lib/address'
+import { reportAddress, reviewAddress } from '../lib/address'
+import { focusTitle } from '../lib/focus'
 import { isFontFix } from '../lib/findings'
-import { changesIn, plural, RESULTS, summary } from '../lib/result'
-import { rememberReviewer, reviewerName } from '../lib/reviewer'
+import { changesIn, plural, RESULTS, SAFETY, summary } from '../lib/result'
+import { rememberReviewer, reviewerOf } from '../lib/reviewer'
 import { useResult, type Opened } from '../lib/useResult'
 import type { CheckState, Mark, ParagraphBlock, Problem, Result, ReviewFinding, SafetyCheck } from '../types/api'
 
@@ -17,11 +21,6 @@ const STATUS = {
   passed: { name: 'Passed', colour: '' },
   failed: { name: 'Failed', colour: 'text-flag' },
   not_run: { name: 'Not run', colour: 'text-ink-soft' },
-}
-const SAFETY = {
-  same_words: { name: 'Same words', failed: 'The text is not what you approved.' },
-  same_document: { name: 'Same document', failed: 'The file does not open, or something else in it has changed.' },
-  checklist_again: { name: 'Checklist again', failed: 'A fix did not work, or caused a new problem.' },
 }
 const MOST_PROBLEMS = 5 // one mistake can damage every paragraph
 
@@ -48,9 +47,9 @@ function hint(result: Result): string {
   ].filter(Boolean).join(' ')
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, tour, children }: { title: string; tour?: string; children: ReactNode }) {
   return (
-    <section aria-label={title}>
+    <section aria-label={title} data-tour={tour}>
       <h2 className="mb-2.5 text-xl font-semibold">{title}</h2>
       {children}
     </section>
@@ -123,11 +122,11 @@ export function DownloadPage({ runId }: { runId: string }) {
 
 function OpenResult({ first }: { first: Opened }) {
   const [{ review, result }, setShown] = useState(first)
-  const [reviewer, setReviewer] = useState(reviewerName)
+  const [reviewer, setReviewer] = useState(() => reviewerOf(first.review))
   const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState('')
   const title = useRef<HTMLHeadingElement>(null)
-  useEffect(() => title.current?.focus(), [])
+  useEffect(() => focusTitle(title.current), [])
 
   const byId = new Map(review.findings.map((finding) => [finding.id, finding]))
   const listed = (ids: number[]) => ids.flatMap((id) => byId.get(id) ?? [])
@@ -181,20 +180,25 @@ function OpenResult({ first }: { first: Opened }) {
   return (
     <div className="flex min-h-screen flex-col">
       <title>{`${name}: ${review.document} - AI Document QA`}</title>
-      <header className={`flex flex-col gap-2.5 px-[clamp(20px,2.5vw,32px)] pt-4.5 pb-7 text-white ${band}`}>
+      <header className={`flex flex-col gap-4 px-[clamp(20px,2.5vw,32px)] pt-4.5 pb-7 text-white ${band}`}>
         <div className="flex flex-wrap justify-between gap-x-8">
-          <a href={reviewAddress(review.run_id)} className={link}>Back to review</a>
-          <a href={UPLOAD_ADDRESS} className={link}>Check another document</a>
+          <div className="flex flex-wrap gap-x-5">
+            <HomeButton />
+            <a href={reviewAddress(review.run_id)} className={link}>Back to review</a>
+          </div>
+          <HelpLink />
         </div>
         <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-5">
           <div className="flex min-w-0 flex-[1_1_440px] flex-col gap-2">
-            <h1 ref={title} tabIndex={-1} aria-describedby="summary" className="text-[44px]/[1.05] font-semibold tracking-tight outline-none">
-              {name}
-            </h1>
-            <p id="summary" className="max-w-[36em] text-lg">{summary(result, { fixes, typed })}</p>
+            <div data-tour="result" className="flex w-fit flex-col gap-2">
+              <h1 ref={title} tabIndex={-1} aria-describedby="summary" className="text-[44px]/[1.05] font-semibold tracking-tight outline-none">
+                {name}
+              </h1>
+              <p id="summary" className="max-w-[36em] text-lg">{summary(result, { fixes, typed })}</p>
+            </div>
             <p className="text-[15px] wrap-anywhere">{review.document}</p>
           </div>
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5">
+          <div data-tour="download" className="flex flex-wrap items-center gap-x-6 gap-y-2.5">
             <a href={reportAddress(review.run_id)} className={link}>Change report</a>
             {!blocked && (
               <Button asChild variant="light" size="lg">
@@ -210,6 +214,7 @@ function OpenResult({ first }: { first: Opened }) {
       <div className="flex-1 min-[1030px]:grid min-[1030px]:grid-cols-[minmax(0,1fr)_420px]">
         <main className="flex flex-col items-center bg-desk px-[clamp(14px,3vw,48px)] pt-7 pb-10">
           <div className="flex w-full max-w-4xl flex-col gap-3.5">
+            <SampleNote review={review} />
             <p className="text-[15px] text-draft">{hint(result)}</p>
             <Paper blocks={result.blocks}>{text}</Paper>
           </div>
@@ -223,13 +228,13 @@ function OpenResult({ first }: { first: Opened }) {
                 canUndo={(id) => Boolean(reviewer) && canUndo(id)}
               />
               {needsName && (
-                <NameForm onName={(given) => { rememberReviewer(given); setReviewer(reviewerName()) }} />
+                <NameForm onName={(given) => { rememberReviewer(given); setReviewer(given.trim()) }} />
               )}
               {problem && <Message>{problem}</Message>}
               <p role="status">{saving && 'Undoing the fix and checking the new copy…'}</p>
             </section>
           )}
-          <Section title="Safety checks on the new copy">
+          <Section title="Safety checks on the new copy" tour="safety">
             <ul className={LIST}>
               {result.safety_checks.map((check) => (
                 <li key={check.check} className="flex items-baseline justify-between gap-4 py-3">

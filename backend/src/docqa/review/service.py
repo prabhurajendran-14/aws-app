@@ -179,6 +179,7 @@ class OpenReview:
         return Review(
             run_id=self.run.run_id, checked_at=self.run.timestamp, document=self.run.document,
             document_type=self.run.choices.document_type, font=self.run.choices.font,
+            saved_ai_answers=self.run.saved_ai_answers,
             checks=check_states(findings, self.run.failed_skills), findings=findings,
             blocks=with_fonts(self.blocks, self.paragraphs, self.looks, self.accepted_fonts),
             fixes_per_check=dict(Counter(f.skill for f in findings if "accept" in f.actions)))

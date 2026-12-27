@@ -3,6 +3,23 @@ import type { Decision, ReviewFinding } from '../types/api'
 /** A font fix has a line beside the paragraph, not a highlight. */
 export const isFontFix = (finding: ReviewFinding) => finding.font_after !== null
 
+/** How the text of a finding looks while it is open, and after each decision. */
+export function textLook({ kind, decision, changes }: Pick<ReviewFinding, 'kind' | 'decision' | 'changes'>): string {
+  const line = 'underline underline-offset-4'
+  if (!decision) return kind === 'fix' ? 'bg-fix' : `bg-flag-pale ${line} decoration-flag decoration-[3px]`
+  if (changes.length) return `${line} decoration-done decoration-1`
+  if (decision.action === 'correct_in_word') return `${line} decoration-flag decoration-[3px]`
+  if (decision.action === 'not_a_problem') return `${line} decoration-decided decoration-dotted decoration-2`
+  return ''
+}
+
+/** The colour of the line beside a paragraph with a wrong font. */
+export function fontLineLook(decision: Decision | null): string {
+  if (!decision) return 'bg-primary'
+  if (decision.action === 'accept') return 'bg-fix'
+  return 'bg-transparent group-hover:bg-edge-light group-focus-visible:bg-edge-light'
+}
+
 /** What a screen reader says for a finding in the document. */
 export function findingLabel({ skill, kind, decision, changes, quote }: ReviewFinding, names: Record<string, string>): string {
   const fixed = changes.length > 0 || decision?.action === 'accept'

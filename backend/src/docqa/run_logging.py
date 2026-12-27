@@ -17,7 +17,7 @@ from pathlib import Path
 
 from docqa import storage, tracing
 from docqa.config import Settings
-from docqa.llm_client import LLMClient
+from docqa.llm_client import LLMClient, ReplayClient
 from docqa.models import CheckChoices, RunLog, RunTotals, SkillStats
 from docqa.skills.llm import LLM_SKILLS
 from docqa.skills.rules import CHECKLIST_SKILLS, RULE_SKILLS
@@ -71,6 +71,7 @@ def build_run_log(report: Report, client: LLMClient | None, settings: Settings,
         word_count=meta.word_count if meta else None,
         unreadable_font_count=meta.unreadable_font_count if meta else None,
         model=settings.llm.model if client is not None else None,
+        saved_ai_answers=isinstance(client, ReplayClient),
         prompt_versions=settings.prompt_versions if client is not None else {},
         choices=choices,
         confidence_threshold=settings.routing.confidence_threshold,

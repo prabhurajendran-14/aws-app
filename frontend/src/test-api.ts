@@ -34,7 +34,7 @@ export function madeUpCheck(parts: Partial<CheckState> = {}): CheckState {
 export function madeUpReview(parts: Partial<Review> = {}): Review {
   return {
     run_id: 'run-1', checked_at: '2026-12-27T09:30:00+00:00', document: 'letter.docx', document_type: 'us', font: 'times_new_roman_12',
-    checks: [], blocks: [], findings: [], ...parts,
+    saved_ai_answers: false, checks: [], blocks: [], findings: [], ...parts,
   }
 }
 

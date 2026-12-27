@@ -50,7 +50,7 @@ test('a ready document can be downloaded', async () => {
   expect(link.getAttribute('href')).toBe('/runs/run-1/corrected')
   expect(link.hasAttribute('download')).toBe(true)
   expect(screen.getByRole('link', { name: 'Back to review' }).getAttribute('href')).toBe('#/review/run-1')
-  expect(screen.getByRole('link', { name: 'Check another document' }).getAttribute('href')).toBe('#/')
+  expect(screen.getByRole('link', { name: 'Home' }).getAttribute('href')).toBe('#/')
   expect(screen.queryByText(/delete/i)).toBeNull()
   expect(screen.getByRole('banner').className).toContain('bg-done')
 })
@@ -210,7 +210,7 @@ test('it says that the copy is being checked, and shows an error with a way out'
   render(<App />)
   expect(screen.getByRole('status').textContent).toBe('Making the new copy and checking it…')
   expect((await screen.findByRole('alert')).textContent).toBe('Run not found.')
-  expect(screen.getByRole('link', { name: 'Check another document' })).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Home' })).toBeTruthy()
 })
 
 test('the Review page leads here', async () => {

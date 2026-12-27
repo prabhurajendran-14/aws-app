@@ -26,6 +26,15 @@ The identity provider and the role were created by hand, because the pipeline ne
 - Both workflows call the same test and build files, so the checks cannot drift apart.
 - If a release is unhealthy, AWS goes back to the previous one. The faulty code is still on `develop`, so it is then fixed or reverted with a new pull request.
 
+## What the image must hold
+
+Besides the code, `config.yaml` and the prompts, the tour's sample needs two files from `backend/`:
+
+- `data/synthetic/dev/engagement_letter_16.docx`
+- `data/replay/run_E.json`
+
+Without them, only "Take the tour" fails.
+
 ## Settings and secrets
 
 Names only. Never write values here.

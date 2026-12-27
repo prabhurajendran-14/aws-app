@@ -1,5 +1,5 @@
 import { Fragment, type KeyboardEvent } from 'react'
-import { findingLabel } from '../lib/findings'
+import { findingLabel, textLook } from '../lib/findings'
 import { segments, type Segment } from '../lib/segments'
 import { fontStyle } from '../lib/fonts'
 import type { FontPiece, ReviewFinding } from '../types/api'
@@ -12,16 +12,6 @@ type Props = {
   names: Record<string, string> // the readable name of each check
   selectedId: number | undefined
   onPick: (id: number) => void
-}
-
-/** How a finding looks while it is open, and after each decision. */
-function look({ kind, decision, changes }: ReviewFinding): string {
-  const line = 'underline underline-offset-4'
-  if (!decision) return kind === 'fix' ? 'bg-fix' : `bg-flag-pale ${line} decoration-flag decoration-[3px]`
-  if (changes.length) return `${line} decoration-done decoration-1`
-  if (decision.action === 'correct_in_word') return `${line} decoration-flag decoration-[3px]`
-  if (decision.action === 'not_a_problem') return `${line} decoration-decided decoration-dotted decoration-2`
-  return ''
 }
 
 /** Whether a finding is about spaces only: then its highlight has the words around them too. */
@@ -46,6 +36,9 @@ function PieceText({ piece }: { piece: Segment }) {
   )
 }
 
+/** What the tour finds it by: open, or decided with something to see. */
+const markOf = (finding: ReviewFinding) => (finding.decision ? (textLook(finding) && 'done') || undefined : finding.kind)
+
 /** Pieces next to each other that look the same, because the same finding comes first. */
 function groups(pieces: Segment[]): Segment[][] {
   const found: Segment[][] = []
@@ -67,7 +60,7 @@ export function HighlightedText({ text, fonts, findings, names, selectedId, onPi
     const selected = pieces.every((piece) => piece.findings.some(({ id }) => id === selectedId))
     const pick = () => onPick(finding.id)
     const shared = {
-      className: `cursor-pointer scroll-mt-24 scroll-mb-[55vh] rounded-[3px] box-decoration-clone py-0.5 min-[1030px]:scroll-mb-24 ${look(finding)} ${selected ? 'relative z-1 ring-3 ring-ink' : ''}`,
+      className: `cursor-pointer scroll-mt-24 scroll-mb-[55vh] rounded-[3px] box-decoration-clone py-0.5 min-[1030px]:scroll-mb-24 ${textLook(finding)} ${selected ? 'relative z-1 ring-3 ring-ink' : ''}`,
       // As high as its text. The rest of the look belongs to each piece, or it would spread to the others.
       style: around && fontStyle({ font: around.font, size: around.size }),
       'data-selected': selected || undefined,
@@ -80,7 +73,7 @@ export function HighlightedText({ text, fonts, findings, names, selectedId, onPi
     return (
       <span
         key={position} {...shared} role="button" tabIndex={0} aria-pressed={finding.id === selectedId}
-        aria-label={findingLabel(finding, names)}
+        aria-label={findingLabel(finding, names)} data-mark={markOf(finding)}
         onKeyDown={(event: KeyboardEvent) => {
           if (event.key !== 'Enter' && event.key !== ' ') return
           event.preventDefault() // a space would scroll the page

@@ -121,7 +121,7 @@ Checked against all six screens.
 | `src/api/client.ts` | **Every** API call, time limits and error messages |
 | `src/types/api.ts` | The shapes the API sends, copied from `review/models.py` |
 | `src/lib/` | Page addresses, the reviewer's name, highlighted pieces |
-| `src/pages/` | `UploadPage`, `ReviewPage`, `DownloadPage`, `ReportPage` |
+| `src/pages/` | `UploadPage`, `ReviewPage`, `DownloadPage`, `ReportPage`, and `HelpPage` from [guided-tour.md](guided-tour.md) |
 | `src/components/` | `Paper` (the document), `ExamplePage` (the example beside the upload form), `VisibleSpaces`, `Message`, and the parts of the Review page |
 | `src/components/ui/` | The shadcn/ui parts, only those in use |
 
@@ -245,14 +245,15 @@ Inputs the request implies but does not mention. Each has a test in the task sho
 Asked for by the owner on 27 December 2026, as three commits.
 
 - [x] **1. Real text colours.** Each piece from the API also has `colour` (six hex digits or null), `bold` and `italic`, from `review/text_look.py`. Formatting by hand comes first, then the styles, then the defaults. As in Word, bold in both the character style and the paragraph style switches it off. Theme colours are worked out, with their lighter and darker forms. The page draws only six hex digits, and only with a contrast of at least 3 to 1 against white, so ordinary red stays red and yellow does not. No check uses any of this.
-- [x] **2. Easier reviewing.** The Review page also has "Check another document". After Accept, Reject, Correct in Word or Not a problem it moves to the next undecided item, in the order of the document and then from the start. `LastDecision` says what was saved, with its Undo. After the last decision the item stays. A typed replacement stays too, so that the new text can be read. If the user picks another item while a decision is being saved, the page stays there. Progress bar, teal, blue "Accept all fixes" and our own tab icon.
+- [x] **2. Easier reviewing.** The Review page also has "Check another document" (later replaced by the Home button). After Accept, Reject, Correct in Word or Not a problem it moves to the next undecided item, in the order of the document and then from the start. `LastDecision` says what was saved, with its Undo. After the last decision the item stays. A typed replacement stays too, so that the new text can be read. If the user picks another item while a decision is being saved, the page stays there. Progress bar, teal, blue "Accept all fixes" and our own tab icon.
 - [x] **3. Change report.** `ReportPage` uses the review and the result, which already have the decisions from the saved history, each with its person and time. The API only gained `Review.checked_at`. Times are shown in the time zone of the computer that makes the report, and the report names it. On paper the head of a table is repeated on every page and no row is cut in two. On a phone each row becomes a block.
 
 ---
 
 ## Not in this plan
 
-- The access code, deletion, "Try a sample document" and asking "is it ready?". They come with the AWS work or later.
+- The sample document. It came with [the guided tour](guided-tour.md).
+- The access code, deletion and asking "is it ready?". They come with the AWS work or later.
 - The Docker image, and running these tests on pull requests.
 - Showing the whole history, with undone decisions. The API has it. The change report shows the decisions that count now.
 - Removing Streamlit.

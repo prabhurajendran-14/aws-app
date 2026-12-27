@@ -50,3 +50,10 @@
     outline-offset: 2px;
   }
 }
+
+/* The card of the tour glides to the next part together with the spotlight. The Popover sets the position. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-radix-popper-content-wrapper]:has(> [data-gliding]) {
+    transition: transform 250ms cubic-bezier(0.33, 1, 0.68, 1);
+  }
+}

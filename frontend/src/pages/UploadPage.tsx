@@ -1,12 +1,16 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { checkDocument, type ApiError } from '../api/client'
 import { ExamplePage } from '../components/ExamplePage'
+import { HelpLink } from '../components/HelpLink'
+import { HomeButton } from '../components/HomeLink'
 import { Message } from '../components/Message'
+import { TourButton } from '../components/TourButton'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
 import { Label } from '../components/ui/label'
 import { reviewAddress } from '../lib/address'
 import { rememberReviewer, reviewerName } from '../lib/reviewer'
+import { SAMPLE_CHOSEN, type Chosen } from '../lib/tour'
 import type { DocumentType, FontChoice } from '../types/api'
 
 const TYPES: { value: DocumentType; name: string; rule: string }[] = [
@@ -52,11 +56,27 @@ function Choice({ name, value, chosen, onChoose, width, children }: ChoiceProps)
   )
 }
 
-export function UploadPage() {
+type Props = {
+  chosen: Chosen
+  onChoose: (chosen: Chosen) => void
+  touring: boolean // the tour is at this page
+  finished: boolean // the tour, just now
+  cameHome: boolean // with Home, just now
+  onTour: (runId: string) => void
+}
+
+export function UploadPage({ chosen, onChoose, touring, finished, cameHome, onTour }: Props) {
+  const title = useRef<HTMLHeadingElement>(null)
+  const arrived = finished || cameHome
+  useEffect(() => { if (arrived) title.current?.focus() }, [arrived])
   const [checking, setChecking] = useState(false)
   const [problem, setProblem] = useState('')
-  const [documentType, setDocumentType] = useState<DocumentType>()
-  const [font, setFont] = useState<(typeof FONTS)[number]>()
+  // The tour shows the choices of its sample. What the user tries then is gone when it ends.
+  const [tried, setTried] = useState<Chosen>()
+  if (!touring && tried) setTried(undefined)
+  const shown = touring ? { ...SAMPLE_CHOSEN, ...tried } : chosen
+  const choose = (choice: Chosen) => (touring ? setTried({ ...tried, ...choice }) : onChoose({ ...chosen, ...choice }))
+  const font = FONTS.find(({ value }) => value === shown.font)
 
   // The browser itself refuses to send the form while the name or a choice is missing, and says which one.
   async function send(event: FormEvent<HTMLFormElement>) {
@@ -74,6 +94,7 @@ export function UploadPage() {
     try {
       const runId = await checkDocument(
         file, answers.get('document_type') as DocumentType, answers.get('font') as FontChoice)
+      onChoose({}) // the next document starts without a choice
       if (form.isConnected) window.location.hash = reviewAddress(runId) // unless the person has left this page
     } catch (error) {
       setProblem((error as ApiError).message)
@@ -85,48 +106,61 @@ export function UploadPage() {
     <div className="min-h-screen min-[1104px]:grid min-[1104px]:grid-cols-[664px_minmax(0,1fr)]">
       <title>Check a Word document - AI Document QA</title>
       <main className="flex min-w-0 flex-col gap-7 px-[clamp(20px,5vw,72px)] pt-10 pb-12">
-        <p className="font-semibold">AI Document QA</p>
-        <div className="flex flex-col gap-2.5">
-          <h1 className="text-[40px]/[1.1] font-semibold tracking-tight text-balance">Check a Word document</h1>
+        <div className="flex flex-wrap items-center justify-between gap-x-6">
+          {touring ? <HomeButton /> : <p className="font-semibold">AI Document QA</p>}
+          <HelpLink className="text-primary hover:text-primary-hover" />
+        </div>
+        <div data-tour="purpose" className="flex flex-col gap-2.5">
+          <h1 ref={title} tabIndex={-1} aria-describedby={finished ? 'tour-finished' : undefined} className="text-[40px]/[1.1] font-semibold outline-none tracking-tight text-balance">Check a Word document</h1>
           <p className="max-w-[34em] text-[17px]/normal text-ink-soft">
             Choose how it should look, then review each suggestion. Your original file is never changed.
           </p>
         </div>
+
+        {finished && (
+          <p id="tour-finished" className="max-w-[520px] rounded-md bg-panel px-4 py-3 font-medium">
+            Tour finished. Now try your own document.
+          </p>
+        )}
+        <TourButton onStart={onTour} />
 
         <form onSubmit={send} className="flex flex-col gap-7">
           <div className="flex max-w-[520px] flex-col gap-2">
             <Label htmlFor="reviewer">Your name</Label>
             <Input
               id="reviewer" name="reviewer" defaultValue={reviewerName()} aria-describedby="reviewer-hint"
+              onBlur={({ target }) => { if (target.value.trim()) rememberReviewer(target.value) }}
               autoComplete="off" required maxLength={100} pattern=".*\S.*" title="Enter your name."
             />
             <p id="reviewer-hint" className="text-sm text-ink-soft">Saved with every change you approve.</p>
           </div>
 
-          <Choices legend="Document type">
-            {TYPES.map(({ value, name, rule }) => (
-              <Choice
-                key={value} name="document_type" value={value} width="flex-[1_1_220px]"
-                chosen={documentType} onChoose={() => setDocumentType(value)}
-              >
-                <span className="flex flex-col gap-0.5">
-                  <span className="font-medium">{name}</span>
-                  <span className="text-sm text-ink-soft">{rule}</span>
-                </span>
-              </Choice>
-            ))}
-          </Choices>
+          <div data-tour="choices" className="flex max-w-[520px] flex-col gap-7">
+            <Choices legend="Document type">
+              {TYPES.map(({ value, name, rule }) => (
+                <Choice
+                  key={value} name="document_type" value={value} width="flex-[1_1_220px]"
+                  chosen={shown.documentType} onChoose={() => choose({ documentType: value })}
+                >
+                  <span className="flex flex-col gap-0.5">
+                    <span className="font-medium">{name}</span>
+                    <span className="text-sm text-ink-soft">{rule}</span>
+                  </span>
+                </Choice>
+              ))}
+            </Choices>
 
-          <Choices legend="Body font">
-            {FONTS.map((choice) => (
-              <Choice
-                key={choice.value} name="font" value={choice.value} width="flex-[1_1_150px]"
-                chosen={font?.value} onChoose={() => setFont(choice)}
-              >
-                <span className={choice.face}>{choice.name}</span>
-              </Choice>
-            ))}
-          </Choices>
+            <Choices legend="Body font">
+              {FONTS.map((choice) => (
+                <Choice
+                  key={choice.value} name="font" value={choice.value} width="flex-[1_1_150px]"
+                  chosen={shown.font} onChoose={() => choose({ font: choice.value })}
+                >
+                  <span className={choice.face}>{choice.name}</span>
+                </Choice>
+              ))}
+            </Choices>
+          </div>
 
           <div className="flex max-w-[520px] flex-col gap-2">
             <Label htmlFor="file">Word document</Label>
@@ -155,7 +189,7 @@ export function UploadPage() {
           running this app. Text for the AI checks is sent to Anthropic, which may keep it for a limited time.
         </p>
       </main>
-      <ExamplePage documentType={documentType} face={font && `${font.face} ${font.size}`} />
+      <ExamplePage documentType={shown.documentType} face={font && `${font.face} ${font.size}`} />
     </div>
   )
 }

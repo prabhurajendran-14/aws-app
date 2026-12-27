@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest'
-import { ApiError, checkDocument, decide, getReport, getReview, previewReplacement } from './client'
+import { ApiError, checkDocument, decide, getReport, getReview, openSample, previewReplacement } from './client'
 
 const file = new File(['made up'], 'letter.docx')
 
@@ -110,4 +110,11 @@ test('a check gets 10 minutes and everything else 30 seconds', async () => {
   expect(fetch.mock.calls[0][1]?.signal).toBe(limit.mock.results[0].value)
   expect(fetch.mock.calls[1][1]?.signal).toBe(limit.mock.results[1].value)
   limit.mockRestore()
+})
+
+test('the sample is opened without sending a file, a name or anything else', async () => {
+  const fetch = serverAnswers({ run_id: 'run-7' })
+  expect(await openSample()).toBe('run-7')
+  const [address, options] = fetch.mock.calls[0]
+  expect([address, options?.method, options?.body]).toEqual(['/sample', 'POST', undefined])
 })
