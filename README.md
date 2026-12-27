@@ -2,7 +2,9 @@
 
 A proof of concept based on the [AI Document QA Workflow](https://github.com/prabhurajendran-14/ai-document-qa-workflow). The aim is to run it as a web application on AWS. Today this repository holds the backend, the web page and a tested sign-in from GitHub to AWS. Nothing is hosted yet.
 
-> **Do not put this app online yet.** It keeps every uploaded document, in `backend/uploads`, and quotes from it in its database. Nothing deletes them automatically. Deleting documents after about 24 hours, a Delete now button and an access code are not built yet.
+> **Do not put this app online yet.** Anyone who can reach it can use it, because the access code is not built yet.
+>
+> **It deletes documents.** 24 hours after its upload, a document is deleted with its name, the quotes and the typed text. The first start after an update from an older version also deletes the older documents in `backend/uploads`. Save any corrected copy you still need before you start it.
 
 ## Purpose
 
@@ -22,7 +24,8 @@ Those checks were built and evaluated in the original project. This repository a
 | GitHub to AWS sign-in (OIDC) | Done, tested |
 | Architecture | Approved: ECS Fargate. Not built yet |
 | Storage in S3 and DynamoDB | The code is done and tested with a stand-in. Not tried on AWS yet |
-| React web page: upload, review, download, change report, Help and a guided tour | In `frontend/`, runs locally. Without access code or deletion |
+| Deleting documents after 24 hours, or at once with Delete now | Done, for both kinds of storage. Not tried on AWS yet |
+| React web page: upload, review, download, change report, Help and a guided tour | In `frontend/`, runs locally. Without access code |
 | Docker images | Not started |
 | Terraform | Not started |
 | Pull request and deploy pipelines | Not started |
@@ -122,7 +125,7 @@ Open <http://127.0.0.1:8000/docs> and use `POST /check` to upload a `.docx`. Two
 
 | Endpoint | What it does |
 |---|---|
-| `GET /runs/{run_id}/status` | `checking`, `ready`, `failed` or `refused`, with a message for the last two |
+| `GET /runs/{run_id}/status` | `checking`, `ready`, `failed`, `refused` or `gone`, with a message for the last three |
 | `POST /runs/{run_id}/check` | Checks the stored document again after a failed check, without an upload |
 | `GET /runs/{run_id}/review` | The document's text, with every finding, its place and what can be done with it |
 | `POST /runs/{run_id}/preview` | The final text of a typed replacement, before it is saved |
@@ -130,7 +133,9 @@ Open <http://127.0.0.1:8000/docs> and use `POST /check` to upload a `.docx`. Two
 | `GET /runs/{run_id}/history` | Every decision, with the reviewer's name and the time |
 | `GET /runs/{run_id}/result` | Ready, Draft or Blocked, the corrected text, the safety checks and what is left to do |
 | `GET /runs/{run_id}/corrected` | The corrected `.docx` |
+| `DELETE /runs/{run_id}` | Deletes the document and all text taken from it. `gone`, or 202 and `deleting` when a part of it is still to be deleted. The app then tries again by itself |
 
+- Once a document is deleted, or older than 24 hours, everything that would show its text answers 410. The history then has no typed text. After 30 days the run is unknown (404).
 - To accept or undo everything, send all the finding IDs in one request.
 - Positions count characters the way JavaScript does, so `text.slice(start, end)` gives the highlighted words.
 - An error has a `detail` in plain words, and the `finding_ids` it is about. It never contains document text.
@@ -147,7 +152,19 @@ Without any setting, everything stays on this computer. These environment variab
 | `DOCQA_BUCKET` | With `aws`: the S3 bucket for the files |
 | `DOCQA_TABLE` | With `aws`: the DynamoDB table for runs and decisions |
 
-On this computer, a document is also a file in `backend/checking/` for as long as it is being checked.
+On this computer, a document is in `backend/uploads/`, and its findings and decisions are in `backend/docqa.db`. For as long as it is being checked, it is also a file in `backend/checking/`.
+
+### How long the data is kept
+
+| What | How long |
+|---|---|
+| The document, its name, the quotes and the typed text | 24 hours after the upload, or until **Delete now** on the Download page |
+| Status, counts and decisions, with the reviewer's name and the time | 30 days |
+| The run log, without file names or document text. In `backend/logs/runs.jsonl`, and on the standard output with `aws` | Until you delete it |
+
+The app refuses a document from the 24th hour on. It deletes what is due when it starts and then every 10 minutes, so nothing is deleted while it is off. If a part cannot be deleted, it tries again. The command-line tools save to the same database, but only the running app deletes.
+
+The first start after an update from an older version says how many documents are older than 24 hours, and deletes them. It also takes the file names out of the old lines in `logs/runs.jsonl`.
 
 With `aws` and a name missing, the app does not start and says which one. The bucket and the table do not exist yet: Terraform will make them. The table's records are described in `backend/src/docqa/review/aws_stores.py`, and the reasons are in [decision 0009](docs/decisions/0009-keep-document-text-apart.md).
 

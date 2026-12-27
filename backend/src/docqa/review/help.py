@@ -177,9 +177,10 @@ KNOWN_LIMITS = [
              "reach the app and has the link can open the document.",
     ),
     KnownLimit(
-        title="Documents are kept",
-        text="Nothing is deleted automatically yet, so use made-up documents only. Text for the AI checks "
-             "goes to the AI provider, which may keep it for a limited time.",
+        title="Documents are kept for a day",
+        text="After 24 hours nobody can open a document here, and it is deleted with its name, the quotes and "
+             "your typed text. Delete now on the Download page does this at once. Text for the AI checks goes to "
+             "the AI provider, which may keep it for a limited time.",
     ),
     KnownLimit(
         title="A check can be lost",

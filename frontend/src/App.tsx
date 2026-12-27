@@ -71,7 +71,7 @@ export default function App() {
   }
 
   return (
-    <Home value={{ touring: at >= 0, goHome: () => leave('home') }}>
+    <Home value={{ touring: at >= 0, goHome: () => leave('home'), endTour: () => setTour(undefined) }}>
       {opened()}
       {/* Last on the page, so that Shift+Tab from the card reaches the decision buttons. */}
       {tour && at >= 0 && (

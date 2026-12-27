@@ -81,6 +81,29 @@ test('Finish leads to an own document', async () => {
   expect(screen.queryByText(/^Tour finished/)).toBeNull() // only once
 })
 
+test('deleting the sample ends the tour, because there is nothing left to show', async () => {
+  await take()
+  await goTo(10)
+  apiAnswers(answers({ '/runs/run-1': () => Response.json({ state: 'gone' }) }))
+  await user.click(screen.getByRole('button', { name: 'Delete now' }))
+  await user.click(screen.getByRole('button', { name: 'Yes, delete it' }))
+  const message = await screen.findByText(/^Deleted\./)
+  expect(card()).toBeNull()
+  expect(document.activeElement).toBe(message)
+  expect(sessionStorage.length).toBe(0) // a refresh does not bring it back
+})
+
+test('Escape first closes the question about deleting, and then the tour', async () => {
+  await take()
+  await goTo(10)
+  await user.click(screen.getByRole('button', { name: 'Delete now' }))
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('button', { name: 'Keep it' })).toBeNull()
+  expect(card()).toBeTruthy()
+  await user.keyboard('{Escape}')
+  expect(card()).toBeNull()
+})
+
 // --- What it points at ---
 
 test('it points at small parts', async () => {

@@ -200,6 +200,14 @@ export function HelpPage({ onTour }: { onTour: (runId: string) => void }) {
             <p>A document can have at most {help.max_file_mb} MB and {help.max_paragraphs.toLocaleString('en-GB')} paragraphs.</p>
           ) : waiting}
           <p>A file that is refused is not kept. The messages below say what to do.</p>
+          <p>
+            A document is deleted about 24 hours after upload, with its name, the quotes and the text you typed.
+            Delete now on the Download page does this at once. The sample of the tour is deleted in the same way.
+          </p>
+          <p>
+            What was checked and decided stays for 30 days, without any text of the document. That is the name of the
+            person, the time, the kind of decision and the number of items.
+          </p>
         </Section>
 
         <Section title={SECTIONS[6]}><Groups groups={MESSAGES} /></Section>

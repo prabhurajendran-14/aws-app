@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { correctedUrl, decide, getResult, type ApiError } from '../api/client'
+import { Deleted, DeleteNow } from '../components/DeleteNow'
 import { HelpLink } from '../components/HelpLink'
 import { HomeButton } from '../components/HomeLink'
 import { MarkedText, type MarkLook } from '../components/MarkedText'
@@ -12,10 +13,11 @@ import { Button } from '../components/ui/button'
 import { reportAddress, reviewAddress } from '../lib/address'
 import { focusTitle } from '../lib/focus'
 import { isFontFix } from '../lib/findings'
+import { Home } from '../lib/home'
 import { changesIn, plural, RESULTS, SAFETY, summary } from '../lib/result'
 import { rememberReviewer, reviewerOf } from '../lib/reviewer'
 import { useResult, type Opened } from '../lib/useResult'
-import type { CheckState, Mark, ParagraphBlock, Problem, Result, ReviewFinding, SafetyCheck } from '../types/api'
+import type { CheckState, Deletion, Mark, ParagraphBlock, Problem, Result, ReviewFinding, SafetyCheck } from '../types/api'
 
 const STATUS = {
   passed: { name: 'Passed', colour: '' },
@@ -116,11 +118,14 @@ function WhatWentWrong({ problems, marks, canUndo, saving, onUndo }: WrongProps)
 
 export function DownloadPage({ runId }: { runId: string }) {
   const { opened, problem } = useResult(runId)
-  if (opened) return <OpenResult first={opened} />
+  const [deleted, setDeleted] = useState<Deletion['state']>()
+  const { endTour } = useContext(Home)
+  if (deleted) return <Deleted state={deleted} />
+  if (opened) return <OpenResult first={opened} onDeleted={(state) => { setDeleted(state); endTour() }} />
   return <Opening page="Download" waiting="Making the new copy and checking it…" problem={problem} />
 }
 
-function OpenResult({ first }: { first: Opened }) {
+function OpenResult({ first, onDeleted }: { first: Opened; onDeleted: (state: Deletion['state']) => void }) {
   const [{ review, result }, setShown] = useState(first)
   const [reviewer, setReviewer] = useState(() => reviewerOf(first.review))
   const [saving, setSaving] = useState(false)
@@ -277,6 +282,7 @@ function OpenResult({ first }: { first: Opened }) {
           )}
         </aside>
       </div>
+      <DeleteNow runId={review.run_id} onDeleted={onDeleted} />
     </div>
   )
 }
