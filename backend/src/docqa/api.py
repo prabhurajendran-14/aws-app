@@ -33,6 +33,8 @@ Reviewing a checked document:
 
 GET / gives the React page, once it has been built with `npm run build`.
 
+Online, a check that may not begin now answers 429, with a sentence that says when to try again (check_limits.py).
+
 Until the check is ready, every other address of a run answers 409. Once the document is deleted, or older
 than 24 hours, they answer 410, except for the status and the history, which then has no typed text. While the
 app runs, it also deletes the documents that are older than 24 hours (review/deletion.py).
