@@ -3,8 +3,8 @@
 Usage:
     python scripts/build_replay.py
 
-Writes data/replay/run_E.json. Replay mode (DOCQA_REPLAY) serves these findings instead of
-calling the API, so demos show genuine model output at no cost.
+Writes data/replay/run_E.json. The tour's sample uses these saved answers instead of calling
+the API, so it shows real model output at no cost.
 """
 from __future__ import annotations
 
