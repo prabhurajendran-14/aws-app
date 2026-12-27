@@ -7,10 +7,12 @@ from __future__ import annotations
 
 import re
 from collections import Counter, defaultdict
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from datetime import datetime
+from typing import get_args
 
 from docqa.fonts import FontReader
+from docqa.review.checklist import check_states
 from docqa.review.decisions import DecisionRefused, current, possible_actions
 from docqa.review.font_fix import wrong_runs
 from docqa.review.models import (
@@ -20,25 +22,35 @@ from docqa.review.models import (
     DecisionRequest,
     FontFix,
     HistoryEntry,
+    Mark,
     ParagraphBlock,
+    PlaceholderBlock,
     Problem,
     Result,
     Review,
     ReviewFinding,
+    SafetyCheck,
+    SafetyCheckName,
     SavedFinding,
+    TextChange,
     TextEdit,
 )
-from docqa.review.places import blocks_of, place_findings
+from docqa.review.places import blocks_of, highlight_of, place_findings
 from docqa.review.safety import (
+    changed_words,
     check_edits,
     check_fix,
     check_font,
     checklist_again,
+    edited_text,
+    place_after,
     same_document,
     same_words,
     space_edit,
 )
+from docqa.review.shown_fonts import look_after, look_before, read_shown, with_fonts
 from docqa.review.stores import OriginalStore, RunStore
+from docqa.review.text_look import LookReader
 from docqa.review.typed_text import cannot_type, final_text, overlap, typed_edits
 from docqa.review.word_text import CannotEdit, corrected_docx, open_fields
 from docqa.skills.llm import LLM_SKILLS
@@ -68,7 +80,9 @@ class OpenReview:
         with open_word(original) as document:
             self.blocks = blocks_of(document)
             self.paragraphs = [paragraph._p for paragraph in document.paragraphs]
-            self.font_fixes = self.find_font_fixes(FontReader(document))  # finding ID -> its fix
+            self.fonts = FontReader(document)
+            self.looks = LookReader(document, self.fonts)  # for drawing only
+        self.font_fixes = self.find_font_fixes()  # finding ID -> its fix
         self.fields_open = open_fields(self.paragraphs)
         self.text_blocks = [block for block in self.blocks if isinstance(block, ParagraphBlock)]
 
@@ -93,11 +107,11 @@ class OpenReview:
         self.accepted_fonts = [fix for id, fix in self.font_fixes.items()
                                if id in self.decided and self.decided[id].action == "accept"]
 
-    def find_font_fixes(self, fonts: FontReader) -> dict[int, FontFix]:
+    def find_font_fixes(self) -> dict[int, FontFix]:
         style = self.run.choices.house_style()
         return {finding.id: FontFix(
                     finding_id=finding.id, paragraph_index=finding.paragraph_index,
-                    runs=wrong_runs(self.paragraphs[finding.paragraph_index], fonts, style),
+                    runs=wrong_runs(self.paragraphs[finding.paragraph_index], self.fonts, style),
                     font=style.body_font, size=style.body_size)
                 for finding in self.run.findings if finding.skill == font_and_size.SKILL}
 
@@ -131,6 +145,7 @@ class OpenReview:
             reason = cannot_type(p, place, fields_open)
         is_fix = (edit or font) is not None and reason is None
         conflicts = self.conflicts([edit]) if edit and is_fix and entry is None else []
+        highlight_start, highlight_end = highlight_of(finding, place)
         after, suggested_fix = None, finding.suggested_fix
         if is_fix and edit:
             after = re.sub(GAP, edit.replacement, finding.quote, count=1)
@@ -138,12 +153,18 @@ class OpenReview:
             after = finding.quote
             suggested_fix = f"Set the wrong text in this paragraph to {font.font} {font.size:g} pt."
         return ReviewFinding(
-            **finding.model_dump(include={"id", "skill", "severity", "quote", "issue", "paragraph_index"}),
+            **finding.model_dump(include={"id", "skill", "severity", "quote", "paragraph_index"}),
+            issue=font_and_size.short_sizes(finding.issue),  # saved as "11.0 pt" in older documents
             suggested_fix=suggested_fix,
             uncertain=finding.route == "queued",
             start=place.start, end=place.end, exact=place.exact,
+            highlight_start=highlight_start, highlight_end=highlight_end,
             kind="fix" if is_fix else "flag",
             after=after,
+            font_before=look_before(p, self.fonts, font) if is_fix and font else None,
+            font_after=look_after(font) if is_fix and font else None,
+            changes=[TextChange(start=edit.start, end=edit.end, text=edit.replacement)
+                     for edit in self.accepted.get(finding.id, [])],
             reason=reason,
             actions=possible_actions(finding.skill, is_fix, reason is None, entry is not None, bool(conflicts)),
             conflicts_with=conflicts,
@@ -156,7 +177,10 @@ class OpenReview:
     def review(self) -> Review:
         findings = [self.describe(finding) for finding in self.run.findings]
         return Review(
-            run_id=self.run.run_id, document=self.run.document, blocks=self.blocks, findings=findings,
+            run_id=self.run.run_id, checked_at=self.run.timestamp, document=self.run.document,
+            document_type=self.run.choices.document_type, font=self.run.choices.font,
+            checks=check_states(findings, self.run.failed_skills), findings=findings,
+            blocks=with_fonts(self.blocks, self.paragraphs, self.looks, self.accepted_fonts),
             fixes_per_check=dict(Counter(f.skill for f in findings if "accept" in f.actions)))
 
     # --- Refusing a decision ----------------------------------------------------------
@@ -265,29 +289,79 @@ class ReviewService:
     def corrected(self, run_id: str) -> tuple[Result, bytes | None]:
         """The corrected file, built from the original, and whether it is ready. No file when blocked."""
         state = self.open(run_id)
-        corrected, problems = self.build(state)
+        corrected, problems, safety_checks = self.build(state)
         undecided = [id for id in state.findings if id not in state.decided]
         if problems:
             result = "blocked"
         else:
             result = "draft" if undecided or state.run.failed_skills else "ready"
+        correct_in_word = [id for id in state.findings
+                           if id in state.decided and state.decided[id].action == "correct_in_word"]
+        is_complete = all(problem.paragraph_index is not None for problem in problems)
+        blocks = read_shown(corrected) if is_complete else with_fonts(state.blocks, state.paragraphs, state.looks)
         return Result(
-            result=result, problems=problems, undecided=undecided,
-            correct_in_word=[id for id in state.findings
-                             if id in state.decided and state.decided[id].action == "correct_in_word"],
+            result=result, problems=problems, undecided=undecided, correct_in_word=correct_in_word,
             checks_not_run=state.run.failed_skills, not_checked=state.run.not_checked,
+            safety_checks=safety_checks, blocks=blocks,
+            marks=marks_of(state, blocks, state.accepted_in if is_complete else {}, problems,
+                           sorted([*undecided, *correct_in_word])),
         ), None if problems else corrected
 
     @staticmethod
-    def build(state: OpenReview) -> tuple[bytes, list[Problem]]:
+    def build(state: OpenReview) -> tuple[bytes, list[Problem], list[SafetyCheck]]:
+        """The copy, what is wrong with it, and how each safety check ended."""
         edits, fonts = state.accepted_edits(), state.accepted_fonts
         try:
             corrected = corrected_docx(state.original, edits, fonts)
         except CannotEdit as error:
-            return b"", [Problem(check="same_document", message=f"The file could not be built. {error}")]
+            problems = [Problem(check="same_document", message=f"The file could not be built. {error}")]
+            return b"", problems, checks_run(problems, ["same_document"])
         problems = same_document(state.original, corrected, edits, fonts)
+        ran: list[SafetyCheckName] = ["same_document"]
         if not any(problem.paragraph_index is None for problem in problems):  # it opens and is complete
             problems = same_words(state.original, corrected, edits) + problems
-        # A document that is already wrong would only give misleading results here.
-        return corrected, problems or checklist_again(
-            corrected, edits, state.run.findings, state.run.choices, fonts)
+            ran.append("same_words")
+        if not problems:  # a document that is already wrong would only give misleading results here
+            problems = checklist_again(corrected, edits, state.run.findings, state.run.choices, fonts)
+            ran.append("checklist_again")
+        return corrected, problems, checks_run(problems, ran)
+
+
+def checks_run(problems: Sequence[Problem], ran: Collection[SafetyCheckName]) -> list[SafetyCheck]:
+    failed = {problem.check for problem in problems}
+    return [SafetyCheck(check=check, status="failed" if check in failed else "passed" if check in ran else "not_run")
+            for check in get_args(SafetyCheckName)]
+
+
+def marks_of(state: OpenReview, blocks: Sequence[ParagraphBlock | PlaceholderBlock],
+             edits_in: Mapping[int, list[TextEdit]], problems: Sequence[Problem],
+             open_ids: Sequence[int]) -> list[Mark]:
+    """The places to mark in the shown text. edits_in: the changes that this text has."""
+    lengths = {block.index: len(block.text) for block in blocks if isinstance(block, ParagraphBlock)}
+
+    def mark(finding_id: int | None, index: int, start: int, end: int, is_new: bool = False) -> Mark:
+        if not is_new:  # a place in the original text
+            start, end = place_after(start, end, edits_in.get(index, []))
+        start, end = min(start, lengths[index]), min(end, lengths[index])
+        if start >= end:  # the words are gone, so the whole paragraph is marked
+            start, end = 0, lengths[index]
+        return Mark(finding_id=finding_id, paragraph_index=index, start=start, end=end)
+
+    if not problems:
+        return [mark(id, state.findings[id].paragraph_index, *highlight_of(state.findings[id], state.places[id]))
+                for id in open_ids]
+    marks = []
+    for problem in problems:
+        index = problem.paragraph_index
+        if index is None:
+            continue
+        cause = state.findings.get(problem.finding_id) if problem.finding_id is not None else None
+        original, new = problem.original_text or "", problem.new_text or ""
+        expected = edited_text(original, edits_in.get(index, []))
+        if new != expected:  # these words are wrong, wherever the change that caused it is
+            marks.append(mark(problem.finding_id, index, *changed_words(expected, new), is_new=True))
+        elif cause is not None and cause.paragraph_index == index:
+            marks.append(mark(cause.id, index, *highlight_of(cause, state.places[cause.id])))
+        else:  # the cause is in another paragraph, or not known
+            marks.append(mark(problem.finding_id, index, 0, len(original)))
+    return marks

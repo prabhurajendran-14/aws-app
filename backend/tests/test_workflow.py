@@ -281,7 +281,20 @@ def test_css_word_as_a_font_name_is_explained(new_doc, tmp_path, name):
     assert pasted.issue == ("This text has no real font name, probably because it was pasted "
                             "from a web page.")
     assert pasted.suggested_fix == CLEAR
-    assert real.issue == "Body text is in Initial Gothic 12.0 pt; house style is Times New Roman 12 pt."
+    assert real.issue == "Body text is in Initial Gothic 12 pt; house style is Times New Roman 12 pt."
+
+
+@pytest.mark.parametrize("size, words", [(11, "Arial 11 pt"), (10.5, "Arial 10.5 pt")])
+def test_whole_sizes_have_no_decimals(new_doc, tmp_path, size, words):
+    run = new_doc.add_paragraph().add_run("The fee is due.")
+    run.font.name, run.font.size = "Arial", Pt(size)
+    new_doc.save(tmp_path / "fonts.docx")
+
+    def issue(choices):
+        [finding] = check_document(str(tmp_path / "fonts.docx"), Settings(), client=None, choices=choices).findings
+        return finding.issue
+    assert words in issue(CheckChoices(document_type="us", font="times_new_roman_12"))
+    assert f"Arial {float(size)} pt" in issue(None)  # the saved evaluation results have this wording
 
 
 def test_without_choices_the_font_advice_is_as_before(new_doc, font_advice):

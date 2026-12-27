@@ -7,7 +7,7 @@ from review_setup import NOW, Checked
 from word_xml import docx_with, field, in_font, inserted, paragraph, real, run
 
 from docqa.models import CheckChoices
-from docqa.review.models import CheckedRun, DecisionRequest, ParagraphBlock
+from docqa.review.models import CheckedRun, DecisionRequest, FontPiece, ParagraphBlock
 from docqa.review.safety import edited_text
 from docqa.review.service import DecisionRefused, ReviewService, ReviewUnavailable, RunNotFound
 from docqa.review.typed_text import TypedTextError
@@ -34,7 +34,8 @@ def text_now(checked):
 
 def test_review_has_the_text_and_every_finding(checked):
     review = checked.review()
-    assert review.blocks == [ParagraphBlock(index=0, text=TEXT, heading_level=None)]
+    assert review.blocks == [ParagraphBlock(index=0, text=TEXT, heading_level=None, fonts=[
+        FontPiece(start=0, end=len(TEXT), font="Calibri", size=11)])]
     assert (review.run_id, review.document) == (checked.run_id, "made-up.docx")
     assert [TEXT[f.start:f.end] for f in review.findings] == [
         "[INSERT DATE]", " ", " ", "  ", "  ", "the Provider", "Provider pays"]
@@ -172,6 +173,43 @@ def test_change_that_only_touches_a_fix_is_fine(checked):
     checked.decide("accept", 4)  # the double space just before "the Provider"
     checked.decide("replace", 6, text="the Supplier")
     assert "4 and the Supplier within" in text_now(checked)
+
+
+def shown(checked, *ids):
+    """The text of the page: the original, with only the changes that the API sends."""
+    text = TEXT
+    changes = [change for id in ids for change in checked.finding(id).changes]
+    for change in sorted(changes, key=lambda change: change.start, reverse=True):
+        text = text[:change.start] + change.text + text[change.end:]
+    return text
+
+
+def test_accepted_finding_says_what_is_now_in_the_text(checked):
+    assert all(finding.changes == [] for finding in checked.review().findings)
+    checked.decide("accept", 2, 4)
+    checked.decide("replace", 6, text="the Supplier in clause 7")
+    assert [(c.start, c.end, c.text) for c in checked.finding(2).changes] == [(11, 12, real("°"))]
+    assert shown(checked, 2, 4, 6) == text_now(checked)
+
+
+@pytest.mark.parametrize("action, id", [("reject", 2), ("correct_in_word", 1), ("not_a_problem", 6)])
+def test_other_decisions_change_nothing_in_the_text(checked, action, id):
+    checked.decide(action, id)
+    assert checked.finding(id).changes == []
+
+
+def test_undo_takes_the_change_out_of_the_text(checked):
+    checked.decide("accept", 2)
+    checked.decide("undo", 2)
+    assert checked.finding(2).changes == []
+
+
+def test_accepted_font_fix_changes_no_text(tmp_path):
+    made = Checked(tmp_path, docx_with(paragraph(run("The fee is due."))), font="arial_10")
+    [id] = made.ids("font_and_size")
+    made.decide("accept", id)
+    assert made.finding(id).changes == []
+    made.conn.close()
 
 
 def test_overlapping_changes_are_refused(tmp_path):

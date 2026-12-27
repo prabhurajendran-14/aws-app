@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Upload a document</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Tinos:wght@400;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#004e98}a:hover{color:#003a72}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #14171f;outline-offset:2px}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; font-family: 'Inter', system-ui, sans-serif; color: #14171f; background: #ffffff; display: flex; flex-wrap: wrap; align-items: stretch">
+<main style="flex: 1 1 560px; min-width: 0; box-sizing: border-box; padding: 40px clamp(20px, 5vw, 72px) 48px; display: flex; flex-direction: column; gap: 28px">
+<div style="font-size: 16px; font-weight: 600">AI Document QA</div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<h1 style="margin: 0; font-size: 40px; line-height: 1.1; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance">Check a Word document</h1>
+<p style="margin: 0; font-size: 17px; line-height: 1.5; color: #4a5160; max-width: 34em">Choose how it should look, then review each suggestion. Your original file is never changed.</p>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px; max-width: 520px">
+<div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 8px"><label for="code" style="font-size: 15px; font-weight: 600">Access code</label><input id="code" type="password" autocomplete="off" placeholder="The code you were given" style="height: 48px; width: 100%; box-sizing: border-box; padding: 0 14px; border: 1px solid #8a92a3; border-radius: 6px; font: inherit; font-size: 16px; color: #14171f; background: #ffffff"></div>
+<div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 8px"><label for="who" style="font-size: 15px; font-weight: 600">Your name</label><input id="who" type="text" autocomplete="off" placeholder="Shown in the history" style="height: 48px; width: 100%; box-sizing: border-box; padding: 0 14px; border: 1px solid #8a92a3; border-radius: 6px; font: inherit; font-size: 16px; color: #14171f; background: #ffffff"></div>
+</div>
+
+<fieldset style="border: 0; margin: 0; padding: 0; max-width: 520px; min-width: 0">
+<legend style="padding: 0; margin-bottom: 8px; font-size: 15px; font-weight: 600">Document type</legend>
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<sc-for list="{{types}}" as="t" hint-placeholder-count="2">
+<label style="flex: 1 1 220px; box-sizing: border-box; min-height: 68px; display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 6px; cursor: pointer; border: 1px solid {{t.line}}; background: {{t.bg}}">
+<input type="radio" name="type" checked="{{t.on}}" onChange="{{t.pick}}" style="width: 20px; height: 20px; margin: 1px 0 0; accent-color: #004e98; flex: none">
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 500">{{t.name}}</span><span style="font-size: 14px; color: #4a5160">{{t.rule}}</span></span>
+</label>
+</sc-for>
+</div>
+</fieldset>
+
+<fieldset style="border: 0; margin: 0; padding: 0; max-width: 520px; min-width: 0">
+<legend style="padding: 0; margin-bottom: 8px; font-size: 15px; font-weight: 600">Body font</legend>
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<sc-for list="{{fonts}}" as="f" hint-placeholder-count="3">
+<label style="flex: 1 1 150px; box-sizing: border-box; min-height: 48px; display: flex; gap: 10px; align-items: center; padding: 10px 14px; border-radius: 6px; cursor: pointer; border: 1px solid {{f.line}}; background: {{f.bg}}">
+<input type="radio" name="font" checked="{{f.on}}" onChange="{{f.pick}}" style="width: 20px; height: 20px; margin: 0; accent-color: #004e98; flex: none">
+<span style="font-size: 16px; font-family: {{f.face}}">{{f.name}}</span>
+</label>
+</sc-for>
+</div>
+</fieldset>
+
+<div style="display: flex; flex-direction: column; gap: 8px; max-width: 520px">
+<label for="file" style="font-size: 15px; font-weight: 600">Word document</label>
+<div style="box-sizing: border-box; padding: 18px 16px; border: 1.5px dashed #8a92a3; border-radius: 6px; display: flex; flex-direction: column; gap: 10px">
+<input id="file" type="file" accept=".docx" style="font: inherit; font-size: 16px; max-width: 100%; min-height: 32px">
+<span style="font-size: 14px; color: #4a5160">Drop a .docx file here, up to 10 MB.</span>
+</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center">
+<a href="Review.dc.html" style="display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 28px; border-radius: 6px; background: #004e98; color: #ffffff; font-size: 17px; font-weight: 600; text-decoration: none">Check document</a>
+<a href="Review.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; font-size: 16px">Try a sample document</a>
+</div>
+
+<p style="margin: 0; font-size: 14px; line-height: 1.55; color: #4a5160; max-width: 37em">We delete your document and any text taken from it after about 24 hours, or as soon as you choose Delete now. Text is also sent to Anthropic for the AI checks and is covered by its own retention period.</p>
+</main>
+
+<aside aria-label="Example of a checked page" style="flex: 1 1 440px; min-width: 0; box-sizing: border-box; background: #004e98; padding: 56px clamp(20px, 4vw, 56px) 0; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden">
+<div style="flex: 1; box-sizing: border-box; background: #ffffff; padding: 52px clamp(24px, 4vw, 52px) 64px; font-family: Tinos, 'Times New Roman', serif; font-size: 21px; line-height: 1.75; display: flex; flex-direction: column; gap: 20px">
+<div style="font-weight: 700; font-size: 26px; text-align: center; margin-bottom: 8px">Services agreement</div>
+<div style="font-weight: 700; font-size: 23px">3. Services</div>
+<div>The Supplier shall (a)<span style="background: #004e98; color: #ffffff; padding: 1px 5px; margin: 0 2px; border-radius: 3px">°</span>deliver the services on time.</div>
+<div style="font-weight: 700; font-size: 23px">4. Fees and payment</div>
+<div>The Client shall pay the fees set out in Schedule<span style="background: #004e98; color: #ffffff; padding: 1px 5px; margin: 0 2px; border-radius: 3px">°</span>2 within thirty (30)<span style="background: #004e98; color: #ffffff; padding: 1px 5px; margin: 0 2px; border-radius: 3px">°</span>days of each invoice.<span style="background: #004e98; color: #ffffff; padding: 1px 5px; margin: 0 2px; border-radius: 3px">··</span>Late payments carry interest.</div>
+<div>The first invoice is due on 5<span style="background: #004e98; color: #ffffff; padding: 1px 5px; margin: 0 2px; border-radius: 3px">°</span>January 2027, as described in <span style="text-decoration: underline; text-decoration-color: #b3261e; text-decoration-thickness: 3px; text-underline-offset: 5px">clause 9</span>.</div>
+<div style="font-family: 'Inter', system-ui, sans-serif; font-size: 15px; line-height: 1.5; border-top: 1px solid #d5d9e2; padding-top: 18px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; gap: 10px; align-items: baseline"><span style="flex: none; width: 34px; color: #004e98; font-weight: 700">Fix</span><span>You approve it and we make the change.</span></div>
+<div style="display: flex; gap: 10px; align-items: baseline"><span style="flex: none; width: 34px; color: #b3261e; font-weight: 700">Flag</span><span>It needs your judgement, so you decide.</span></div>
+</div>
+</div>
+</aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+constructor(p) { super(p); this.state = { type: 'us', font: 'times' }; }
+renderVals() {
+const s = this.state;
+const mark = (on) => ({ on, line: on ? '#004e98' : '#b4bac7', bg: on ? '#e8f0f8' : '#ffffff' });
+return {
+types: [
+{ id: 'us', name: 'US', rule: 'Two spaces after a sentence' },
+{ id: 'eu', name: 'European, financial or marketing', rule: 'One space after a sentence' }
+].map((t) => ({ ...t, ...mark(s.type === t.id), pick: () => this.setState({ type: t.id }) })),
+fonts: [
+{ id: 'arial', name: 'Arial 10', face: 'Arial, sans-serif' },
+{ id: 'times', name: 'Times 12', face: "Tinos, 'Times New Roman', serif" },
+{ id: 'calibri', name: 'Calibri 11', face: 'Calibri, Carlito, sans-serif' }
+].map((f) => ({ ...f, ...mark(s.font === f.id), pick: () => this.setState({ font: f.id }) }))
+};
+}
+}
+</script>
+</body>
+</html>

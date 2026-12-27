@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
-from docqa.models import CheckChoices
+from docqa.models import CheckChoices, DocumentType, FontChoice
 
 Action = Literal["accept", "reject", "replace", "correct_in_word", "not_a_problem", "undo"]
 
@@ -53,6 +53,7 @@ class CheckedRun(BaseModel):
     """A checked document, as far as a review needs it."""
 
     run_id: str
+    timestamp: str  # when it was checked: ISO 8601, UTC
     document: str
     status: str
     choices: CheckChoices | None
@@ -81,11 +82,30 @@ class Place(BaseModel):
     repeated: bool = False  # the quote is in the paragraph more often than it was reported
 
 
+class FontLook(BaseModel):
+    """A font and its size. None: the document does not say, or it could not be read."""
+
+    font: str | None  # as the document names it, so it can hold anything
+    size: float | None  # in points
+
+
+class FontPiece(FontLook):
+    """A part of a paragraph's text that looks the same."""
+
+    start: int
+    end: int
+    colour: str | None = None  # six hex digits. None: the normal colour, or not known
+    bold: bool = False
+    italic: bool = False
+
+
 class ParagraphBlock(BaseModel):
     type: Literal["paragraph"] = "paragraph"
     index: int  # the paragraph_index that findings use
     text: str
     heading_level: int | None
+    # The whole text in pieces, as it looks now: an accepted font fix counts. Positions are in text.
+    fonts: list[FontPiece] = []
 
 
 class PlaceholderBlock(BaseModel):
@@ -105,6 +125,14 @@ class Decision(BaseModel):
     at: str
 
 
+class TextChange(BaseModel):
+    """What the document now says instead of its original text[start:end]."""
+
+    start: int
+    end: int  # equal to start when text was added
+    text: str
+
+
 class ReviewFinding(BaseModel):
     """Everything the review screen needs to show one finding."""
 
@@ -119,17 +147,38 @@ class ReviewFinding(BaseModel):
     start: int
     end: int
     exact: bool
+    highlight_start: int  # the same place, with the words around it when it is only spaces
+    highlight_end: int
     kind: Literal["fix", "flag"]
     after: str | None  # the quote after the fix
+    font_before: FontLook | None  # for a font fix only: the font of the wrong words
+    font_after: FontLook | None
+    changes: list[TextChange]  # what the accepted fix or typed text changed. Empty for anything else
     reason: str | None  # why no fix is offered, or why the words cannot be typed over
     actions: list[Action]  # what the user can do now
     conflicts_with: list[int]  # accepted changes to the same text
     decision: Decision | None
 
 
+class CheckState(BaseModel):
+    """One line of the checklist."""
+
+    skill: str
+    name: str  # for the user
+    by_ai: bool
+    # passed: nothing found. needs_you: at least one finding that only a person can solve.
+    status: Literal["passed", "to_fix", "needs_you", "not_checked"]
+    total: int
+    left: int  # without a decision
+
+
 class Review(BaseModel):
     run_id: str
+    checked_at: str  # ISO 8601, UTC
     document: str
+    document_type: DocumentType
+    font: FontChoice
+    checks: list[CheckState]  # every check, in the order of the page
     blocks: list[ParagraphBlock | PlaceholderBlock]
     findings: list[ReviewFinding]
     fixes_per_check: dict[str, int]  # what "Accept all fixes" would accept
@@ -154,10 +203,13 @@ class DecisionRequest(BaseModel):
         return self
 
 
+SafetyCheckName = Literal["same_words", "same_document", "checklist_again"]
+
+
 class Problem(BaseModel):
     """Why the corrected document cannot be downloaded."""
 
-    check: Literal["same_words", "same_document", "checklist_again"]
+    check: SafetyCheckName
     message: str
     finding_id: int | None = None  # the accepted change that caused it
     paragraph_index: int | None = None
@@ -165,6 +217,20 @@ class Problem(BaseModel):
     end: int | None = None
     original_text: str | None = None  # of the whole paragraph
     new_text: str | None = None
+
+
+class SafetyCheck(BaseModel):
+    check: SafetyCheckName
+    status: Literal["passed", "failed", "not_run"]
+
+
+class Mark(BaseModel):
+    """A place in the shown text that still needs a person, or that a safety check refused."""
+
+    finding_id: int | None  # None: no accepted change explains the problem
+    paragraph_index: int
+    start: int
+    end: int
 
 
 class Result(BaseModel):
@@ -176,3 +242,7 @@ class Result(BaseModel):
     correct_in_word: list[int]
     checks_not_run: dict[str, str]
     not_checked: list[str]
+    safety_checks: list[SafetyCheck]
+    # Read from the corrected copy, or from the original when there is no complete copy.
+    blocks: list[ParagraphBlock | PlaceholderBlock]
+    marks: list[Mark]  # when blocked only what failed, otherwise the undecided and those to correct in Word

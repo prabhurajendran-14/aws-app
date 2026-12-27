@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Document with highlights</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Tinos:wght@400;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="box-sizing: border-box; background: #ffffff; color: #14171f; padding: 48px clamp(22px, 5vw, 60px) 56px; box-shadow: 0 1px 4px rgba(20,23,31,0.18); font-family: Tinos, 'Times New Roman', serif; font-size: 18px; line-height: 1.6; display: flex; flex-direction: column; gap: 12px">
+<sc-for list="{{paras}}" as="p" hint-placeholder-count="12">
+<div style="font-size: {{p.size}}; font-weight: {{p.weight}}; text-align: {{p.align}}; margin-top: {{p.top}}; font-family: {{p.face}}">
+<sc-for list="{{p.segs}}" as="s" hint-placeholder-count="2"><sc-if value="{{s.isText}}" hint-placeholder-val="{{true}}"><span style="white-space: pre-wrap">{{s.text}}</span></sc-if><sc-if value="{{s.isBtn}}" hint-placeholder-val="{{false}}"><button type="button" id="{{s.dom}}" aria-pressed="{{s.on}}" onClick="{{s.pick}}" style="display: inline; margin: 0; padding: 2px 3px; border: 0; border-radius: 3px; font: inherit; text-align: left; cursor: pointer; color: {{s.ink}}; background: {{s.bg}}; box-shadow: {{s.ring}}; text-decoration: {{s.deco}}; text-underline-offset: 4px">{{s.a}}<span style="font-weight: 700; color: {{s.markInk}}; white-space: pre">{{s.mark}}</span>{{s.b}}</button></sc-if><sc-if value="{{s.isSpan}}" hint-placeholder-val="{{false}}"><span style="padding: 2px 3px; border-radius: 3px; color: {{s.ink}}; background: {{s.bg}}; box-shadow: {{s.ring}}; text-decoration: {{s.deco}}; text-underline-offset: 4px">{{s.a}}<span style="font-weight: 700; color: {{s.markInk}}; white-space: pre">{{s.mark}}</span>{{s.b}}</span></sc-if></sc-for>
+</div>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"d":{"editor":null},"sel":{"editor":null},"bad":{"editor":null},"onPick":{"editor":null},"$preview":{"width":700,"height":1180}}'>
+const DOC = [
+{ k: 't', s: ['Services agreement'] },
+{ k: 'h', s: ['1. Definitions'] },
+{ k: 'p', s: ['“Supplier” means Harrow Design Ltd.'] },
+{ k: 'p', s: ['“Client” means Pike and Company.'] },
+{ k: 'h', s: ['2. Services'] },
+{ k: 'p', s: ['The services are as ', { id: 7, a: 'follows:', m: '··', b: 'design,' }, ' testing and support.'] },
+{ k: 'p', s: ['The Supplier shall ', { id: 5, a: '(a)', m: '°', b: 'deliver' }, ' the services on time.'] },
+{ k: 'h', s: ['3. Records'] },
+{ k: 'p', s: ['The ', { id: 10, a: 'Service Provider', flag: true }, ' shall keep records for six years.'] },
+{ k: 'h', s: ['4. Fees and payment'] },
+{ k: 'p', s: ['The Client shall pay the fees set out in ', { id: 1, a: 'Schedule', m: '°', b: '2' }, '.'] },
+{ k: 'p', s: ['Payment is due within thirty ', { id: 2, a: '(30)', m: '°', b: 'days' }, ' of each ', { id: 6, a: 'invoice.', m: '··', b: 'Late' }, ' payments carry interest. '] },
+{ k: 'p', s: ['The first invoice is due on ', { id: 3, a: '5', m: '°', b: 'January' }, ' 2027.'] },
+{ k: 'x', s: ['Table: not checked'] },
+{ k: 'h', s: [{ id: 9, a: '6. Confidentiality', flag: true }] },
+{ k: 'p', s: ['Each party shall keep the other’s information confidential.'] },
+{ k: 'h', s: ['7. Ending the agreement'] },
+{ k: 'a', s: [{ id: 8, a: 'Either party may end this Agreement in writing.', flag: true }] },
+{ k: 'p', s: ['Late payment is dealt with in ', { id: 11, a: 'clause 9', flag: true }, '.'] },
+{ k: 'h', s: ['8. Notices'] },
+{ k: 'p', s: ['Notices must be sent to ', { id: 4, a: 'Dr', m: '°', b: 'Patel' }, ' in writing.'] },
+{ k: 'h', s: ['9. Governing law'] },
+{ k: 'p', s: ['This Agreement is governed by the law of New York.'] },
+{ k: 'x', s: ['Table: not checked'] }
+];
+const KIND = {
+t: { size: '24px', weight: 700, align: 'center', top: '0', face: 'inherit' },
+h: { size: '18px', weight: 700, align: 'left', top: '8px', face: 'inherit' },
+p: { size: '18px', weight: 400, align: 'left', top: '0', face: 'inherit' },
+a: { size: '16px', weight: 400, align: 'left', top: '0', face: 'Arial, sans-serif' },
+x: { size: '14px', weight: 400, align: 'left', top: '0', face: "'Inter', system-ui, sans-serif" }
+};
+class Component extends DCLogic {
+renderVals() {
+const d = this.props.d ?? {}, sel = this.props.sel, bad = this.props.bad, onPick = this.props.onPick;
+const seg = (s) => {
+if (typeof s === 'string') return { isText: true, text: s };
+const v = d[s.id], broke = bad === s.id;
+let look = { bg: 'transparent', deco: 'none', ink: '#14171f', markInk: '#004e98', a: s.a, b: s.b ?? '', mark: s.m ?? '' };
+if (broke) look = { ...look, bg: '#b3261e', ink: '#ffffff', markInk: '#ffffff', b: 'Patl' };
+else if (s.flag) {
+if (!v) look = { ...look, bg: '#fbdcd8', deco: 'underline 3px #b3261e' };
+else if (v === 'later') look = { ...look, deco: 'underline 3px #b3261e' };
+else if (v === 'ok') look = { ...look, deco: 'underline dotted 2px #5b6272' };
+else look = { ...look, a: v, bg: '#d6e5f3' };
+} else {
+if (!v) look = { ...look, bg: '#c5daee' };
+else if (v === 'no') look = { ...look, mark: ' ', deco: 'underline dotted 2px #5b6272' };
+}
+const on = sel === s.id;
+return { ...look, isBtn: !!onPick, isSpan: !onPick, on, dom: 'item-' + s.id, ring: on ? '0 0 0 3px #14171f' : 'none', pick: () => onPick && onPick(s.id) };
+};
+return { paras: DOC.map((p) => ({ ...KIND[p.k], segs: p.s.map(seg) })) };
+}
+}
+</script>
+</body>
+</html>

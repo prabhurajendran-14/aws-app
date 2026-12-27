@@ -1,6 +1,7 @@
 """Reviewing through the API: real HTTP requests, a fake LLM and temporary storage."""
 import io
 import logging
+from datetime import datetime
 from urllib.parse import unquote
 
 import pytest
@@ -125,9 +126,16 @@ def test_positions_work_in_javascript(api):
     [block] = review["blocks"]
     assert [javascript_slice(block["text"], f["start"], f["end"]) for f in review["findings"]] == [
         " ", " ", "the Provider"]
+    assert [javascript_slice(block["text"], f["highlight_start"], f["highlight_end"])
+            for f in review["findings"]] == ["Section 4", "30 days", "the Provider"]
     starts = [EMOJI.encode("utf-16-le").index(real(words).encode("utf-16-le")) // 2
               for words in (" 4", " days", "the Provider")]
     assert [f["start"] for f in review["findings"]] == starts
+
+    accepted = api.decide("accept", *api.ids("accept")).json()["findings"][:2]
+    assert [javascript_slice(block["text"], change["start"], change["end"])
+            for f in accepted for change in f["changes"]] == [" ", " "]
+    assert [f["changes"][0]["start"] for f in accepted] == starts[:2]
 
     checked = api.http.get(api.run).json()
     again = api.upload(docx_with(paragraph(run(EMOJI)))).json()
@@ -145,6 +153,12 @@ def test_position_of_a_problem_works_in_javascript(api, monkeypatch):
     [problem] = api.http.get(f"{api.run}/result").json()["problems"]
     assert javascript_slice(problem["original_text"], problem["start"], problem["end"]) == " "
     assert (problem["start"], problem["end"]) == (14, 15)
+
+
+def test_review_says_when_the_document_was_checked(api):
+    checked_at = api.start(paragraph(run("Text")))["checked_at"]
+    assert checked_at == api.http.get("/runs").json()[0]["timestamp"]
+    assert datetime.fromisoformat(checked_at).tzinfo is not None  # or the browser would guess the time zone
 
 
 # --- Errors ---------------------------------------------------------------------------------

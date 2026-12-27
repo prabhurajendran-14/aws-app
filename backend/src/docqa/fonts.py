@@ -35,11 +35,18 @@ class Font:
                     self.size if self.size is not None else lower.size)
 
 
+def theme_of(docx: DocxDocument):
+    """The theme's XML, or None without a usable theme."""
+    try:
+        return parse_xml(docx.part.part_related_by(RELATIONSHIP_TYPE.THEME).blob)
+    except (KeyError, etree.XMLSyntaxError):  # no theme, or a damaged one
+        return None
+
+
 def read_theme(docx: DocxDocument) -> dict[str, str]:
     """The theme's fonts by link name, such as {"minorHAnsi": "Aptos"}. Empty without a usable theme."""
-    try:
-        theme = parse_xml(docx.part.part_related_by(RELATIONSHIP_TYPE.THEME).blob)
-    except (KeyError, etree.XMLSyntaxError):  # no theme, or a damaged one
+    theme = theme_of(docx)
+    if theme is None:
         return {}
     fonts = {}
     for kind in ("major", "minor"):

@@ -1,0 +1,36 @@
+import type { Decision, ReviewFinding } from '../types/api'
+
+/** A font fix has a line beside the paragraph, not a highlight. */
+export const isFontFix = (finding: ReviewFinding) => finding.font_after !== null
+
+/** What a screen reader says for a finding in the document. */
+export function findingLabel({ skill, kind, decision, changes, quote }: ReviewFinding, names: Record<string, string>): string {
+  const fixed = changes.length > 0 || decision?.action === 'accept'
+  const state = fixed ? ', fixed' : decision ? ', decided' : ''
+  return `${names[skill]}, ${kind}${state}: ${decision?.text ?? quote}`
+}
+
+/** A decision in words. */
+export function decisionText({ action, text }: Decision): string {
+  switch (action) {
+    case 'accept': return 'Accepted'
+    case 'reject': return 'Rejected'
+    case 'correct_in_word': return 'To correct in Word'
+    case 'not_a_problem': return 'Not a problem'
+    case 'replace': return `Changed to “${text}”`
+  }
+}
+
+/** The findings in the order of the document. Of two that start together, the longer one first. */
+export function inOrder(findings: ReviewFinding[]): ReviewFinding[] {
+  return [...findings].sort((a, b) => a.paragraph_index - b.paragraph_index
+    || a.highlight_start - b.highlight_start || b.highlight_end - a.highlight_end || a.id - b.id)
+}
+
+const FEW = 5
+
+/** The first few words, for text whose words do not matter. */
+export function fewWords(text: string): string {
+  const words = text.split(' ')
+  return words.slice(0, FEW).join(' ') + (words.length > FEW ? '…' : '')
+}

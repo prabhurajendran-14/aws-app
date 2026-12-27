@@ -79,6 +79,15 @@ def place_findings(text: str, findings: list[SavedFinding]) -> dict[int, Place]:
     return places
 
 
+def highlight_of(finding: SavedFinding, place: Place) -> tuple[int, int]:
+    """A gap alone is hard to see, so its highlight has the word on each side, as its quote does."""
+    if finding.replacement is None:
+        return place.start, place.end
+    word_before = len(re.match(r"\S*", finding.quote).group())
+    start = place.start - word_before
+    return start, start + len(finding.quote)
+
+
 def to_javascript(text: str, position: int) -> int:
     """The same position counted the way JavaScript does: in UTF-16 units, so an emoji is two."""
     return position + sum(ord(char) > 0xFFFF for char in text[:position])

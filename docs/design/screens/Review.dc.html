@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Review suggestions in the document</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Tinos:wght@400;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#004e98}a:hover{color:#003a72}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #14171f;outline-offset:2px}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; font-family: 'Inter', system-ui, sans-serif; color: #14171f; background: #ffffff; display: flex; flex-direction: column">
+<header style="background: #004e98; color: #ffffff; padding: 18px clamp(20px, 2.5vw, 32px); display: flex; flex-wrap: wrap; gap: 14px 32px; align-items: center; justify-content: space-between">
+<div style="display: flex; flex-direction: column; gap: 3px; min-width: 0">
+<h1 style="margin: 0; font-size: 24px; line-height: 1.2; font-weight: 600; overflow-wrap: anywhere">Services agreement.docx</h1>
+<div style="font-size: 15px">US document, Times New Roman 12</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center">
+<div aria-live="polite" style="font-size: 16px; font-weight: 500">{{progress}}</div>
+<a href="{{nextHref}}" style="display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 6px; background: #ffffff; color: #003a72; font-size: 16px; font-weight: 600; text-decoration: none">Go to download</a>
+</div>
+</header>
+
+<div style="flex: 1; display: flex; flex-wrap: wrap; align-items: stretch">
+<nav aria-label="Checklist" style="flex: 1 1 250px; min-width: 0; box-sizing: border-box; padding: 24px 14px 32px; display: flex; flex-direction: column; gap: 2px">
+<h2 style="margin: 0 0 8px; padding: 0 10px; font-size: 18px; font-weight: 600">Checklist</h2>
+<sc-for list="{{checks}}" as="c" hint-placeholder-count="6">
+<button type="button" onClick="{{c.open}}" aria-pressed="{{c.on}}" style="display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 46px; box-sizing: border-box; padding: 6px 10px; border: 0; border-radius: 6px; font: inherit; font-size: 15px; text-align: left; cursor: pointer; color: #14171f; background: {{c.bg}}; font-weight: {{c.weight}}">
+<span>{{c.name}}</span><span style="flex: none; font-size: 14px; font-weight: 600; color: {{c.tone}}">{{c.status}}</span>
+</button>
+</sc-for>
+<div style="margin: 16px 10px 0; padding-top: 14px; border-top: 1px solid #d5d9e2; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.55; color: #4a5160">
+<div><span style="background: #c5daee; color: #14171f; padding: 2px 6px; border-radius: 3px">Blue</span> we can fix it</div>
+<div><span style="background: #fbdcd8; color: #14171f; padding: 2px 6px; border-radius: 3px">Red</span> you decide</div>
+<div style="margin-top: 10px"><strong style="color: #14171f; font-weight: 600">Passed:</strong> placeholders, heading styles, tracked changes and comments, party names</div>
+<div style="margin-top: 6px"><strong style="color: #14171f; font-weight: 600">Not checked:</strong> 2 tables, headers, footers and footnotes. Headings are not checked for font or spacing.</div>
+</div>
+</nav>
+
+<main style="flex: 999 1 480px; min-width: 0; box-sizing: border-box; background: #e6e9ef; padding: 28px clamp(14px, 2vw, 28px) 40px; display: flex; flex-direction: column; gap: 14px">
+<div style="font-size: 15px; color: #3b4252">Click a highlight to see the problem. This view shows the text, not the exact page layout.</div>
+<dc-import name="Paper" d="{{d}}" sel="{{sel}}" on-pick="{{onPick}}" hint-size="100%,1180px"></dc-import>
+</main>
+
+<aside aria-label="Selected item" style="flex: 1 1 300px; min-width: 0; box-sizing: border-box; padding: 24px 22px 32px">
+<div style="position: sticky; top: 24px; display: flex; flex-direction: column; gap: 28px">
+<section aria-live="polite" style="display: flex; flex-direction: column; gap: 14px">
+<div style="font-size: 15px; font-weight: 600; color: {{tone}}">{{kindLabel}}</div>
+<h2 style="margin: 0; font-size: 24px; line-height: 1.2; font-weight: 600">{{title}}</h2>
+<p style="margin: 0; font-size: 16px; line-height: 1.5">{{note}}</p>
+<sc-if value="{{canEdit}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="change" style="font-size: 15px; font-weight: 600">Change it to</label><input id="change" value="{{text}}" onChange="{{type}}" style="height: 46px; width: 100%; box-sizing: border-box; padding: 0 12px; border: 1px solid #8a92a3; border-radius: 6px; font-family: Tinos, 'Times New Roman', serif; font-size: 19px; color: #14171f; background: #ffffff"></div>
+</sc-if>
+<sc-if value="{{open}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<sc-for list="{{actions}}" as="b" hint-placeholder-count="2">
+<button type="button" onClick="{{b.go}}" style="flex: 1 1 auto; min-height: 46px; padding: 0 16px; border: 1px solid {{b.line}}; border-radius: 6px; background: {{b.bg}}; color: {{b.ink}}; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer">{{b.label}}</button>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{done}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; background: #f8f9fe; border-radius: 6px; padding: 8px 8px 8px 14px"><span style="font-size: 16px; font-weight: 600">{{result}}</span><button type="button" onClick="{{undo}}" style="min-height: 44px; padding: 0 12px; border: 0; background: transparent; color: #004e98; font: inherit; font-size: 16px; font-weight: 600; text-decoration: underline; cursor: pointer">Undo</button></div>
+</sc-if>
+<div style="display: flex; gap: 10px">
+<button type="button" onClick="{{prev}}" style="flex: 1; min-height: 44px; border: 1px solid #b4bac7; border-radius: 6px; background: #ffffff; color: #14171f; font: inherit; font-size: 15px; font-weight: 500; cursor: pointer">Previous</button>
+<button type="button" onClick="{{next}}" style="flex: 1; min-height: 44px; border: 1px solid #b4bac7; border-radius: 6px; background: #ffffff; color: #14171f; font: inherit; font-size: 15px; font-weight: 500; cursor: pointer">Next</button>
+</div>
+</section>
+
+<section aria-label="All fixes" style="background: #e8f0f8; border-radius: 8px; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+<sc-if value="{{asking}}" hint-placeholder-val="{{false}}">
+<h3 style="margin: 0; font-size: 18px; font-weight: 600">Which fixes should we make?</h3>
+<div>
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="2">
+<label style="display: flex; gap: 12px; align-items: center; min-height: 44px; font-size: 16px; cursor: pointer"><input type="checkbox" checked="{{g.on}}" onChange="{{g.flip}}" style="width: 20px; height: 20px; margin: 0; accent-color: #004e98; flex: none">{{g.label}}</label>
+</sc-for>
+</div>
+<div style="font-size: 15px; line-height: 1.5">Red items are not included. Each one needs your decision.</div>
+<button type="button" onClick="{{confirmAll}}" style="min-height: 46px; border: 0; border-radius: 6px; background: #004e98; color: #ffffff; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer">{{confirmLabel}}</button>
+<button type="button" onClick="{{cancelAll}}" style="min-height: 46px; border: 1px solid #8a92a3; border-radius: 6px; background: #ffffff; color: #14171f; font: inherit; font-size: 16px; cursor: pointer">Cancel</button>
+</sc-if>
+<sc-if value="{{idle}}" hint-placeholder-val="{{true}}">
+<div style="font-size: 16px; line-height: 1.5">{{allText}}</div>
+<sc-if value="{{canAll}}" hint-placeholder-val="{{true}}"><button type="button" onClick="{{askAll}}" style="min-height: 46px; border: 0; border-radius: 6px; background: #14171f; color: #ffffff; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer">Accept all fixes</button></sc-if>
+<sc-if value="{{canUndoAll}}" hint-placeholder-val="{{false}}"><button type="button" onClick="{{undoAll}}" style="min-height: 46px; border: 1px solid #8a92a3; border-radius: 6px; background: #ffffff; color: #14171f; font: inherit; font-size: 16px; font-weight: 500; cursor: pointer">Undo everything</button></sc-if>
+</sc-if>
+</section>
+</div>
+</aside>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":1320}}'>
+const CHECKS = [['nbsp', 'Non-breaking spaces', 1], ['space', 'Spacing', 1], ['font', 'Font and size', 0], ['num', 'Clause numbers', 0], ['term', 'Defined terms', 0], ['ref', 'Cross-references', 0]].map(([id, name, fix]) => ({ id, name, fix: !!fix }));
+const NB = (x) => `Keep “${x}” on the same line. We will put a non-breaking space where the ° is.`;
+const ITEMS = [
+{ id: 7, c: 'space', note: 'A US document has two spaces after a colon.' },
+{ id: 5, c: 'nbsp', note: NB('(a) deliver') },
+{ id: 10, c: 'term', note: 'The Agreement defines “Supplier”, but this says “Service Provider”. Found by AI, so please check it.', edit: 'Supplier' },
+{ id: 1, c: 'nbsp', note: NB('Schedule 2') },
+{ id: 2, c: 'nbsp', note: NB('(30) days') },
+{ id: 6, c: 'space', note: 'A US document has two spaces after a sentence.' },
+{ id: 3, c: 'nbsp', note: NB('5 January') },
+{ id: 9, c: 'num', note: 'Numbering jumps from 4 to 6. Changing it affects the clauses after it, so renumber them in Word.' },
+{ id: 8, c: 'font', note: 'This paragraph is in Arial 12, not Times New Roman 12. Clear the direct formatting on this text in Word.' },
+{ id: 11, c: 'ref', note: 'Clause 9 is Governing law. Late payment is in clause 4. Found by AI, so please check it.', edit: 'clause 4' },
+{ id: 4, c: 'nbsp', note: NB('Dr Patel') }
+];
+const byId = (id) => ITEMS.find((i) => i.id === id);
+class Component extends DCLogic {
+constructor(p) { super(p); this.state = { sel: 10, d: { 1: 'yes', 2: 'yes' }, asking: false, skip: {}, text: 'Supplier' }; }
+go(id) { this.setState({ sel: id, asking: false, text: byId(id).edit ?? '' }); setTimeout(() => { const e = document.getElementById('item-' + id); if (e) e.scrollIntoView({ block: 'nearest' }); }, 0); }
+put(ids, v) { this.setState((s) => { const d = { ...s.d }; ids.forEach((i) => { if (v) d[i] = v; else delete d[i]; }); return { d, asking: false }; }); }
+renderVals() {
+const { sel, d, asking, skip, text } = this.state;
+const it = byId(sel), ck = CHECKS.find((c) => c.id === it.c), v = d[sel], at = ITEMS.indexOf(it), n = ITEMS.length;
+const isFix = (i) => CHECKS.find((c) => c.id === i.c).fix, left = (l) => l.filter((i) => !d[i.id]);
+const total = left(ITEMS).length, fixes = left(ITEMS.filter(isFix)), chosen = fixes.filter((i) => !skip[i.c]);
+const main = { bg: '#004e98', ink: '#ffffff', line: '#004e98' }, plain = { bg: '#ffffff', ink: '#14171f', line: '#8a92a3' };
+const act = (label, val, look) => ({ label, ...look, go: () => this.put([sel], val) });
+const word = text.trim();
+return {
+d, sel, onPick: (id) => this.go(id),
+progress: total ? `${n - total} of ${n} decided` : 'Everything is decided', nextHref: total ? 'Draft.dc.html' : 'Download.dc.html',
+checks: CHECKS.map((c) => { const all = ITEMS.filter((i) => i.c === c.id), l = left(all), on = c.id === it.c; return { name: c.name, on, open: () => this.go((l[0] ?? all[0]).id), bg: on ? '#e6e9ef' : 'transparent', weight: on ? 600 : 400, status: l.length ? `${l.length} left` : 'Done', tone: l.length ? (c.fix ? '#004e98' : '#b3261e') : '#4a5160' }; }),
+kindLabel: ck.fix ? 'We can fix this' : 'You decide', tone: ck.fix ? '#004e98' : '#b3261e', title: ck.name, note: it.note,
+canEdit: !v && !!it.edit, text, type: (e) => this.setState({ text: e.target.value }), open: !v, done: !!v,
+actions: ck.fix ? [act('Accept', 'yes', main), act('Reject', 'no', plain)] : [...(it.edit && word ? [act('Change text', word, main)] : []), act('Correct in Word', 'later', it.edit ? plain : main), act('Not a problem', 'ok', plain)],
+result: { yes: 'Accepted', no: 'Rejected', later: 'To correct in Word', ok: 'Not a problem' }[v] ?? `Changed to “${v}”`,
+undo: () => this.put([sel], null), prev: () => this.go(ITEMS[(at + n - 1) % n].id), next: () => this.go(ITEMS[(at + 1) % n].id),
+asking, idle: !asking, canAll: fixes.length > 0, canUndoAll: total < n,
+allText: fixes.length ? `${fixes.length} blue ${fixes.length === 1 ? 'fix is' : 'fixes are'} left in the document.` : 'Every blue fix has a decision.',
+askAll: () => this.setState({ asking: true, skip: {} }), cancelAll: () => this.setState({ asking: false }),
+groups: CHECKS.filter((c) => c.fix).map((c) => ({ c, k: fixes.filter((i) => i.c === c.id).length })).filter((g) => g.k).map(({ c, k }) => ({ label: `${c.name}: ${k}`, on: !skip[c.id], flip: () => this.setState((s) => ({ skip: { ...s.skip, [c.id]: !s.skip[c.id] } })) })),
+confirmLabel: `Accept ${chosen.length} ${chosen.length === 1 ? 'fix' : 'fixes'}`, confirmAll: () => this.put(chosen.map((i) => i.id), 'yes'),
+undoAll: () => this.put(ITEMS.map((i) => i.id), null)
+};
+}
+}
+</script>
+</body>
+</html>

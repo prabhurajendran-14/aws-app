@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Download the corrected document</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Tinos:wght@400;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; font-family: 'Inter', system-ui, sans-serif; color: #14171f; background: #ffffff; display: flex; flex-direction: column">
+<header style="background: {{band}}; color: #ffffff; padding: 18px clamp(20px, 2.5vw, 32px) 28px; display: flex; flex-direction: column; gap: 10px">
+<a href="Review.dc.html" style="align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; color: #ffffff; font-size: 16px; font-weight: 500">Back to review</a>
+<div style="display: flex; flex-wrap: wrap; gap: 20px 48px; align-items: flex-end; justify-content: space-between">
+<div aria-live="polite" style="flex: 1 1 440px; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+<h1 style="margin: 0; font-size: 44px; line-height: 1.05; font-weight: 600; letter-spacing: -0.02em">{{title}}</h1>
+<p style="margin: 0; font-size: 18px; line-height: 1.5; max-width: 36em">{{text}}</p>
+</div>
+<sc-if value="{{canDownload}}" hint-placeholder-val="{{true}}"><button type="button" style="min-height: 56px; padding: 0 28px; border: 0; border-radius: 6px; background: #ffffff; color: #14171f; font: inherit; font-size: 18px; font-weight: 600; cursor: pointer">{{button}}</button></sc-if>
+</div>
+</header>
+
+<div style="flex: 1; display: flex; flex-wrap: wrap; align-items: stretch">
+<main style="flex: 999 1 520px; min-width: 0; box-sizing: border-box; background: #e6e9ef; padding: 28px clamp(14px, 3vw, 48px) 40px; display: flex; flex-direction: column; gap: 14px">
+<div style="font-size: 15px; color: #3b4252">{{hint}}</div>
+<dc-import name="Paper" d="{{d}}" bad="{{bad}}" sel="{{sel}}" hint-size="100%,1180px"></dc-import>
+</main>
+<aside style="flex: 1 1 400px; min-width: 0; box-sizing: border-box; padding: 28px clamp(20px, 2.5vw, 32px) 36px">
+<div style="position: sticky; top: 24px; display: flex; flex-direction: column; gap: 32px">
+<sc-if value="{{isBlocked}}" hint-placeholder-val="{{false}}">
+<section style="background: #fbdcd8; border-radius: 8px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 22px; font-weight: 600">What went wrong</h2>
+<div style="font-size: 16px; line-height: 1.5">In clause 8, the non-breaking space fix also changed a name.</div>
+<div style="display: flex; flex-direction: column; gap: 6px; font-size: 16px">
+<div style="display: flex; gap: 14px; align-items: baseline"><span style="flex: none; width: 84px; white-space: nowrap">Original</span><span style="font-family: Tinos, 'Times New Roman', serif; font-size: 20px; font-weight: 700">Dr Patel</span></div>
+<div style="display: flex; gap: 14px; align-items: baseline"><span style="flex: none; width: 84px; white-space: nowrap">New copy</span><span style="font-family: Tinos, 'Times New Roman', serif; font-size: 20px; font-weight: 700; color: #8f1d17">Dr Patl</span></div>
+</div>
+<button type="button" onClick="{{undoFix}}" style="min-height: 48px; border: 0; border-radius: 6px; background: #b3261e; color: #ffffff; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer">Undo this fix and check again</button>
+</section>
+</sc-if>
+<section>
+<h2 style="margin: 0 0 10px; font-size: 20px; font-weight: 600">Safety checks on the new copy</h2>
+<sc-for list="{{safety}}" as="s" hint-placeholder-count="3">
+<div style="display: flex; gap: 16px; justify-content: space-between; align-items: baseline; padding: 12px 0; border-top: 1px solid #d5d9e2">
+<div style="min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 500">{{s.name}}</span><span style="font-size: 15px; line-height: 1.5; color: #4a5160">{{s.what}}</span></div>
+<span style="flex: none; font-size: 16px; font-weight: 600; color: {{s.tone}}">{{s.result}}</span>
+</div>
+</sc-for>
+</section>
+<sc-if value="{{hasLeft}}" hint-placeholder-val="{{true}}">
+<section>
+<h2 style="margin: 0 0 10px; font-size: 20px; font-weight: 600">{{leftTitle}}</h2>
+<sc-for list="{{left}}" as="l" hint-placeholder-count="2">
+<div style="padding: 12px 0; border-top: 1px solid #d5d9e2; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 500">{{l.name}}</span><span style="font-size: 15px; line-height: 1.5; color: #4a5160">{{l.note}}</span></div>
+</sc-for>
+</section>
+</sc-if>
+<div style="font-size: 15px; line-height: 1.55; color: #4a5160"><strong style="font-weight: 600; color: #14171f">Not checked:</strong> 2 tables, headers, footers and footnotes.</div>
+</div>
+</aside>
+</div>
+
+<footer style="background: #14171f; color: #ffffff; padding: 18px clamp(20px, 2.5vw, 32px); display: flex; flex-wrap: wrap; gap: 14px 32px; align-items: center; justify-content: space-between">
+<div aria-live="polite" style="flex: 1 1 380px; font-size: 15px; line-height: 1.55">{{keepText}}</div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<sc-if value="{{keepIdle}}" hint-placeholder-val="{{true}}"><button type="button" onClick="{{ask}}" style="min-height: 44px; padding: 0 18px; border: 1px solid #ffffff; border-radius: 6px; background: transparent; color: #ffffff; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer">Delete now</button></sc-if>
+<sc-if value="{{keepAsk}}" hint-placeholder-val="{{false}}"><button type="button" onClick="{{remove}}" style="min-height: 44px; padding: 0 18px; border: 0; border-radius: 6px; background: #b3261e; color: #ffffff; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer">Yes, delete it</button><button type="button" onClick="{{cancel}}" style="min-height: 44px; padding: 0 18px; border: 1px solid #ffffff; border-radius: 6px; background: transparent; color: #ffffff; font: inherit; font-size: 16px; cursor: pointer">Keep it</button></sc-if>
+<sc-if value="{{keepGone}}" hint-placeholder-val="{{false}}"><a href="Main.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; font-size: 16px; font-weight: 600; color: #ffffff">Check another document</a></sc-if>
+</div>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"result":{"editor":"enum","options":["ready","draft","blocked"],"default":"ready"},"$preview":{"width":1360,"height":1520}}'>
+const READY = { 1: 'yes', 2: 'yes', 3: 'yes', 4: 'no', 5: 'yes', 6: 'yes', 7: 'yes', 8: 'later', 9: 'later', 10: 'Supplier', 11: 'clause 4' };
+class Component extends DCLogic {
+constructor(p) { super(p); this.state = { del: 'idle', fixed: false }; }
+renderVals() {
+const asked = this.props.result ?? 'ready', r = asked === 'blocked' && this.state.fixed ? 'ready' : asked;
+const del = this.state.del, gone = del === 'gone', bad = r === 'blocked';
+const pass = { result: 'Passed', tone: '#14171f' }, fail = { result: 'Failed', tone: '#b3261e' }, skip = { result: 'Not run', tone: '#4a5160' };
+const copy = {
+ready: { band: '#004e98', title: 'Ready', text: 'We made 6 fixes and your 2 text changes. Nothing else in the text has changed.', leftTitle: 'Correct these in Word', hint: 'Your corrected document. A red underline is something to correct in Word.' },
+draft: { band: '#3b4252', title: 'Draft', text: 'We made 2 fixes. 9 items still need a decision, so this is not the final version.', leftTitle: 'Still to decide', hint: 'Highlighted items are still undecided.' },
+blocked: { band: '#b3261e', title: 'Blocked', text: 'One fix changed a word, so you cannot download this copy yet.', leftTitle: '', hint: 'The place that failed is marked in solid red, in clause 8.' }
+}[r];
+const left = {
+ready: [{ name: 'Clause numbers', note: 'Numbering jumps from 4 to 6.' }, { name: 'Font and size', note: 'One paragraph in clause 7 is in Arial 12.' }],
+draft: [{ name: '5 blue fixes', note: '3 non-breaking spaces and 2 spacing fixes.' }, { name: '4 red items', note: 'Font, clause numbers, defined terms and cross-references.' }],
+blocked: []
+}[r];
+return {
+...copy, left, hasLeft: left.length > 0, d: r === 'draft' ? { 1: 'yes', 2: 'yes' } : bad ? { ...READY, 4: 'yes' } : READY, bad: bad ? 4 : null, sel: bad ? 4 : null,
+canDownload: !bad && !gone, isBlocked: bad && !gone, button: r === 'draft' ? 'Download draft' : 'Download Word file', undoFix: () => this.setState({ fixed: true }),
+safety: [
+{ name: 'Same words', what: bad ? 'A word changed that nobody approved.' : r === 'ready' ? 'Only the 2 changes you typed are different.' : 'The text says exactly what your original says.', ...(bad ? fail : pass) },
+{ name: 'Same document', what: 'It opens, and nothing is missing or restyled.', ...(bad ? skip : pass) },
+{ name: 'Checklist again', what: 'The accepted fixes worked and caused no new problems.', ...(bad ? skip : pass) }
+],
+keepIdle: del === 'idle', keepAsk: del === 'ask', keepGone: gone,
+keepText: gone ? 'Deleted. Your document and any text taken from it are gone from this app.' : del === 'ask' ? 'Delete the document and all its results? You will not be able to undo fixes or download it again.' : 'We delete this document about 24 hours after upload. Until then you can go back, undo any fix and download a new copy.',
+ask: () => this.setState({ del: 'ask' }), cancel: () => this.setState({ del: 'idle' }), remove: () => this.setState({ del: 'gone' })
+};
+}
+}
+</script>
+</body>
+</html>
