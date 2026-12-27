@@ -3,6 +3,7 @@
 output "address" {
   description = "Where the app is"
   value       = "https://${aws_cloudfront_distribution.main.domain_name}"
+  sensitive   = true # not in the public log: nobody gets the address before the tests on AWS are done
 }
 
 output "cluster" {

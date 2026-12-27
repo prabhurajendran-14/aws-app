@@ -1,0 +1,63 @@
+# Runs on every pull request into develop. It changes nothing on AWS.
+# The log is public. It must show no account ID, secret or email address.
+name: Pull request
+
+on:
+  pull_request:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+# A new push makes the run before it useless.
+concurrency:
+  group: pull-request-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Checks
+    uses: ./.github/workflows/checks.yml
+
+  image:
+    name: Image
+    runs-on: ubuntu-24.04-arm # the processor of the container on AWS
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --build-arg "VERSION=$GITHUB_SHA" --tag docqa .
+      - run: scripts/check-image.sh docqa
+
+  plan:
+    name: Terraform plan
+    # Somebody else's copy of the repository gets no access to AWS.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # to sign in to AWS
+    # No environment here: AWS lets only runs without one use this role.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: "1.17.3"
+          terraform_wrapper: false
+      - name: Sign in to AWS, with a role that can only read
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ secrets.AWS_PLAN_ROLE_ARN }}
+          aws-region: eu-west-2
+          mask-aws-account-id: true # not the default
+      - name: Show what a merge would change
+        env:
+          STATE_BUCKET: ${{ secrets.TF_STATE_BUCKET }}
+        run: |
+          terraform -chdir=infra/app init -input=false -backend-config="bucket=$STATE_BUCKET"
+          # The role cannot write, so it cannot take the lock.
+          terraform -chdir=infra/app plan -input=false -lock=false -var "image_tag=$GITHUB_SHA"
