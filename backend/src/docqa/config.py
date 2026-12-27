@@ -75,6 +75,7 @@ class Storage(BaseModel):
         return self
 
     def log_path(self) -> Path:
+        """Only on a laptop. With aws the log goes to the standard output."""
         return REPO_ROOT / self.log_dir / "runs.jsonl"
 
     def database(self) -> Path:

@@ -10,8 +10,9 @@ Endpoints:
                                     The check runs in the background
     GET  /help                      what each check finds, and the known limits
     POST /sample                    check the sample document of the tour, with saved AI answers
-    GET  /runs/{run_id}/status      is the document being checked, ready, failed or refused?
+    GET  /runs/{run_id}/status      is the document being checked, ready, failed, refused or gone?
     POST /runs/{run_id}/check       check a document again after a failed check, without an upload
+    DELETE /runs/{run_id}           delete the document and everything taken from it, now
     GET  /runs/{run_id}             one run's report as it stands now
 
 Reviewing a checked document:
@@ -24,16 +25,19 @@ Reviewing a checked document:
 
 GET / gives the React page, once it has been built with `npm run build`.
 
-Until the check is ready, every other address of a run answers 409.
+Until the check is ready, every other address of a run answers 409. Once the document is deleted, or older
+than 24 hours, they answer 410, except for the status and the history, which then has no typed text. While the
+app runs, it also deletes the documents that are older than 24 hours (review/deletion.py).
 
 Every position counts characters the way JavaScript does, so text.slice(start, end) works.
 """
 from __future__ import annotations
 
+import asyncio
 import re
 import uuid
 from collections.abc import AsyncIterator, Iterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
@@ -56,8 +60,9 @@ from docqa.checker import run_check, validate_upload
 from docqa.config import Settings, load_settings
 from docqa.llm_client import LLMClient
 from docqa.models import CheckChoices, DocumentType, FontChoice
+from docqa.review.deletion import delete_document, keep_deleting, prepare
 from docqa.review.help import Help, help_page
-from docqa.review.models import DecisionRequest, HistoryEntry, Result, Review, RunStatus
+from docqa.review.models import DecisionRequest, Deletion, HistoryEntry, Result, Review, RunStatus
 from docqa.review.service import ReviewService
 from docqa.review.stores import OriginalStore, RunStore, open_originals, open_runs
 from docqa.run_logging import utc_now
@@ -65,8 +70,14 @@ from docqa.run_logging import utc_now
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    tracing.setup(get_settings())  # Langfuse tracing, if keys are set
+    settings = get_settings()
+    tracing.setup(settings)  # Langfuse tracing, if keys are set
+    await asyncio.to_thread(prepare, settings, datetime.now(UTC))  # before the first request
+    deleting = asyncio.create_task(keep_deleting(settings))
     yield
+    deleting.cancel()
+    with suppress(asyncio.CancelledError):
+        await deleting
     tracing.current().flush()
 
 
@@ -81,7 +92,7 @@ app = FastAPI(
 add_error_handlers(app)
 
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-REVIEW_ERRORS = {404: {"model": ErrorMessage}, 409: {"model": ErrorMessage}}
+REVIEW_ERRORS = {404: {"model": ErrorMessage}, 409: {"model": ErrorMessage}, 410: {"model": ErrorMessage}}
 MAX_NAME_BYTES = 200  # most file systems allow 255
 
 
@@ -182,7 +193,7 @@ def check(file: UploadFile,
     max_bytes = int(settings.limits.max_file_mb * 1024 * 1024)
     data = file.file.read(max_bytes + 1)  # never read more than the limit into memory
     name = upload_name(file.filename)
-    validate_upload(name, data, settings.limits)
+    validate_upload(name, data, settings.limits, settings.storage.working())
 
     run_id, started = str(uuid.uuid4()), utc_now()
     runs.start(run_id, name, choices, started)  # first, so that no file is ever kept without a run
@@ -221,6 +232,21 @@ def check_again(run_id: str, background: BackgroundTasks,
 @app.get("/runs/{run_id}", responses=REVIEW_ERRORS)
 def run(run_id: str, service: ReviewService = Depends(get_review_service)) -> dict:
     return report_for_javascript(service.report(run_id))
+
+
+@app.delete("/runs/{run_id}", responses={202: {"model": Deletion}, 404: REVIEW_ERRORS[404]})
+def delete(run_id: str, response: Response,
+           settings: Settings = Depends(get_settings),
+           runs: RunStore = Depends(get_runs),
+           originals: OriginalStore = Depends(get_originals),
+           service: ReviewService = Depends(get_review_service)) -> Deletion:
+    """Delete the document and all text taken from it. This cannot be undone. The answer is 202 when nobody can
+    open it any more, but a part of it is still to be deleted. The app then tries again by itself."""
+    service.any_record(run_id)
+    if delete_document(run_id, runs, originals, settings.storage.working(), datetime.now(UTC)):
+        return Deletion(state="gone")
+    response.status_code = 202
+    return Deletion(state="deleting")
 
 
 # --- Reviewing a checked document --------------------------------------------------

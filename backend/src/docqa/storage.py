@@ -1,29 +1,38 @@
 """SQLite storage. One file, no server: right for a single-user tool and a demo.
 
-Four tables:
+Five tables:
   runs      one row per checked document (key numbers + the full RunLog as JSON)
   findings  every finding from a run, with where it went: reported, queued,
             dismissed or blocked, plus the paragraph text for reviewers. Findings on
             spaces also have their exact position in that text and the replacement
   reviews   the current decision on a queued finding
   history   every decision and undo in a run, in order. The table reviews follows from it
+  to_delete the runs that still have text, and when it must be deleted. A file in uploads/
+            can be on it without a run
 
 A run's status in the runs table is the live one: checking until its result is saved,
 then for example needs_review, and final when the last queued finding is decided. It is
 failed when the check stopped with an error.
 The RunLog JSON records the run as it was when the check finished. Until then the
 column data holds only the choices.
+
+Deleting the text of a run empties its columns and keeps the rows. has_text says whether a run
+still has its text, and is 0 from the moment the deletion begins.
 """
 from __future__ import annotations
 
 import json
 import sqlite3
+from collections.abc import Mapping
+from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from docqa.guardrails import without_ending
 from docqa.models import CheckChoices, RunLog
 from docqa.review.models import HistoryEntry, RunRecord, StoredFinding
-from docqa.review.report import NOT_A_PROBLEM, report_of, status_after, stored_findings
+from docqa.review.report import NOT_A_PROBLEM, log_without_text, report_of, status_after, stored_findings
+from docqa.review.state import RUN_KEPT, DocumentDeleted, due_at, moment
 
 if TYPE_CHECKING:
     from docqa.workflow import Report
@@ -46,7 +55,8 @@ CREATE TABLE IF NOT EXISTS runs (
     cost_usd        REAL NOT NULL,
     latency_seconds REAL NOT NULL,
     data            TEXT NOT NULL,
-    check_started_at TEXT
+    check_started_at TEXT,
+    has_text        INTEGER NOT NULL DEFAULT 1
 );
 CREATE TABLE IF NOT EXISTS findings (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -81,14 +91,18 @@ CREATE TABLE IF NOT EXISTS history (
     at              TEXT NOT NULL,
     PRIMARY KEY (run_id, number)
 );
+CREATE TABLE IF NOT EXISTS to_delete (
+    run_id          TEXT PRIMARY KEY,
+    due             TEXT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS findings_by_run ON findings(run_id);
 """
 
 
-# Columns added after the first version. NULL in rows saved before they existed.
+# Columns added after the first version. NULL in rows saved before they existed, unless they say otherwise.
 ADDED_COLUMNS = {
     "findings": {"start_position": "INTEGER", "end_position": "INTEGER", "replacement": "TEXT"},
-    "runs": {"check_started_at": "TEXT"},
+    "runs": {"check_started_at": "TEXT", "has_text": "INTEGER NOT NULL DEFAULT 1"},
 }
 
 
@@ -97,6 +111,7 @@ def connect(db_path: str | Path) -> sqlite3.Connection:
     conn = sqlite3.connect(db_path, check_same_thread=False)
     conn.row_factory = sqlite3.Row  # rows behave like dicts: row["status"]
     conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA secure_delete = ON")  # overwrites what is deleted or replaced, as far as SQLite can
     conn.executescript(SCHEMA)
     if missing_columns(conn):
         add_columns(conn)
@@ -131,6 +146,7 @@ def start_run(conn: sqlite3.Connection, run_id: str, document: str, choices: Che
                                  latency_seconds, data)
                VALUES (?, ?, ?, ?, 'checking', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ?)""",
             (run_id, now, now, document, json.dumps({"choices": choices.model_dump() if choices else None})))
+        conn.execute("INSERT INTO to_delete (run_id, due) VALUES (?, ?)", (run_id, moment(due_at(now))))
 
 
 def finish_run(conn: sqlite3.Connection, run_id: str, started: str, log: RunLog, report: Report) -> bool:
@@ -167,7 +183,7 @@ def restart_run(conn: sqlite3.Connection, run_id: str, last_start: str, now: str
     with conn:
         updated = conn.execute(
             "UPDATE runs SET status = 'checking', check_started_at = ? "
-            "WHERE run_id = ? AND status IN ('checking', 'failed') AND check_started_at = ?",
+            "WHERE run_id = ? AND status IN ('checking', 'failed') AND check_started_at = ? AND has_text = 1",
             (now, run_id, last_start))
     return updated.rowcount == 1
 
@@ -196,14 +212,19 @@ def get_record(conn: sqlite3.Connection, run_id: str) -> RunRecord | None:
     run = conn.execute("SELECT * FROM runs WHERE run_id = ?", (run_id,)).fetchone()
     if run is None:
         return None
-    data = json.loads(run["data"])
+    data, has_text = json.loads(run["data"]), bool(run["has_text"])
+    history = get_history(conn, run_id)
+    if not has_text:  # what is still stored, because deleting it has failed, is for nobody any more
+        data["document"] = ""
+        history = [entry.model_copy(update={"text": None}) for entry in history]
     return RunRecord(
-        run_id=run_id, uploaded_at=run["timestamp"], document=run["document"], status=run["status"],
+        run_id=run_id, uploaded_at=run["timestamp"], document=run["document"] if has_text else None,
+        status=run["status"],
         check_started_at=run["check_started_at"] or run["timestamp"],
         choices=data.get("choices"),  # None for runs saved before choices existed
         log=RunLog.model_validate(data) if "run_id" in data else None,
-        findings=[StoredFinding.model_validate(row) for row in get_findings(conn, run_id)],
-        history=get_history(conn, run_id))
+        findings=[StoredFinding.model_validate(row) for row in get_findings(conn, run_id)] if has_text else [],
+        history=history)
 
 
 def run_report(conn: sqlite3.Connection, run_id: str) -> dict | None:
@@ -221,9 +242,12 @@ def get_history(conn: sqlite3.Connection, run_id: str) -> list[HistoryEntry]:
 def add_history(conn: sqlite3.Connection, run_id: str, entry: HistoryEntry) -> None:
     """Save one decision, and bring the table reviews and the run's status in line with it.
 
-    Raises sqlite3.IntegrityError, with nothing saved, if the number is already taken.
+    Raises sqlite3.IntegrityError, with nothing saved, if the number is already taken, and DocumentDeleted
+    if the run is marked as deleted.
     """
     record = get_record(conn, run_id)
+    if record is not None and record.document is None:
+        raise DocumentDeleted(run_id)
     with conn:  # commits, or rolls back on an error
         conn.execute(
             """INSERT INTO history (run_id, number, action, finding_ids, text, reviewer, at)
@@ -237,7 +261,10 @@ def add_history(conn: sqlite3.Connection, run_id: str, entry: HistoryEntry) -> N
             conn.executemany(
                 "INSERT INTO reviews (finding_id, accepted, reviewer, decided_at) VALUES (?, ?, ?, ?)",
                 [(id, accepted, entry.reviewer, entry.at) for id in decided])
-        conn.execute("UPDATE runs SET status = ? WHERE run_id = ?", (status_after(record, entry), run_id))
+        updated = conn.execute("UPDATE runs SET status = ? WHERE run_id = ? AND has_text = 1",
+                               (status_after(record, entry), run_id))
+        if updated.rowcount == 0:  # deleted since it was read above
+            raise DocumentDeleted(run_id)
 
 
 def rejected_findings(conn: sqlite3.Connection) -> list[dict]:
@@ -245,5 +272,71 @@ def rejected_findings(conn: sqlite3.Connection) -> list[dict]:
     rows = conn.execute(
         f"""SELECT {FINDING_COLUMNS}, runs.document FROM findings f
             JOIN reviews r ON r.finding_id = f.id JOIN runs ON runs.run_id = f.run_id
-            WHERE r.accepted = 0 ORDER BY r.decided_at""").fetchall()
+            WHERE r.accepted = 0 AND runs.has_text = 1 ORDER BY r.decided_at""").fetchall()
     return [dict(row) for row in rows]
+
+
+# --- Deleting -------------------------------------------------------------------
+
+def mark_deleted(conn: sqlite3.Connection, run_id: str, now: datetime) -> None:
+    with conn:  # commits, or rolls back on an error
+        conn.execute("UPDATE runs SET has_text = 0, status = CASE status WHEN 'checking' THEN 'failed' ELSE status END "
+                     "WHERE run_id = ?", (run_id,))
+        conn.execute("INSERT OR REPLACE INTO to_delete (run_id, due) VALUES (?, ?)", (run_id, moment(now)))
+
+
+def delete_text(conn: sqlite3.Connection, run_id: str) -> None:
+    """Empties every column that is or can quote text of the document, and leaves no old copy of it in the file."""
+    with conn:
+        for [data] in conn.execute("SELECT data FROM runs WHERE run_id = ?", (run_id,)).fetchall():
+            log = json.loads(data)
+            if "run_id" in log:  # otherwise the check has not finished, and there are only the choices
+                error = log.get("error")
+                log = {**log_without_text(log), "document": "", "error": without_ending(error) if error else None}
+            conn.execute("UPDATE runs SET document = '', data = ? WHERE run_id = ?", (json.dumps(log), run_id))
+        conn.execute("""UPDATE findings SET quote = '', issue = '', suggested_fix = '', block_reason = NULL,
+                               context = NULL, start_position = NULL, end_position = NULL, replacement = NULL
+                        WHERE run_id = ?""", (run_id,))
+        conn.execute("UPDATE history SET text = NULL WHERE run_id = ?", (run_id,))
+    # secure_delete does not reach what an earlier version left in unused parts of the file. VACUUM writes the
+    # whole file again from what it still holds.
+    conn.execute("VACUUM")
+    # Does nothing unless another program has switched on a write-ahead log. That would keep the old pages too.
+    if conn.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()["busy"]:
+        raise sqlite3.OperationalError("The write-ahead log could not be emptied, because it is in use.")
+
+
+def deletion_done(conn: sqlite3.Connection, run_id: str) -> None:
+    with conn:
+        conn.execute("DELETE FROM to_delete WHERE run_id = ?", (run_id,))
+
+
+def due(conn: sqlite3.Connection, now: datetime) -> list[str]:
+    rows = conn.execute("SELECT run_id FROM to_delete WHERE due <= ? ORDER BY due", (moment(now),)).fetchall()
+    return [row["run_id"] for row in rows]
+
+
+def forget_old(conn: sqlite3.Connection, now: datetime) -> None:
+    """Deletes every run that is older than 30 days. If its file is still there, it stays on the list."""
+    old = [row["run_id"] for row in conn.execute("SELECT run_id, timestamp FROM runs").fetchall()
+           if now >= datetime.fromisoformat(row["timestamp"]) + RUN_KEPT]
+    with conn:
+        for run_id in old:
+            conn.execute("DELETE FROM reviews WHERE finding_id IN (SELECT id FROM findings WHERE run_id = ?)",
+                         (run_id,))
+            for table in ("findings", "history", "runs"):
+                conn.execute(f"DELETE FROM {table} WHERE run_id = ?", (run_id,))
+
+
+def complete_list(conn: sqlite3.Connection, files: Mapping[str, datetime]) -> list[datetime]:
+    """Puts every run with text on the list of what to delete, and every file, given with its time. An earlier
+    version did not write the list. Gives when each of the added ones is due."""
+    with conn:
+        listed = {row["run_id"] for row in conn.execute("SELECT run_id FROM to_delete")}
+        runs = {row["run_id"]: row for row in conn.execute("SELECT run_id, timestamp, has_text FROM runs")}
+        uploaded = {run_id: run["timestamp"] for run_id, run in runs.items() if run["has_text"]}
+        uploaded |= {run_id: at.isoformat() for run_id, at in files.items() if run_id not in uploaded}
+        added = {run_id: due_at(at) for run_id, at in uploaded.items() if run_id not in listed}
+        conn.executemany("INSERT OR IGNORE INTO to_delete (run_id, due) VALUES (?, ?)",
+                         [(run_id, moment(due)) for run_id, due in added.items()])
+    return list(added.values())

@@ -60,7 +60,10 @@ test('each check says what it finds, with an example, what the app does and whet
 test.each([
   ['What you can do', ['Accept', 'Reject', 'Undo', 'Change text', 'Correct in Word', 'Not a problem', 'Accept all fixes',
     'Undo everything', 'Previous and Next', 'Go to download', 'Download Word file or Download draft', 'Change report',
-    'Print or save as PDF', 'Check document', 'Save name']],
+    'Print or save as PDF', 'Check document', 'Save name', 'Delete now', 'Yes, delete it and Keep it',
+    'Check another document']],
+  ['Messages', ['This document has been deleted.', 'Deleted. Your document and any text taken from it are gone from this app.',
+    'Nobody can open this document any more.']],
   ['Colours, lines and marks', ['Blue', 'Red', 'Blue line', 'Pale blue line', 'Thin teal underline', 'Red underline',
     'Dotted underline', 'No mark', 'Dark ring', 'Solid red', '· and °', 'Progress bar']],
   ['Ready, Draft and Blocked', ['Ready', 'Draft', 'Blocked', 'Same words', 'Same document', 'Checklist again',
@@ -75,6 +78,13 @@ test('the limits for a file are those of the server', async () => {
   await open()
   expect(await within(section('Files and limits')).findByText(/at most 7 MB and 2,000 paragraphs/)).toBeTruthy()
   expect(within(section('What is not checked')).getByRole('heading', { name: 'Headings get fewer checks' })).toBeTruthy()
+})
+
+test('it says how long a document is kept, and what stays', async () => {
+  await open()
+  const kept = within(section('Files and limits')).getByText(/about 24 hours after upload/).textContent
+  expect(kept).toMatch(/Delete now/)
+  expect(within(section('Files and limits')).getByText(/for 30 days/).textContent).toMatch(/name of the person/)
 })
 
 test('without the server, the rest of the page is still there', async () => {

@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task, in one session without subagents. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 Spec: [../architecture/02-ecs-fargate.md](../architecture/02-ecs-fargate.md), the code changes in [../architecture/comparison.md](../architecture/comparison.md#code-changes-every-option-needs), and the owner's requests of 27 December 2026. The owner confirmed the same day that these are the spec. Screens: [Upload](../design/screens/Main.dc.html) and [Download](../design/screens/Download.dc.html).
-Status: Approved by the owner, 27 December 2026. Tasks 1 and 2 are merged. Task 3 is built, on `feature/background-check`. The other tasks wait for the owner's go-ahead.
+Status: Approved by the owner, 27 December 2026. Tasks 1 to 3 are merged. Task 4 is built, on `feature/delete-documents`. Task 5 waits for the owner's go-ahead.
 
 **Goal:** the app can keep its data on AWS, delete it on time, check long documents without a long web request, and let in only people with the access code.
 
@@ -324,7 +324,7 @@ def forget_old(self, now: datetime) -> None: ...   # SQLite: rows after 30 days.
 - After that `GET /runs/{id}/history` still gives the decisions, without typed text. After 30 days the run gives 404.
 - `restart`, `finish` and `add` save nothing once a run is marked.
 
-- [ ] **Step 1: Write the failing tests**, on both versions unless marked:
+- [x] **Step 1: Write the failing tests**, on both versions unless marked:
 
 ```python
 SECRETS = ("made-up.docx", "Confidential Zebra", "the Supplier")  # name, quote, typed text
@@ -371,16 +371,16 @@ def test_first_start_with_old_documents(local, capsys):
     # the young one is still there, and old lines of runs.jsonl have no file name
 ```
 
-- [ ] **Step 2:** Run them, see them fail, then build it.
+- [x] **Step 2:** Run them, see them fail, then build it.
   - `ReviewService` refuses in one place, before it reads any text. Its clock is `now`, which it already has.
   - SQLite empties the text columns and uses `PRAGMA secure_delete = ON`, so the old text does not stay in the file.
   - `LLMClient` gets `wanted: Callable[[], bool]` and asks it before each request. `run_check` passes a function that looks whether the run is still being checked.
   - At the start, working copies left by a crash are removed.
   - The run log leaves out the file name and the error text. Online it goes to standard output, not to a file. The file name also goes out of the Langfuse trace, because we could not delete it there.
-- [ ] **Step 3: The first deletion on a laptop.** When the table `to_delete` is made in an existing database, every run gets a record, and so does a file in `uploads/` without a run. Before anything is deleted, the app prints once: "3 documents are older than 24 hours and will be deleted now." It prints the number only, no names, and nothing when there are none. Old lines in `logs/runs.jsonl` lose their file names in the same step.
-- [ ] **Step 4: Write the failing page tests, then build the footer of the Download page** with the words of the approved screen. "Delete now" asks "Delete the document and all its results? You will not be able to undo fixes or download it again." with **Yes, delete it** and **Keep it**. Then it says "Deleted. Your document and any text taken from it are gone from this app." with a link **Check another document**, and the document disappears from the page. For `deleting` it says "Nobody can open this document any more. A part of it could not be deleted yet, and the app keeps trying." Escape cancels. An error is shown and the button stays.
-- [ ] **Step 5:** The Upload page gets the text of the approved screen instead of "Use made-up documents only for now…". The known limit "Documents are kept" becomes "Documents are kept for a day": "After 24 hours nobody can open a document here, and it is deleted with its name, the quotes and your typed text. Delete now on the Download page does this at once. Text for the AI checks goes to the AI provider, which may keep it for a limited time." Its reason says that the app deletes within about 10 minutes after the 24 hours while it runs, and that AWS's own deletion can take days when the app is off.
-- [ ] **Step 6:** Run all checks and commit: `feat: delete documents after a day or at once`.
+- [x] **Step 3: The first deletion on a laptop.** At each start, every run with text that has no record in `to_delete` gets one, and so does a file in `uploads/` without a run. (Planned: only when the table is made. But an older branch that runs in between does not write the list.) Before anything is deleted, the app prints once: "3 documents are older than 24 hours and will be deleted now." It prints the number only, no names, and nothing when there are none. Old lines in `logs/runs.jsonl` lose their file names in the same step.
+- [x] **Step 4: Write the failing page tests, then build the footer of the Download page** with the words of the approved screen. "Delete now" asks "Delete the document and all its results? You will not be able to undo fixes or download it again." with **Yes, delete it** and **Keep it**. Then it says "Deleted. Your document and any text taken from it are gone from this app." with a link **Check another document**, and the document disappears from the page. For `deleting` it says "Nobody can open this document any more. A part of it could not be deleted yet, and the app keeps trying." Escape cancels. An error is shown and the button stays.
+- [x] **Step 5:** The Upload page gets the text of the approved screen instead of "Use made-up documents only for now…". The known limit "Documents are kept" becomes "Documents are kept for a day": "After 24 hours nobody can open a document here, and it is deleted with its name, the quotes and your typed text. Delete now on the Download page does this at once. Text for the AI checks goes to the AI provider, which may keep it for a limited time." Its reason says that the app deletes within about 10 minutes after the 24 hours while it runs, and that AWS's own deletion can take days when the app is off.
+- [x] **Step 6:** Run all checks and commit: `feat: delete documents after a day or at once`.
 
 ---
 
@@ -537,3 +537,10 @@ What is most likely to go wrong for a user, and the test that covers it:
 - **Two checks of one document could have had the same start time** (Task 3), because the times had whole seconds. Then a late result could count for the wrong check. "Check again" now saves its time with microseconds.
 - **"Check again" without a stored file gives 404** (Task 3). It happens only when the server stops between saving the run and saving the file, and then only a new upload helps.
 - **ruff found two wrong import orders on a fresh copy, but not here** (Task 3). Without a setting, ruff looks whether an imported file exists to decide if a package is ours. The tests were sorted before `checker.py` and `state.py` existed, and the cache kept that result. `known-first-party` now says it, and the checks use `--no-cache`.
+- **`secure_delete` is not enough for an older database** (Task 4). It overwrites only what is deleted while it is on. Text that an earlier version left in unused parts of the file stays. So each deletion also runs `VACUUM`, which writes the whole file again. That is quick for a small database.
+- **A write-ahead log would keep the text too** (Task 4). The app does not use one, but another program can switch it on. The deletion then empties it, and tries again later if another program is using it.
+- **Reasons why a check did not run could quote the document** (Task 4). The first version saved the words of an unexpected error, also in `logs/runs.jsonl`. The deletion and the first start cut them off, and the kind of error stays.
+- **An unexpected error was printed with all its words** (Task 4). A handler for `Exception` answers the user, but Starlette raises the error again and uvicorn prints it. `UnexpectedErrors` in `api_errors.py` now catches it first and logs the type and the place in the code.
+- **DynamoDB deletes the records of one run one by one** (Task 4). With a part of the text gone, a run could not be opened and gave an error. The run now knows how many pieces of text it had, and a missing one counts as deleted.
+- **A name can hide in the file's ending** (Task 4), as in "Only .docx files are accepted, not '.Smith contract'." The user still reads that. The log and the trace leave the ending out.
+- **An upload was looked at in the computer's temporary folder** (Task 4), and a crash could leave it there. It is now looked at among the working copies, which each start removes.

@@ -265,3 +265,19 @@ def test_retries_stop_when_the_time_is_over():
     client = LLMClient(backend=backend, settings=LLMSettings(), clock=clock, sleep=lambda s: None)
     _, failed = run_llm_skills(document_of(3), client, Settings())
     assert len(backend.requests) == 1 and all("out of time" in reason for reason in failed.values())
+
+
+@pytest.mark.parametrize("first_answer", ["a request for text", "an error worth retrying"])
+def test_no_request_after_the_document_is_deleted(first_answer):
+    """The document is deleted while the AI answers for the first time."""
+    wanted = [True]
+
+    class Deletes(FakeBackend):
+        def create(self, **request):
+            wanted[0] = False
+            return super().create(**request)
+    answer = reply(("get_paragraphs", {"start": 0, "end": 1}))
+    backend = Deletes([TransientLLMError("429") if first_answer.startswith("an error") else answer, answer, answer])
+    client = LLMClient(backend=backend, settings=LLMSettings(), sleep=lambda s: None, wanted=lambda: wanted[0])
+    findings, failed = run_llm_skills(document_of(3), client, Settings())
+    assert (findings, set(failed), len(backend.requests)) == ([], set(LLM_SKILLS), 1)

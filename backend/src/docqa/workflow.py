@@ -21,7 +21,7 @@ from langgraph.graph import END, START, StateGraph
 
 from docqa import tracing
 from docqa.config import Settings
-from docqa.guardrails import BlockedFinding, InputError, evidence_check
+from docqa.guardrails import BlockedFinding, InputError, evidence_check, without_ending
 from docqa.llm_client import LLMClient
 from docqa.models import CheckChoices, Document, DocumentMeta, Finding
 from docqa.pipeline import load_document, run_llm_skills
@@ -153,7 +153,7 @@ def summarise(update: dict) -> dict:
         elif isinstance(value, dict):
             summary[key] = sorted(value)
         elif key == "error":
-            summary[key] = value
+            summary[key] = without_ending(value)
         elif key == "report":
             summary.update(status=value.status, reported=len(value.findings),
                            queued=len(value.review_queue), dismissed=len(value.dismissed),

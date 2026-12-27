@@ -120,12 +120,12 @@ The app does not check who you are. A name is whatever someone types, and anyone
 - **Why:** † the app runs on one computer for now.
 - **Next:** one shared code for all visitors, before the app goes online. Real accounts only if it is used after the demo.
 
-### Documents are kept
+### Documents are kept for a day
 
-Nothing is deleted automatically yet, so use made-up documents only. Text for the AI checks goes to the AI provider, which may keep it for a limited time.
+After 24 hours nobody can open a document here, and it is deleted with its name, the quotes and your typed text. Delete now on the Download page does this at once. Text for the AI checks goes to the AI provider, which may keep it for a limited time.
 
-- **Why:** the owner decided to build deletion together with the storage on AWS.
-- **Next:** automatic deletion after about 24 hours, before the app goes online.
+- **Why:** the owner chose 24 hours, so that fixes can be undone and the copy downloaded again. While the app runs, it deletes within about 10 minutes after the 24 hours. When it is off, it deletes at the next start, and AWS's own deletion can take days. The decisions, with the names of the people who made them, and the counts stay for 30 days, without text of the document.
+- **Next:** † nothing planned.
 
 ### A check can be lost
 
@@ -145,7 +145,9 @@ The tour's sample document shows AI results from an earlier check. The rest of i
 
 | Limit | Why | Next |
 |---|---|---|
-| **Do not put it online.** There is no access control, and files are never deleted | † It was built to run locally first | Both, before the first release on AWS |
+| **Do not put it online.** There is no access control | † It was built to run locally first | An access code, before the first release on AWS |
+| Deleting empties the app's own files. It does not reach backups, copies made by other programs, or parts of the disk that a file has given back | † The app cannot see them | † Encrypted storage on AWS, and no backups of documents |
+| With Langfuse and `capture_content` on, the AI requests with document text are also in Langfuse, and the app does not delete them there | The setting is off unless someone changes it | † Leave it off for real documents |
 | No evaluation score covers the two checks on spaces, only tests with made-up text | The labels of the samples do not include them ([0003](decisions/0003-new-checks-stay-out-of-the-evaluation.md)) | † Label the samples again if the checks change much |
 | `check_one.py` asks for no choices, so it leaves those two checks out | It came with the original project | † Let it take the two choices |
 | A fix to a check may be needed in two repositories | The original stays as it was shown ([0002](decisions/0002-separate-repository-for-aws.md)) | † Stop maintaining the original |
@@ -153,7 +155,7 @@ The tour's sample document shows AI results from an earlier check. The rest of i
 | No limit on how many checks run at once | † One person uses it today | † Set one with the hosting work |
 | The paragraph limit is applied after the file is read, so a small file with very many paragraphs keeps the server busy | † The limit was added to the finished reader | Count the paragraphs first |
 | Headings and the file name are sent to the AI without the protection that paragraphs have, so they could hold false instructions. The effect was not tested | Found in the audit, not fixed yet | Protect them in the same way |
-| Unexpected errors leave no trace on the server beyond the standard output | † Nothing with document text may reach a log | Log the type of error and the run ID |
+| For an unexpected error the server logs only its type, its place in the code and the address, not its words | The words of an error can quote the document | † Nothing planned |
 | `/health` answers "ok" without an AI key, and only a second field shows it | † The app works without a key, with fewer checks | † Watch that field when hosting |
 | The server's log does not show which page someone opened | The page address comes after the `#` ([0007](decisions/0007-page-addresses-after-the-hash.md)) | † Nothing planned |
 | The page does not show undone decisions. The API has the full history | The report shows what counts now | † A history page, if someone asks |

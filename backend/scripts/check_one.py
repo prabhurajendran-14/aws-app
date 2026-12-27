@@ -67,7 +67,9 @@ def main() -> None:
         print(f"Tokens: {tokens_in} in, {tokens_out} out")
         print(f"Estimated cost: ${client.total_cost:.5f}")
     if not args.no_log:
-        print(f"\nLogged to {settings.storage.log_path()} and {settings.storage.database()}")
+        kept = settings.storage
+        print(f"\nLogged to {kept.log_path()} and {kept.database()}" if kept.kind == "local" else
+              f"\nLogged to the output above and the table {kept.table}")
     if log.trace_url:
         print(f"Langfuse trace: {log.trace_url}")
     tracer.flush()  # send any buffered spans before the script exits

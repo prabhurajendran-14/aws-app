@@ -89,8 +89,8 @@ test('the example explains its signs, and what a fix and a flag are', () => {
 test('the page says what happens to the document', () => {
   render(<App />)
   expect(screen.getByText(
-    'Use made-up documents only for now. Automatic deletion is not built yet, so files stay on the computer ' +
-    'running this app. Text for the AI checks is sent to Anthropic, which may keep it for a limited time.',
+    'We delete your document and any text taken from it after about 24 hours, or as soon as you choose Delete now. ' +
+    'Text is also sent to Anthropic for the AI checks and is covered by its own retention period.',
   )).toBeTruthy()
 })
 

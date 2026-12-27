@@ -222,6 +222,13 @@ test('a refused document gives the reason, and nothing to press', async () => {
   expect(screen.queryByRole('button', { name: 'Check again' })).toBeNull()
 })
 
+test('a deleted document says so, and nothing to press', async () => {
+  const { asked } = open(state('gone', 'This document has been deleted.'))
+  expect((await screen.findByRole('alert')).textContent).toBe('This document has been deleted.')
+  expect(screen.queryByRole('button')).toBeNull()
+  expect(asked('/review')).toBe(0)
+})
+
 test('leaving the page ends the waiting', async () => {
   const { asked } = open(checking)
   await waiting()

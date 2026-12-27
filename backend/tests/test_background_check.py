@@ -3,13 +3,11 @@ or replace the check to look at the time before."""
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from api_setup import CHOICES, SECRET, UNKNOWN, says
-from stored import saved_files, saved_runs
+from api_setup import CHOICES, SECRET, UNKNOWN, later, says
+from stored import everything_stored, saved_files, saved_runs
 from word_xml import docx_with, paragraph, run
 
-from docqa.api import app, get_review_service
 from docqa.checker import run_check
-from docqa.review.service import ReviewService
 from docqa.review.stores import open_originals, open_runs
 
 DATA = docx_with(paragraph(run(f"{SECRET} pays. See Section 4")))
@@ -49,14 +47,6 @@ def broken(monkeypatch):
             raise RuntimeError(f"{SECRET} in /home/someone/file.docx")
         patch.setattr("docqa.run_logging.check_document", stopped)
         yield patch
-
-
-def later(api, **time):
-    """The app's clock is this much ahead from now on."""
-    def service():
-        with open_runs(api.settings) as runs:
-            yield ReviewService(runs, open_originals(api.settings), now=lambda: datetime.now(UTC) + timedelta(**time))
-    app.dependency_overrides[get_review_service] = service
 
 
 # --- The usual way -------------------------------------------------------------------------
@@ -142,7 +132,7 @@ def test_check_again_without_the_file(api, never_run):
     assert len(never_run) == 1
 
 
-def test_an_older_check_cannot_change_a_newer_one(api, never_run, broken):
+def test_an_older_check_cannot_change_a_newer_one(api, never_run, broken, capsys):
     """A laptop slept during a check, and someone pressed Check again. Then the first check goes on."""
     send(api)
     later(api, minutes=11)
@@ -153,7 +143,7 @@ def test_an_older_check_cannot_change_a_newer_one(api, never_run, broken):
     broken.undo()
     run_check(*first)  # it works, but too late
     assert status(api)["state"] == "checking"
-    assert not api.settings.storage.log_path().exists()  # only a result that counts is in the log
+    assert '"run_id"' not in capsys.readouterr().out and not (api.folder / "logs").exists()  # not in the log
     run_check(*second)
     assert status(api)["state"] == "ready"
 
@@ -195,6 +185,9 @@ def test_a_document_refused_while_reading_keeps_no_file(api, storage_settings):
     assert status(api) == {"state": "refused", "message": "Document has 2001 paragraphs; the limit is 2000."}
     assert saved_files(storage_settings) == {}
     says(api.http.post(f"{api.run}/check"), 409, "it was refused")
+    assert "made-up.docx" not in everything_stored(api.folder, storage_settings)
+    with open_runs(api.settings) as runs:
+        assert runs.due(datetime.now(UTC) + timedelta(days=9)) == []  # nothing is left to delete
 
 
 # --- The working copy ----------------------------------------------------------------------------
@@ -213,6 +206,18 @@ def test_the_working_copy_is_private_and_removed(api, monkeypatch, tmp_path):
     send(api)
     assert seen == ["made-up.docx", api.run_id, 0o700]
     assert list(working.iterdir()) == []
+
+
+def test_an_upload_is_looked_at_in_the_same_folder(api, monkeypatch, never_run):
+    """So that a crash at that moment leaves nothing in a place that the app does not clean."""
+    seen = []
+
+    def looks(path, limits):
+        seen.append(path.relative_to(api.settings.storage.working()).parts[0])
+    monkeypatch.setattr("docqa.checker.validate_input", looks)
+    send(api)
+    [folder] = seen
+    assert folder.startswith("upload-") and list(api.settings.storage.working().iterdir()) == []
 
 
 def test_where_the_working_copies_are(api, monkeypatch, tmp_path):

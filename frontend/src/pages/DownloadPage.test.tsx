@@ -51,7 +51,6 @@ test('a ready document can be downloaded', async () => {
   expect(link.hasAttribute('download')).toBe(true)
   expect(screen.getByRole('link', { name: 'Back to review' }).getAttribute('href')).toBe('#/review/run-1')
   expect(screen.getByRole('link', { name: 'Home' }).getAttribute('href')).toBe('#/')
-  expect(screen.queryByText(/delete/i)).toBeNull()
   expect(screen.getByRole('banner').className).toContain('bg-done')
 })
 
@@ -200,7 +199,78 @@ test('a problem that no fix caused has no undo button', async () => {
   }] })
   expect(screen.getByText('The corrected file does not open.')).toBeTruthy()
   expect(screen.getByText(/The problem is not in one place, so nothing is marked\./)).toBeTruthy()
-  expect(screen.queryByRole('button')).toBeNull()
+  expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Delete now'])
+})
+
+// --- Deleting ---
+
+const KEPT = 'We delete this document about 24 hours after upload. Until then you can go back, undo any fix and download a new copy.'
+const QUESTION = 'Delete the document and all its results? You will not be able to undo fixes or download it again.'
+const button = (name: string) => screen.getByRole('button', { name })
+const deletes = (fetch: Awaited<ReturnType<typeof open>>) =>
+  fetch.mock.calls.filter(([, options]) => options?.method === 'DELETE').map(([address]) => address)
+
+async function deleting(answer: () => Response | Promise<Response>) {
+  const fetch = await open(DONE, READY, { '/runs/run-1': answer })
+  await user.click(button('Delete now'))
+  await user.click(button('Yes, delete it'))
+  return fetch
+}
+
+test('it says how long the document is kept, and asks before it deletes', async () => {
+  const fetch = await open(DONE, READY)
+  expect(screen.getByText(KEPT)).toBeTruthy()
+  await user.click(button('Delete now'))
+  expect(document.activeElement).toBe(screen.getByText(QUESTION))
+  await user.click(button('Keep it'))
+  expect(screen.getByText(KEPT)).toBeTruthy()
+  expect(document.activeElement).toBe(button('Delete now'))
+  await user.keyboard('{Enter}')
+  expect(screen.getByText(QUESTION)).toBeTruthy()
+  await user.keyboard('{Escape}')
+  expect(document.activeElement).toBe(button('Delete now'))
+  expect(deletes(fetch)).toEqual([])
+})
+
+test.each([
+  ['gone', 'Deleted. Your document and any text taken from it are gone from this app.'],
+  ['deleting', 'Nobody can open this document any more. A part of it could not be deleted yet, and the app keeps trying.'],
+])('a deleted document disappears from the page (%s)', async (state, words) => {
+  const fetch = await deleting(() => Response.json({ state }))
+  const message = await screen.findByText(words)
+  expect(document.activeElement).toBe(message)
+  expect(deletes(fetch)).toEqual(['/runs/run-1'])
+  expect(screen.queryByRole('article')).toBeNull()
+  expect(document.documentElement.textContent).not.toContain('letter')
+  expect(document.title).toBe('Deleted - AI Document QA')
+  expect(screen.queryByRole('link', { name: /review|report|Download/ })).toBeNull()
+  await user.click(screen.getByRole('link', { name: 'Check another document' }))
+  expect(await screen.findByRole('heading', { name: 'Check a Word document' })).toBeTruthy()
+})
+
+test('while it deletes, nothing can be pressed twice', async () => {
+  let answer: (response: Response) => void = () => {}
+  await deleting(() => new Promise((resolve) => { answer = resolve }))
+  expect(screen.getByText('Deleting…')).toBeTruthy()
+  expect([button('Yes, delete it'), button('Keep it')].map((one) => (one as HTMLButtonElement).disabled)).toEqual([true, true])
+  answer(Response.json({ state: 'gone' }))
+  expect(await screen.findByText(/^Deleted\./)).toBeTruthy()
+})
+
+test('when it cannot be deleted, it says so, and the button stays', async () => {
+  const answers = [
+    Response.json({ detail: 'Something went wrong on the server. Try again.' }, { status: 500 }), Response.json({ state: 'gone' }),
+  ]
+  await deleting(() => answers.shift()!)
+  expect((await screen.findByRole('alert')).textContent).toBe('Something went wrong on the server. Try again.')
+  expect(paper()).toBeTruthy()
+  await user.click(button('Yes, delete it'))
+  expect(await screen.findByText(/^Deleted\./)).toBeTruthy()
+})
+
+test('a blocked document can be deleted too', async () => {
+  await open(DONE, BLOCKED)
+  expect(button('Delete now')).toBeTruthy()
 })
 
 // --- Opening the page ---

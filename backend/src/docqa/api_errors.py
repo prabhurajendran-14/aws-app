@@ -1,20 +1,28 @@
 """Error answers of the API: one plain sentence, without document text, input or file paths."""
 from __future__ import annotations
 
+import logging
+import traceback
+from pathlib import Path
 from typing import get_args
+from urllib.parse import quote
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from docqa.guardrails import InputError
 from docqa.models import DocumentType, FontChoice
 from docqa.review.decisions import DecisionRefused
 from docqa.review.models import Action, Problem
 from docqa.review.service import ReviewUnavailable, RunNotFound
+from docqa.review.state import DELETED, DocumentDeleted
 from docqa.review.stores import HistoryChanged
 from docqa.review.typed_text import TypedTextError
+
+logger = logging.getLogger(__name__)
 
 
 class ErrorMessage(BaseModel):
@@ -61,7 +69,40 @@ def plain(error: dict) -> str:
     return FIELD_MESSAGES.get(field, f"The value of {field} is missing or not valid.")
 
 
+class UnexpectedErrors:
+    """Answers when nothing else has caught an error, and logs its type and place, but not its words.
+
+    An error that leaves the app is printed by the server with all its words, and those can quote the document.
+    A handler for Exception does not stop that: Starlette raises the error again after it has answered.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":  # an error at the start, such as a wrong setting, must stop the server
+            await self.app(scope, receive, send)
+            return
+        has_answered = False
+
+        async def watched_send(message: Message) -> None:
+            nonlocal has_answered
+            has_answered = True
+            await send(message)
+
+        try:
+            await self.app(scope, receive, watched_send)
+        except Exception as error:
+            place = traceback.extract_tb(error.__traceback__)[-1]
+            logger.error("%s %s: %s at %s:%s", scope["method"], quote(scope["path"]), type(error).__name__,
+                         Path(place.filename).name, place.lineno)
+            if not has_answered:
+                await answer(500, "Something went wrong on the server. Try again.")(scope, receive, send)
+
+
 def add_error_handlers(app: FastAPI) -> None:
+    app.add_middleware(UnexpectedErrors)
+
     @app.exception_handler(RequestValidationError)
     def badly_formed(request: Request, error: RequestValidationError) -> JSONResponse:
         return answer(422, " ".join(dict.fromkeys(plain(found) for found in error.errors())))
@@ -78,6 +119,10 @@ def add_error_handlers(app: FastAPI) -> None:
     def not_found(request: Request, error: RunNotFound) -> JSONResponse:
         return answer(404, "Run not found.")
 
+    @app.exception_handler(DocumentDeleted)
+    def deleted(request: Request, error: DocumentDeleted) -> JSONResponse:
+        return answer(410, DELETED)
+
     @app.exception_handler(ReviewUnavailable)
     def unavailable(request: Request, error: ReviewUnavailable) -> JSONResponse:
         return answer(409, str(error))
@@ -89,7 +134,3 @@ def add_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(HistoryChanged)
     def changed(request: Request, error: HistoryChanged) -> JSONResponse:
         return answer(409, "Someone else changed this document at the same moment. Try again.")
-
-    @app.exception_handler(Exception)
-    def unexpected(request: Request, error: Exception) -> JSONResponse:
-        return answer(500, "Something went wrong on the server. Try again.")

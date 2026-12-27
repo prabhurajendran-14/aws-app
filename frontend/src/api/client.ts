@@ -1,6 +1,6 @@
 /** Every call to the API. No other file uses fetch or knows an API address. */
 import type {
-  DecisionRequest, DocumentType, FontChoice, Help, Report, Result, Review, RunStatus,
+  DecisionRequest, Deletion, DocumentType, FontChoice, Help, Report, Result, Review, RunStatus,
 } from '../types/api'
 
 const NO_ANSWER = 'The server did not answer. Check that it is running, then try again.'
@@ -137,6 +137,11 @@ export async function previewReplacement(runId: string, findingId: number, text:
 /** Makes the corrected copy and checks it. */
 export function getResult(runId: string): Promise<Result> {
   return request(`${run(runId)}/result`, LIMIT)
+}
+
+/** Deletes the document and everything taken from it. This cannot be undone. */
+export async function deleteDocument(runId: string): Promise<Deletion['state']> {
+  return (await request<Deletion>(run(runId), LIMIT, { method: 'DELETE' })).state
 }
 
 /** The address of the corrected Word file, for a link. The browser saves it. */

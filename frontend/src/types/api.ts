@@ -5,9 +5,12 @@ export type FontChoice = 'arial_10' | 'times_new_roman_12' | 'calibri_11'
 
 /** What has become of the check of a document. */
 export type RunStatus = {
-  state: 'checking' | 'ready' | 'failed' | 'refused'
-  message: string | null // for failed and refused
+  state: 'checking' | 'ready' | 'failed' | 'refused' | 'gone'
+  message: string | null // for failed, refused and gone
 }
+
+/** deleting: nobody can open the document, but the server still has to delete a part of it. */
+export type Deletion = { state: 'gone' | 'deleting' }
 
 /** null: the document does not say, or it could not be read. */
 export type FontLook = {

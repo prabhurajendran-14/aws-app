@@ -100,6 +100,27 @@ def test_no_document_text_leaves_by_default(tmp_path):
             assert "Ending the Engagement" not in str(value), span.name
 
 
+def test_the_trace_has_no_file_name(tmp_path):
+    """It could not be deleted there. The run ID says which document it was."""
+    log, _, exporter = run_traced(tmp_path)
+    everything = str([(span.name, attrs(span)) for span in exporter.get_finished_spans()])
+    assert "engagement_letter_19" not in everything and log.run_id in everything
+
+
+def test_the_trace_has_nothing_of_a_refused_file_name(tmp_path):
+    """The ending is part of the name, and the message for the user repeats it."""
+    tracer, exporter = make_tracer()
+    tracing.set_tracer(tracer)
+    path = tmp_path / "Plan.Confidential Zebra"
+    path.write_text("hello")
+    settings = Settings(storage=Storage(db_path=str(tmp_path / "t.db"), log_dir=str(tmp_path / "logs")))
+    report, log = check_and_log(path, settings, None)
+    tracer.flush()
+    assert "Zebra" in report.error and log.error == "Only .docx files are accepted."
+    everything = str([(span.name, attrs(span)) for span in exporter.get_finished_spans()])
+    assert "Only .docx" in everything and "Zebra" not in everything
+
+
 def test_content_is_sent_only_when_enabled(tmp_path):
     _, spans, _ = run_traced(tmp_path, capture_content=True)
     sent = attrs(spans["defined_terms.model_call"])["langfuse.observation.input"]

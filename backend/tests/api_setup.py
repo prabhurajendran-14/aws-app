@@ -1,12 +1,16 @@
 """The API with a fake LLM and temporary storage, for tests that send real HTTP requests.
 
 TestClient waits for the check that /check starts, so a document is ready as soon as it is uploaded."""
+from datetime import UTC, datetime, timedelta
+
 from fastapi.testclient import TestClient
 from review_setup import Checked
 from word_xml import docx_with
 
-from docqa.api import app
+from docqa.api import app, get_review_service
 from docqa.config import LLMSettings, Settings
+from docqa.review.service import ReviewService
+from docqa.review.stores import open_originals, open_runs
 
 CHOICES = {"document_type": "european", "font": "calibri_11"}
 LLM = LLMSettings(api_retries=0, backoff_seconds=0, schema_retries=0)
@@ -42,6 +46,26 @@ class Api:
     def decide(self, action, *ids, **more):
         return self.http.post(f"{self.run}/decisions", json={
             "action": action, "finding_ids": ids, "reviewer": "Sam Example", **more})
+
+
+def use_clock(api, now):
+    """The app asks this function for the time from now on."""
+    def service():
+        with open_runs(api.settings) as runs:
+            yield ReviewService(runs, open_originals(api.settings), now=now)
+    app.dependency_overrides[get_review_service] = service
+
+
+def later(api, **time):
+    """The app's clock is this much ahead from now on."""
+    use_clock(api, lambda: datetime.now(UTC) + timedelta(**time))
+
+
+def run_log(api, capsys):
+    """The run log: a file on a laptop, and the standard output with aws."""
+    if api.storage.kind == "aws":
+        return capsys.readouterr().out
+    return api.storage.log_path().read_text(encoding="utf-8")
 
 
 def says(response, status, words):

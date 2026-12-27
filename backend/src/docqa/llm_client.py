@@ -34,6 +34,10 @@ class CheckTimeExceeded(CallBudgetExceeded):
     """The AI checks of one document have used up their time."""
 
 
+class CheckNotWanted(CallBudgetExceeded):
+    """Nobody waits for this check any more, for example because the document is deleted."""
+
+
 @dataclass
 class ToolCall:
     id: str
@@ -153,6 +157,7 @@ class LLMClient:
     sleep: Callable[[float], None] = time.sleep  # tests pass a fake so they never wait
     clock: Callable[[], float] = time.monotonic
     started: float | None = None  # when the first request was sent
+    wanted: Callable[[], bool] = lambda: True  # asked before each request, because each one sends document text
 
     @classmethod
     def from_settings(cls, settings: LLMSettings) -> LLMClient:
@@ -174,6 +179,8 @@ class LLMClient:
             if self.attempts >= self.settings.max_calls_per_document:
                 raise CallBudgetExceeded(
                     f"reached the cap of {self.settings.max_calls_per_document} calls for this document")
+            if not self.wanted():
+                raise CheckNotWanted("stopped: the document is deleted, or is being checked again")
             self.attempts += 1
             start = time.perf_counter()
             tracer = tracing.current()
@@ -237,7 +244,7 @@ class ReplayClient(LLMClient):
         document = match.group(1).strip() if match else ""
         recorded = self.recordings.get(document)
         if recorded is None:
-            raise LLMUnavailableError(f"replay mode has no recorded run for {document}")
+            raise LLMUnavailableError("replay mode has no recorded run for this document")
         findings = recorded["skills"].get(skill, [])
         # Spread the run's recorded cost over its three skills, as tokens at the configured prices.
         cost = recorded["cost_usd"] / 3

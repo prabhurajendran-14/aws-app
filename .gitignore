@@ -28,6 +28,7 @@ coverage/
 
 # Local data
 *.db
+*.db-*
 *.sqlite
 *.sqlite3
 backend/uploads/
