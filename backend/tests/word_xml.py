@@ -46,8 +46,31 @@ def moved_away(*runs):
     return f'<w:moveFrom w:id="9" w:author="Reviewer">{"".join(runs)}</w:moveFrom>'
 
 
+def moved_here(*runs):
+    return moved_away(*runs).replace("moveFrom", "moveTo")
+
+
+def tracked_format(kind):
+    old = "<w:rPr><w:b/></w:rPr>" if kind == "rPr" else "<w:pPr/>"
+    return f'<w:{kind}Change w:id="3" w:author="Reviewer">{old}</w:{kind}Change>'
+
+
 def control(*runs):
     return f'<w:sdt><w:sdtContent>{"".join(runs)}</w:sdtContent></w:sdt>'
+
+
+def block_control(*texts):
+    """A content control around whole paragraphs."""
+    paragraphs = "".join(f"<w:p>{run(text)}</w:p>" for text in texts)
+    return parse_xml(f"<w:sdt {W}><w:sdtContent>{paragraphs}</w:sdtContent></w:sdt>")
+
+
+def built_in_control(gallery, text):
+    """A block control that Word made from one of its galleries, such as "Table of Contents"."""
+    element = block_control(text)
+    element.insert(0, parse_xml(f'<w:sdtPr {W}><w:docPartObj><w:docPartGallery w:val="{gallery}"/>'
+                                '<w:docPartUnique/></w:docPartObj></w:sdtPr>'))
+    return element
 
 
 FIELD_START = ('<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> REF _x </w:instrText></w:r>'

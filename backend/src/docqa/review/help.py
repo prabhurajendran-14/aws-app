@@ -73,7 +73,8 @@ CHECK_HELP = {
         finds="Numbers of main headings that skip, repeat or go back.",
         example="1. Fees, 2. Term, 4. Notices.", in_app="word"),
     leftover_markup.SKILL: HelpEntry(
-        finds="Tracked insertions and deletions, comments and highlighting left in the text.",
+        finds="Tracked changes, comments and highlighting left in the text. Tracked changes are text that was "
+              "inserted, deleted, moved or reformatted.",
         example="A comment that says \"check this date\".", in_app="word"),
     defined_terms.SKILL: HelpEntry(
         finds="A defined term with other capitals, or another word for the same party or thing.",
@@ -90,9 +91,10 @@ CHECK_HELP = {
 KNOWN_LIMITS = [
     KnownLimit(
         title="Some parts of a document are not read",
-        text="Tables, headers, footers and footnotes are not checked. Text in some Word form fields, "
-             'called content controls, is not read either, and the page shows "Part of the document: not '
-             'shown" in its place.',
+        text="Tables, headers, footers and footnotes are not checked. An automatic table of contents and "
+             "the text in some Word form fields, called content controls, are not read either. The page "
+             'shows "Part of the document: not shown" in their place, and "Not checked" names the table '
+             "of contents and says how many form fields there are.",
     ),
     KnownLimit(
         title="Headings get fewer checks",
@@ -141,9 +143,10 @@ KNOWN_LIMITS = [
              " highlighted words. Correct everything else in Word.",
     ),
     KnownLimit(
-        title="Some tracked changes are not reported",
-        text="Tracked insertions and deletions are reported. Text that was moved or reformatted with "
-             "tracked changes is not, and you accept or reject tracked changes in Word.",
+        title="Tracked changes are only reported",
+        text="Text that was inserted, deleted, moved or reformatted with tracked changes is reported, but "
+             "you accept or reject the changes in Word. Tracked changes in tables and to the page setup "
+             "are not reported.",
     ),
     KnownLimit(
         title="The AI can be wrong",

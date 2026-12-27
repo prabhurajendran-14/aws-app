@@ -10,10 +10,10 @@ The first part is for people who check documents. The Help page shows the same t
 
 ### Some parts of a document are not read
 
-Tables, headers, footers and footnotes are not checked. Text in some Word form fields, called content controls, is not read either, and the page shows "Part of the document: not shown" in its place.
+Tables, headers, footers and footnotes are not checked. An automatic table of contents and the text in some Word form fields, called content controls, are not read either. The page shows "Part of the document: not shown" in their place, and "Not checked" names the table of contents and says how many form fields there are.
 
-- **Why:** the checks were built for body paragraphs, and the owner accepted a clear "not checked" note for a proof of concept.
-- **Next:** planned next, in a small pull request of its own: name content controls in the "Not checked" list, which leaves them out today (tested). After that tables, the most useful part to add.
+- **Why:** the checks were built for body paragraphs, and the owner accepted a clear "not checked" note for a proof of concept. Only a form field around whole paragraphs is left out and counted, and one with others inside it counts once. A form field inside a paragraph is read like other text (tested). The table of contents is recognised by the mark Word gives the ones from its gallery, not by its text.
+- **Next:** tables, the most useful part to add.
 
 ### Headings get fewer checks
 
@@ -78,12 +78,12 @@ You can type new words for defined terms, cross-references and party names, and 
 - **Why:** † the app is a checker, not an editor, and a small change is easy to check.
 - **Next:** † typing over placeholders is the most useful addition.
 
-### Some tracked changes are not reported
+### Tracked changes are only reported
 
-Tracked insertions and deletions are reported. Text that was moved or reformatted with tracked changes is not, and you accept or reject tracked changes in Word.
+Text that was inserted, deleted, moved or reformatted with tracked changes is reported, but you accept or reject the changes in Word. Tracked changes in tables and to the page setup are not reported.
 
-- **Why:** † the check came from the original project, which looked for insertions and deletions only (tested).
-- **Next:** planned next, in the same small pull request: report moved and reformatted text too.
+- **Why:** † accepting or rejecting a change is a decision about the text, and Word already does it well. Tables are not read, and a change to the page setup is not in any text (tested).
+- **Next:** † nothing planned.
 
 ### The AI can be wrong
 

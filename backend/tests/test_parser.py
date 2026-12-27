@@ -5,6 +5,7 @@ from pathlib import Path
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Pt
+from word_xml import block_control, built_in_control, control, docx_with, paragraph, run
 
 from docqa.parser import parse_docx
 
@@ -77,6 +78,45 @@ def test_metadata_counts(new_doc, parse):
     assert doc.meta.paragraph_count == 1
     assert doc.meta.table_count == 1
     assert doc.meta.word_count == 3
+
+
+def test_form_fields_around_paragraphs_are_counted_and_not_read(tmp_path):
+    path = tmp_path / "form.docx"
+    path.write_bytes(docx_with(block_control("Hidden name", "Hidden address"), paragraph(run("Fee")),
+                               block_control("Hidden date")))
+    doc = parse_docx(path)
+    assert [p.text for p in doc.paragraphs] == ["Fee"]
+    assert doc.meta.form_field_count == 2
+
+
+def test_table_of_contents_is_recognised_by_its_mark_and_is_not_a_form_field(tmp_path):
+    path = tmp_path / "contents.docx"
+    path.write_bytes(docx_with(built_in_control("Table of Contents", "1. Fees"), block_control("Hidden")))
+    meta = parse_docx(path).meta
+    assert (meta.has_table_of_contents, meta.form_field_count) == (True, 1)
+
+
+def test_form_field_that_only_says_table_of_contents_is_a_form_field(tmp_path):
+    path = tmp_path / "contents.docx"
+    path.write_bytes(docx_with(block_control("Table of Contents"), built_in_control("Cover Pages", "Contents")))
+    meta = parse_docx(path).meta
+    assert (meta.has_table_of_contents, meta.form_field_count) == (False, 2)
+
+
+def test_form_field_with_another_inside_is_counted_once(tmp_path):
+    outer = block_control("Hidden")
+    outer[0].append(block_control("Hidden too"))
+    path = tmp_path / "form.docx"
+    path.write_bytes(docx_with(outer))
+    assert parse_docx(path).meta.form_field_count == 1
+
+
+def test_form_field_inside_a_paragraph_is_read_and_not_counted(tmp_path):
+    path = tmp_path / "form.docx"
+    path.write_bytes(docx_with(paragraph(run("Name: "), control(run("Sam")))))
+    doc = parse_docx(path)
+    assert doc.paragraphs[0].text == "Name: Sam"
+    assert doc.meta.form_field_count == 0
 
 
 def test_text_of_all_40_samples_is_unchanged():

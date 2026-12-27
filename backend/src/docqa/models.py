@@ -36,6 +36,9 @@ class Paragraph(BaseModel):
     runs: list[Run]
     inserted_text: list[str] = []
     deleted_text: list[str] = []
+    moved_away_text: list[str] = []  # a tracked move is in the visible text at both places
+    moved_here_text: list[str] = []
+    reformatted_text: list[str] = []
     comments: list[str] = []
 
     @property
@@ -58,6 +61,8 @@ class DocumentMeta(BaseModel):
     table_count: int
     word_count: int
     unreadable_font_count: int = 0  # body paragraphs with text whose font or size could not be worked out
+    form_field_count: int = 0  # content controls around whole paragraphs, whose text is not read
+    has_table_of_contents: bool = False  # an automatic one, which is not counted as a form field
 
 
 class Document(BaseModel):
@@ -173,6 +178,8 @@ class RunLog(BaseModel):
     table_count: int | None = None
     word_count: int | None = None
     unreadable_font_count: int | None = None  # None for runs saved before it was counted
+    form_field_count: int | None = None  # the same
+    has_table_of_contents: bool | None = None  # the same
     model: str | None = None  # None for a rules-only run
     saved_ai_answers: bool = False  # the AI's answers came from an earlier run, not from the API
     prompt_versions: dict[str, str] = {}

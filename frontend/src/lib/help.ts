@@ -132,6 +132,8 @@ export const MESSAGES: { title: string; entries: Entry[] }[] = [
     { term: 'The blue fixes that are left overlap a change you accepted.', text: 'Reject them, or undo the change that they overlap.' },
     { term: 'Everything is decided.', text: 'Go to download.' },
     { term: 'The font of … paragraphs could not be read.', text: 'The document does not say which font they have. Check them in Word.' },
+    { term: 'The table of contents was not checked.', text: 'The app does not read an automatic table of contents. Update it in Word and check it there.' },
+    { term: '… form fields were not checked.', text: 'The document has form fields that the app does not read. Check them in Word.' },
     { term: 'Table: not checked', text: 'The document has a table here. Check it yourself.' },
     { term: 'Part of the document: not shown', text: 'The app cannot read this part, for example a content control. Check it in Word.' },
     { term: 'This view shows the text, not the exact page layout.', text: 'Open the file in Word to see the pages.' },
