@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task, in one session without subagents. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 Spec: [../architecture/02-ecs-fargate.md](../architecture/02-ecs-fargate.md), the code changes in [../architecture/comparison.md](../architecture/comparison.md#code-changes-every-option-needs), and the owner's requests of 27 December 2026. The owner confirmed the same day that these are the spec. Screens: [Upload](../design/screens/Main.dc.html) and [Download](../design/screens/Download.dc.html).
-Status: Approved by the owner, 27 December 2026. Tasks 1 to 4 are merged. Task 5 is built, on `feature/access-code`.
+Status: Approved by the owner, 27 December 2026. All five tasks are merged. The hosting continues in [../specs/aws-hosting.md](../specs/aws-hosting.md).
 
 **Goal:** the app can keep its data on AWS, delete it on time, check long documents without a long web request, and let in only people with the access code.
 
