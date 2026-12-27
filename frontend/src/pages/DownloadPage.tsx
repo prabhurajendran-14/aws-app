@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { correctedUrl, decide, getResult, type ApiError } from '../api/client'
 import { HelpLink } from '../components/HelpLink'
+import { HomeButton } from '../components/HomeLink'
 import { MarkedText, type MarkLook } from '../components/MarkedText'
 import { Message } from '../components/Message'
 import { NameForm } from '../components/NameForm'
@@ -8,7 +9,7 @@ import { Opening } from '../components/Opening'
 import { Paper } from '../components/Paper'
 import { SampleNote } from '../components/SampleNote'
 import { Button } from '../components/ui/button'
-import { reportAddress, reviewAddress, UPLOAD_ADDRESS } from '../lib/address'
+import { reportAddress, reviewAddress } from '../lib/address'
 import { focusTitle } from '../lib/focus'
 import { isFontFix } from '../lib/findings'
 import { changesIn, plural, RESULTS, SAFETY, summary } from '../lib/result'
@@ -179,13 +180,13 @@ function OpenResult({ first }: { first: Opened }) {
   return (
     <div className="flex min-h-screen flex-col">
       <title>{`${name}: ${review.document} - AI Document QA`}</title>
-      <header className={`flex flex-col gap-2.5 px-[clamp(20px,2.5vw,32px)] pt-4.5 pb-7 text-white ${band}`}>
+      <header className={`flex flex-col gap-4 px-[clamp(20px,2.5vw,32px)] pt-4.5 pb-7 text-white ${band}`}>
         <div className="flex flex-wrap justify-between gap-x-8">
-          <a href={reviewAddress(review.run_id)} className={link}>Back to review</a>
-          <div className="flex flex-wrap gap-x-8">
-            <a href={UPLOAD_ADDRESS} className={link}>Check another document</a>
-            <HelpLink />
+          <div className="flex flex-wrap gap-x-5">
+            <HomeButton />
+            <a href={reviewAddress(review.run_id)} className={link}>Back to review</a>
           </div>
+          <HelpLink />
         </div>
         <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-5">
           <div className="flex min-w-0 flex-[1_1_440px] flex-col gap-2">

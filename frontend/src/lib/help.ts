@@ -11,7 +11,7 @@ export const JOURNEY: Entry[] = [
   { term: 'Download', text: 'Get a new Word file with the changes you approved. It is checked again first.' },
   { term: 'Change report', text: 'See every decision with the person and the time, and print it or save it as a PDF.' },
   { term: 'Take the tour', text: 'It shows all of this with a sample document, and you can try every button. You need no name: without one, the sample is reviewed as Tour guest. While the tour is on the Upload page it shows US and Arial 10, and your own choices come back when it ends. After a refresh it goes on at the same step.' },
-  { term: 'Leaving the tour', text: 'The X or the Escape key closes it, and the page stays where it is. The left and right arrow keys go back and forward.' },
+  { term: 'Leaving the tour', text: 'The X or the Escape key closes it, and you stay on the same page. Home closes it too, and goes to the Upload page. The left and right arrow keys go back and forward.' },
 ]
 
 /** Every action, and what it does to the Word file. */
@@ -47,7 +47,7 @@ export const ACTIONS: { title: string; entries: Entry[] }[] = [
     { term: 'Undo this fix and check again', text: 'It is there only when a safety check failed because of one of your changes.' },
     { term: 'Change report', text: 'It lists what was changed, what is still open and what was not checked. The report is not saved. It is made again each time.' },
     { term: 'Print or save as PDF', text: 'It opens the print window of your browser.' },
-    { term: 'Check another document', text: 'It goes back to the Upload page. Use the address of the Review page to open this document again.' },
+    { term: 'Home', text: 'The button with the house, at the top left of every page except the Upload page. It goes to the Upload page, where you can check another document. Your decisions are saved. Use the address of the Review page to open this document again.' },
   ] },
   { title: 'How a decision is written', entries: [
     { term: 'Accepted and Rejected', text: 'You pressed Accept or Reject.' },
@@ -136,6 +136,7 @@ export const MESSAGES: { title: string; entries: Entry[] }[] = [
     { term: 'Part of the document: not shown', text: 'The app cannot read this part, for example a content control. Check it in Word.' },
     { term: 'This view shows the text, not the exact page layout.', text: 'Open the file in Word to see the pages.' },
     { term: 'This is the sample document.', text: 'It is the document of the tour, with saved AI results. Your own documents never use them.' },
+    { term: 'Tour closed. Carry on here, or go to Home.', text: 'You closed the tour early. The sample stays open and works as before. The message goes away at your next click.' },
   ] },
   { title: 'When the download is blocked', entries: [
     { term: 'The file could not be built, or the corrected file does not open', text: 'Undo the last changes one by one and look at the Download page again.' },

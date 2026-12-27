@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { checkDocument, type ApiError } from '../api/client'
 import { ExamplePage } from '../components/ExamplePage'
 import { HelpLink } from '../components/HelpLink'
+import { HomeButton } from '../components/HomeLink'
 import { Message } from '../components/Message'
 import { TourButton } from '../components/TourButton'
 import { Button } from '../components/ui/button'
@@ -60,12 +61,14 @@ type Props = {
   onChoose: (chosen: Chosen) => void
   touring: boolean // the tour is at this page
   finished: boolean // the tour, just now
+  cameHome: boolean // with Home, just now
   onTour: (runId: string) => void
 }
 
-export function UploadPage({ chosen, onChoose, touring, finished, onTour }: Props) {
+export function UploadPage({ chosen, onChoose, touring, finished, cameHome, onTour }: Props) {
   const title = useRef<HTMLHeadingElement>(null)
-  useEffect(() => { if (finished) title.current?.focus() }, [finished])
+  const arrived = finished || cameHome
+  useEffect(() => { if (arrived) title.current?.focus() }, [arrived])
   const [checking, setChecking] = useState(false)
   const [problem, setProblem] = useState('')
   // The tour shows the choices of its sample. What the user tries then is gone when it ends.
@@ -104,7 +107,7 @@ export function UploadPage({ chosen, onChoose, touring, finished, onTour }: Prop
       <title>Check a Word document - AI Document QA</title>
       <main className="flex min-w-0 flex-col gap-7 px-[clamp(20px,5vw,72px)] pt-10 pb-12">
         <div className="flex flex-wrap items-center justify-between gap-x-6">
-          <p className="font-semibold">AI Document QA</p>
+          {touring ? <HomeButton /> : <p className="font-semibold">AI Document QA</p>}
           <HelpLink className="text-primary hover:text-primary-hover" />
         </div>
         <div data-tour="purpose" className="flex flex-col gap-2.5">

@@ -8,6 +8,9 @@ type Size = { width: number; height: number }
 export const AROUND = 8 // between a part and its ring
 export const BESIDE = 6 // between the ring and the arrow
 export const EDGE = 12 // between the card and the edge of the window
+// The strip at the top of the window with the Home button (18 + 44 pixels, see HomeLink.tsx). The card and the
+// highlighted parts stay below it.
+export const BELOW_HOME = 70
 export const ARROW = 10 // how far the arrow sticks out
 const CLEAR = 40 // above and below a part, so that the arrow beside it is not at a corner of the card
 const PHONE = 768 // below this width the card is never beside a part
@@ -27,7 +30,7 @@ export function within(box: Box, limit: Box): Box {
 }
 
 export function windowBox(): Box {
-  return { left: EDGE, top: EDGE, right: window.innerWidth - EDGE, bottom: window.innerHeight - EDGE }
+  return { left: EDGE, top: BELOW_HOME, right: window.innerWidth - EDGE, bottom: window.innerHeight - EDGE }
 }
 
 export function between(from: Box, to: Box, progress: number): Box {
@@ -38,11 +41,12 @@ export function between(from: Box, to: Box, progress: number): Box {
 /** What is left over on each side of a part, after the card. Below zero: the card does not fit there. */
 function roomFor(part: Box, card: Size, { width, height }: Size): [Side, number][] {
   const gap = BESIDE + ARROW + EDGE
+  const above = BESIDE + ARROW + BELOW_HOME
   const besides: [Side, number][] = [
     ['right', width - part.right - gap - card.width], ['left', part.left - gap - card.width],
   ]
   const others: [Side, number][] = [
-    ['bottom', height - part.bottom - gap - card.height], ['top', part.top - gap - card.height],
+    ['bottom', height - part.bottom - gap - card.height], ['top', part.top - above - card.height],
   ]
   return width < PHONE ? others : [...besides, ...others]
 }
@@ -130,7 +134,7 @@ export function boxesOf(parts: Element[], card: Size): Box[] {
     let around = { left: box.left - AROUND, top: box.top - AROUND, right: box.right + AROUND, bottom: box.bottom + AROUND }
     for (const panel of panels) around = within(around, panel)
     const beside = roomFor(around, card, size).some(([side, left]) => (side === 'left' || side === 'right') && left >= 0)
-    const most = size.height - (beside ? 2 * CLEAR : 2 * EDGE + card.height + BESIDE + ARROW)
+    const most = size.height - BELOW_HOME - (beside ? CLEAR : EDGE + card.height + BESIDE + ARROW)
     return { ...around, bottom: Math.min(around.bottom, around.top + most) }
   })
 }
@@ -168,7 +172,7 @@ export function scrollTo(
   }
 
   const all = together(boxesOf(parts, size))
-  const [top, bottom] = [all.top - EDGE, window.innerHeight - EDGE - all.bottom] // free above and below
+  const [top, bottom] = [all.top - BELOW_HOME, window.innerHeight - EDGE - all.bottom] // free above and below
   const beside = ['left', 'right'].includes(sideFor(all, size))
   const covered = parts.some((part) => {
     const { left, right, bottom: end } = part.getBoundingClientRect()
@@ -176,7 +180,7 @@ export function scrollTo(
     return over && !part.contains(over) && !over.contains(part) // such as the panel at the bottom of a phone
   })
   const extra = CLEAR - EDGE
-  if (beside && !covered) page.scrollTop += Math.min(top - extra, 0) || Math.max(extra - bottom, 0)
+  if (beside && !covered) page.scrollTop += Math.min(top, 0) || Math.max(extra - bottom, 0)
   else if (covered || top < 0 || bottom < 0 || Math.max(top, bottom) < size.height + BESIDE + ARROW) page.scrollTop += top
 
   return start.map(({ box, from }) => ({ box, from, to: box.scrollTop }))

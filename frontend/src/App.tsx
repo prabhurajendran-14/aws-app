@@ -1,6 +1,8 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { TourCard } from './components/TourCard'
+import { TourClosed } from './components/TourClosed'
 import { downloadAddress, pageAt, reportAddress, reviewAddress, UPLOAD_ADDRESS } from './lib/address'
+import { Home } from './lib/home'
 import { keepTour, keptTour, STEPS, stepOn, type Chosen, type Step } from './lib/tour'
 import { DownloadPage } from './pages/DownloadPage'
 import { HelpPage } from './pages/HelpPage'
@@ -18,27 +20,35 @@ const ADDRESSES: Record<Step['page'], (runId: string) => string> = {
 }
 
 export default function App() {
-  const page = pageAt(useSyncExternalStore(onAddressChange, () => window.location.hash))
+  const address = useSyncExternalStore(onAddressChange, () => window.location.hash)
+  const page = pageAt(address)
   const [kept] = useState(keptTour) // from before a refresh
   const [tour, setTour] = useState<{ runId: string; at: number } | undefined>(kept)
   const [chosen, setChosen] = useState<Chosen>(kept?.chosen ?? {}) // on the Upload page, by the user
-  const [finished, setFinished] = useState(false) // the tour, just now
-  if (finished && page.name !== 'upload') setFinished(false)
+  // What the user did just now, until they go to another page.
+  const [left, setLeft] = useState<{ by: 'finish' | 'home' | 'close'; at: string }>()
+  if (left && left.at !== address) setLeft(undefined)
   if (tour && 'runId' in page && page.runId !== tour.runId) setTour(undefined) // another document ends the tour
   useEffect(() => keepTour(tour && { runId: tour.runId, at: tour.at, chosen }), [tour, chosen])
 
   /** Goes to a step, and to its page. */
   function show(runId: string, at: number) {
     setTour({ runId, at })
-    setFinished(false)
+    setLeft(undefined)
     const { page: name } = STEPS[at]
     if (name !== page.name) window.location.hash = ADDRESSES[name](runId)
   }
 
-  function finish() {
+  /** To the Upload page, without the tour. */
+  function leave(by: 'finish' | 'home') {
     setTour(undefined)
-    setFinished(true)
+    setLeft({ by, at: UPLOAD_ADDRESS })
     window.location.hash = UPLOAD_ADDRESS
+  }
+
+  function close() {
+    setTour(undefined)
+    setLeft({ by: 'close', at: address })
   }
 
   // The user can go to another page without the card, so the address decides which step it is.
@@ -52,21 +62,28 @@ export default function App() {
       case 'report': return <ReportPage key={page.runId} runId={page.runId} />
       case 'help': return <HelpPage onTour={onTour} />
       case 'upload': return (
-        <UploadPage chosen={chosen} onChoose={setChosen} touring={at >= 0} finished={finished} onTour={onTour} />
+        <UploadPage
+          chosen={chosen} onChoose={setChosen} touring={at >= 0}
+          finished={left?.by === 'finish'} cameHome={left?.by === 'home'} onTour={onTour}
+        />
       )
     }
   }
 
   return (
-    <>
+    <Home value={{ touring: at >= 0, goHome: () => leave('home') }}>
       {opened()}
       {/* Last on the page, so that Shift+Tab from the card reaches the decision buttons. */}
       {tour && at >= 0 && (
         <TourCard
           key={`tour of ${tour.runId}`} step={STEPS[at]} number={at + 1} count={STEPS.length}
-          onMove={(steps) => show(tour.runId, at + steps)} onClose={() => setTour(undefined)} onFinish={finish}
+          onMove={(steps) => show(tour.runId, at + steps)} onClose={close} onFinish={() => leave('finish')}
         />
       )}
-    </>
+      {/* Always there, because a screen reader only reads out what is added to it. */}
+      <div aria-live="polite">
+        {left?.by === 'close' && <TourClosed onGone={() => setLeft((now) => (now?.by === 'close' ? undefined : now))} />}
+      </div>
+    </Home>
   )
 }

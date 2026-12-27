@@ -9,7 +9,7 @@ import { card, goTo, lit, litButtons, next, rememberingApi, title, words } from 
 /** Every button and link that a text could name. A longer name comes before one that it contains. */
 const NAMES = [
   'Accept all fixes', 'Undo everything', 'Change text', 'Correct in Word', 'Not a problem', 'Change report',
-  'Download draft', 'Download Word file', 'Print or save as PDF', 'Go to download', 'Check document', 'Check another document',
+  'Download draft', 'Download Word file', 'Print or save as PDF', 'Go to download', 'Check document', 'Home',
   'Take the tour', 'Save name', 'Accept', 'Reject', 'Undo', 'Previous', 'Next', 'Cancel', 'Confirm',
 ]
 /** What a text says about a button that comes later. The tests at the end press the button and look. */

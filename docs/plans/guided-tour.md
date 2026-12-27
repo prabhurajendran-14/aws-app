@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task, in one session without subagents. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 Spec: the owner's request of 27 December 2026 is the spec, as the owner confirmed the same day. The app itself: [../specs/smart-checklist.md](../specs/smart-checklist.md).
-Status: Approved by the owner, 27 December 2026. Built, and its content is approved. Task 4 changed how the tour looks and moves, and Task 5 made it work without a name.
+Status: Approved by the owner, 27 December 2026. Built, and its content is approved. Task 4 changed how the tour looks and moves, Task 5 made it work without a name, and Task 6 added the Home button.
 
 **Goal:** someone who has never seen the app understands it in about two minutes, and finds the answer to any later question on one page.
 
@@ -183,7 +183,7 @@ TourButton({ onStart: (runId: string) => void })
 TourCard({ step, number, onMove: (steps: 1 | -1) => void, onEnd: () => void })
 ```
 
-**Tasks 4 and 5 replaced part of this:** the parts and texts of several steps, the place of the card, Skip, what Finish does, the name, and what a refresh does. The table has the texts for a sample without decisions. The others are in Task 5 and in `lib/tour.ts`.
+**Tasks 4, 5 and 6 replaced part of this:** the parts and texts of several steps, the place of the card, Skip, what Finish does, the name, and what a refresh does. The table has the texts for a sample without decisions. The others are in Task 5 and in `lib/tour.ts`.
 
 **The steps:**
 
@@ -278,6 +278,25 @@ Asked for by the owner on 27 December 2026: without a name, steps 5 to 7 showed 
 - [x] **3. The same in a real browser** with a fresh profile, at 1440 x 900 and 390 x 844. A button counts only when nothing covers it and the ring is around it.
 - [x] **4. Update the Help page and the documents, run the checks and commit:** `fix: the tour works without a name and says what is on the screen`
 
+### Task 6: One way home
+
+Asked for by the owner on 27 December 2026. One commit, tests first.
+
+**Files:** create `src/lib/home.ts`, `components/HomeLink.tsx`, `components/TourClosed.tsx`, `pages/Home.test.tsx`; modify `App`, all five pages, `Opening`, `TourCard`, `lib/spotlight.ts`, `lib/help.ts`.
+
+**Rules:**
+
+- **Where:** a "Home" button with a house at the top left of the Review, Download, Change report and Help pages, and of the loading and error pages, which now have the same blue header. It is 108 x 44 pixels. It replaces "Check another document", and "Check a document" on the Help page.
+- **What it does:** it goes to the Upload page in the same tab, and the focus goes to the title there. With Ctrl or Cmd it opens a new tab, and the tour here goes on.
+- **During the tour** it stays in its corner while the page scrolls, above the dimmed page. The card and the highlighted parts stay below the first 70 pixels of the window, and so does the checklist on a wide screen. The Upload page has the button only during the tour, in place of the name of the app.
+- **Home ends the tour** without a message. The kept place is gone, so neither a refresh nor the browser's Back brings the tour back.
+- **The X and Escape** leave the user on the page, with "Tour closed. Carry on here, or go to Home." It goes away at the next click, or when the page changes. It is added to a live region that is always there, so that screen readers read it out.
+- **Finish** is as before.
+
+- [x] **1. Test, then code** (`Home.test.tsx`): the button on every page, Home and closing at each of the 12 steps, the message.
+- [x] **2. The same in a real browser** with a fresh profile, at 1440 x 900 and 390 x 844: Home at each step before and after scrolling, closing at each step, and all states of Task 5 again with the check that nothing covers Home.
+- [x] **3. Update the Help page and this plan, run the checks and commit:** `feat: a Home button on every page, also during the tour`
+
 ---
 
 ## Coverage
@@ -294,7 +313,8 @@ Every button, check, colour, mark, result, message and page, found by reading th
 | Change report: Summary, Decisions, Still open, Not checked | `ReportPage` | Both: T10 to T12, H1 |
 | Help page, and the Help link | new | Both: T12, H1 |
 | Loading page: "Opening your document…", "Making the new copy and checking it…", "Making the report…" | `Opening` | Help: H7 |
-| Check another document, Back to review, Back to download | page headers | Help: H1 |
+| Home, on every page except Upload, and there too during the tour | `HomeLink` | Help: H1, H3. The message after the tour names it too |
+| Back to review, Back to download | page headers | Help: H3 |
 | Go to download | `ReviewPage`, and `AllFixes` after the small fix | Help: H3 |
 
 ### Buttons, fields and choices
@@ -307,7 +327,7 @@ Every button, check, colour, mark, result, message and page, found by reading th
 | Word document, choose or drop a file | `UploadPage` | Help: H6 |
 | Check document | `UploadPage` | Help: H3 |
 | "What we fix" example: Before, After, Fix, Flag | `ExamplePage` | Help: H4 |
-| Take the tour; Next, Back, the X, Finish; Tour guest | `TourButton`, `TourCard`, `lib/reviewer` | Help: H1. The card explains itself |
+| Take the tour; Next, Back, the X, Escape, Finish; Tour guest | `TourButton`, `TourCard`, `lib/reviewer` | Help: H1. The card explains itself |
 | A line of the checklist | `Checklist` | Both: T3, H3 |
 | A highlight or blue line in the text, to select an item | `HighlightedText`, `FindingsInText` | Both: T4, H3 |
 | Accept, Reject | `SelectedItem` | Both: T5, H3 |
@@ -440,3 +460,8 @@ In Task 5:
 - **All earlier tests of the whole tour had a name saved,** and so had the browser runs. The one test without a name expected the name box. That is why nobody saw how bad it was.
 - **What the new tests found:** the old page stayed on the screen next to the new one, because two parts had the same React key; the words of a step were wrong for one frame; the question of "Accept all fixes" made its part taller than the window, and on a phone the part was out of sight afterwards.
 - **A file chosen before the tour is gone when the tour leaves the Upload page.** Browsers do not let a page put it back. The document type and the font do come back.
+
+In Task 6:
+
+- **A plain link to the Upload page would have started the tour again,** because its first step is on that page. Home ends the tour first.
+- **The click that closes the tour must not remove the message,** and the click on Home in the message must not remove the link before it is followed. The page listens before the click arrives, and removes the message after it.

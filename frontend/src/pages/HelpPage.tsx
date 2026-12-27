@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { getHelp, type ApiError } from '../api/client'
+import { HomeButton } from '../components/HomeLink'
 import { MarkedText } from '../components/MarkedText'
 import { TourButton } from '../components/TourButton'
 import { VisibleSpaces } from '../components/VisibleSpaces'
-import { UPLOAD_ADDRESS } from '../lib/address'
 import { fontLineLook, textLook } from '../lib/findings'
 import { ACTIONS, JOURNEY, MESSAGES, RESULTS_HELP, SAFETY_HELP, type Entry } from '../lib/help'
 import { RESULTS, SAFETY } from '../lib/result'
@@ -129,9 +129,9 @@ export function HelpPage({ onTour }: { onTour: (runId: string) => void }) {
   return (
     <div className="min-h-screen">
       <title>Help - AI Document QA</title>
-      <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2.5 bg-primary px-[clamp(20px,5vw,72px)] py-4.5 text-white">
+      <header className="flex items-center gap-x-5 bg-primary px-[clamp(20px,2.5vw,32px)] py-4.5 text-white">
+        <HomeButton />
         <h1 ref={title} tabIndex={-1} className="text-[32px]/tight font-semibold outline-none">Help</h1>
-        <a href={UPLOAD_ADDRESS} className="inline-flex min-h-11 items-center font-medium underline">Check a document</a>
       </header>
       <main className="flex max-w-4xl flex-col gap-12 px-[clamp(20px,5vw,72px)] py-9">
         <nav aria-label="On this page">

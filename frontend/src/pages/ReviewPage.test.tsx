@@ -87,5 +87,5 @@ test('an unknown run gives the message and a way back', async () => {
   apiAnswers({ '/runs/run-1/review': missing, '/runs/run-1': missing })
   render(<App />)
   expect((await screen.findByRole('alert')).textContent).toBe('Run not found.')
-  expect(screen.getByRole('link', { name: 'Check another document' }).getAttribute('href')).toBe('#/')
+  expect(screen.getByRole('link', { name: 'Home' }).getAttribute('href')).toBe('#/')
 })

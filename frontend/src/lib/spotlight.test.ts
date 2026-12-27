@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { anchorFor, AROUND, between, boxesOf, partsOf, scrollTo, sideFor, together, type Box } from './spotlight'
+import { anchorFor, AROUND, BELOW_HOME, between, boxesOf, partsOf, scrollTo, sideFor, together, windowBox, type Box } from './spotlight'
 
 const box = (left: number, top: number, width: number, height: number): Box =>
   ({ left, top, right: left + width, bottom: top + height })
@@ -53,6 +53,27 @@ test('the page glides from where it was, also when the selected item was brought
   document.documentElement.scrollTop = 40
   part.getBoundingClientRect = () => new DOMRect(100, 200, 50, 20)
   expect(scrollTo([part], card, selected)).toEqual([{ box: document.documentElement, from: 40, to: 300 }])
+})
+
+// --- The corner of the Home button ---
+
+test('the card does not go above a part when it would reach the Home button', () => {
+  const card = 200 + 16 // with its arrow
+  expect(sideFor(box(20, BELOW_HOME + card, 350, 520), CARD, PHONE)).toBe('top')
+  expect(sideFor(box(20, BELOW_HOME + card - 10, 350, 345), CARD, PHONE)).toBe('bottom')
+})
+
+test('a part is brought below the Home button, and one too tall leaves its strip free', () => {
+  document.body.innerHTML = '<p id="part"></p><div id="card"></div>'
+  const [part, card] = ['part', 'card'].map((id) => document.getElementById(id)!)
+  const page = document.documentElement
+  page.scrollTop = 500
+  part.getBoundingClientRect = () => new DOMRect(20, 40, 350, 50)
+  scrollTo([part], card)
+  expect(page.scrollTop).toBe(500 + 40 - AROUND - BELOW_HOME)
+  part.getBoundingClientRect = () => new DOMRect(20, BELOW_HOME + AROUND, 1000, 5000)
+  expect(boxesOf([part], CARD)[0].bottom).toBeLessThanOrEqual(window.innerHeight - CARD.height)
+  expect(windowBox().top).toBe(BELOW_HOME)
 })
 
 // --- Which parts ---

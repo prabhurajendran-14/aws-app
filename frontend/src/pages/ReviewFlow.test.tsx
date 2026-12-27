@@ -135,7 +135,7 @@ test('there is no progress bar without findings', async () => {
 
 test('another document can be checked from here', async () => {
   await open(REVIEW)
-  expect(screen.getByRole('link', { name: 'Check another document' }).getAttribute('href')).toBe('#/')
+  expect(screen.getByRole('link', { name: 'Home' }).getAttribute('href')).toBe('#/')
 })
 
 test('finished things are teal, and accepting everything is the main blue', async () => {

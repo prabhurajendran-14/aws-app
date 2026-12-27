@@ -1,7 +1,7 @@
 import { Popover } from 'radix-ui'
 import { useEffect, useEffectEvent, useRef } from 'react'
 import { flushSync } from 'react-dom'
-import { ARROW, BESIDE, EDGE } from '../lib/spotlight'
+import { ARROW, BELOW_HOME, BESIDE, EDGE } from '../lib/spotlight'
 import type { Step } from '../lib/tour'
 import { useSpotlight } from '../lib/useSpotlight'
 import { Spotlight } from './Spotlight'
@@ -55,7 +55,7 @@ export function TourCard({ step, number, count, onMove, onClose, onFinish }: Pro
         <Popover.Anchor virtualRef={anchor} />
         <Popover.Content
           ref={card} role="region" aria-label="Tour" data-tour-card
-          side={side} sideOffset={BESIDE} collisionPadding={EDGE} arrowPadding={14} sticky="always"
+          side={side} sideOffset={BESIDE} collisionPadding={{ top: BELOW_HOME, right: EDGE, bottom: EDGE, left: EDGE }} arrowPadding={14} sticky="always"
           updatePositionStrategy="always"
           onOpenAutoFocus={(event) => {
             event.preventDefault()

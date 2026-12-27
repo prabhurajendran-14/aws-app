@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { HelpLink } from '../components/HelpLink'
+import { HomeButton } from '../components/HomeLink'
 import { Opening } from '../components/Opening'
 import { ReportTable } from '../components/ReportTable'
 import { SampleNote } from '../components/SampleNote'
@@ -79,8 +80,11 @@ function Report({ review, result }: Opened) {
   return (
     <div className="min-h-screen bg-desk print:bg-white">
       <title>{`Change report - ${review.document}`}</title>
-      <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2.5 bg-primary px-[clamp(20px,2.5vw,32px)] py-4 text-white print:hidden">
-        <a href={downloadAddress(review.run_id)} className="inline-flex min-h-11 items-center font-medium underline">Back to download</a>
+      <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2.5 bg-primary px-[clamp(20px,2.5vw,32px)] py-4.5 text-white print:hidden">
+        <div className="flex flex-wrap gap-x-5 self-start">
+          <HomeButton />
+          <a href={downloadAddress(review.run_id)} className="inline-flex min-h-11 items-center font-medium underline">Back to download</a>
+        </div>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5">
           <HelpLink />
           <Button type="button" variant="light" onClick={() => window.print()}>Print or save as PDF</Button>
