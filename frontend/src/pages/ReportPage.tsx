@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Opening } from '../components/Opening'
 import { ReportTable } from '../components/ReportTable'
+import { SampleNote } from '../components/SampleNote'
 import { Button } from '../components/ui/button'
 import { VisibleSpaces } from '../components/VisibleSpaces'
 import { downloadAddress } from '../lib/address'
@@ -92,6 +93,7 @@ function Report({ review, result }: Opened) {
             ))}
           </dl>
           <p>{summary(result, changes)}</p>
+          <SampleNote review={review} />
         </Part>
         <Part title="Decisions">
           <p className="text-[15px] text-ink-soft print:text-[9pt]">

@@ -114,6 +114,8 @@ Open <http://127.0.0.1:8000/docs> and use `POST /check` to upload a `.docx`. Two
 | `document_type` | `us`, or `european` for European, financial and marketing documents |
 | `font` | `arial_10`, `times_new_roman_12` or `calibri_11` |
 
+`POST /sample` checks the made-up sample document of the tour instead. It takes no input, needs no API key and costs nothing, because its AI answers are saved ones ([decision 0008](docs/decisions/0008-tour-uses-saved-ai-answers.md)).
+
 Then review the document with the `run_id` from the answer:
 
 | Endpoint | What it does |

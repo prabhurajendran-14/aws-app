@@ -174,6 +174,7 @@ class RunLog(BaseModel):
     word_count: int | None = None
     unreadable_font_count: int | None = None  # None for runs saved before it was counted
     model: str | None = None  # None for a rules-only run
+    saved_ai_answers: bool = False  # the AI's answers came from an earlier run, not from the API
     prompt_versions: dict[str, str] = {}
     choices: CheckChoices | None = None  # None when the config.yaml style was used
     confidence_threshold: float

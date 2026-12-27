@@ -6,6 +6,7 @@ import { FindingsInText } from '../components/FindingsInText'
 import { LastDecision } from '../components/LastDecision'
 import { Opening } from '../components/Opening'
 import { Paper } from '../components/Paper'
+import { SampleNote } from '../components/SampleNote'
 import { SelectedItem } from '../components/SelectedItem'
 import { Button } from '../components/ui/button'
 import { downloadAddress, UPLOAD_ADDRESS } from '../lib/address'
@@ -190,6 +191,7 @@ function OpenReview({ first, report }: { first: Review; report: Report }) {
         </div>
         <main className="flex flex-col items-center bg-desk px-[clamp(14px,2vw,28px)] pt-7 pb-10">
           <div className="flex w-full max-w-4xl flex-col gap-3.5">
+            <SampleNote review={review} />
             {report.partial && (
               <p className="rounded-md border-l-4 border-flag bg-white px-4 py-3 font-medium">
                 Some checks did not run, so there may be more problems. See “Not checked”.

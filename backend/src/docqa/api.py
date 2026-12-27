@@ -8,6 +8,7 @@ Endpoints:
     GET  /health                    is the service up, and is the LLM configured?
     POST /check                     upload a .docx with a document type and a font, get a run ID
                                     and the report
+    POST /sample                    check the sample document of the tour, with saved AI answers
     GET  /runs                      recent runs
     GET  /runs/{run_id}             one run's report as it stands now
     GET  /review-queue              findings waiting for a person
@@ -42,7 +43,7 @@ from fastapi import Depends, FastAPI, Form, HTTPException, UploadFile
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
-from docqa import storage, tracing
+from docqa import sample, storage, tracing
 from docqa.api_errors import ErrorMessage, add_error_handlers, blocked_download
 from docqa.api_frontend import frontend_folder, serve_frontend
 from docqa.api_positions import (
@@ -127,6 +128,10 @@ class DecisionResult(BaseModel):
     run_status: str
 
 
+class SampleOpened(BaseModel):
+    run_id: str
+
+
 class PreviewRequest(BaseModel):
     finding_id: int
     text: str
@@ -191,6 +196,16 @@ def check(file: UploadFile,
         return JSONResponse(status_code=400, content=result)
     originals.save(log.run_id, data)
     return result
+
+
+@app.post("/sample")
+def open_sample(settings: Settings = Depends(get_settings),
+                originals: OriginalStore = Depends(get_originals)) -> SampleOpened:
+    """Check the sample document of the tour. It takes no input, and never calls the AI: the AI's
+    answers are saved ones. Each call gives a new document without decisions."""
+    run_id, data = sample.check_sample(settings)
+    originals.save(run_id, data)
+    return SampleOpened(run_id=run_id)
 
 
 @app.get("/runs")

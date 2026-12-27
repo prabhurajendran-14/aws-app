@@ -134,6 +134,13 @@ If you close the page while a document is being checked, you lose the link to it
 - **Why:** † the answer comes only when the check is finished, which is the simplest way on one computer.
 - **Next:** start the check, then ask whether it is ready. This comes with the AWS work.
 
+### The sample's AI results are saved ones
+
+The tour's sample document shows AI results from an earlier check. The rest of it is checked for real, and your own documents always get a new check.
+
+- **Why:** the tour costs nothing, works without an API key and is the same every time ([decision 0008](decisions/0008-tour-uses-saved-ai-answers.md)).
+- **Next:** † save the answers again when the prompts change.
+
 ## For people who run the app
 
 | Limit | Why | Next |

@@ -50,6 +50,12 @@ export async function checkDocument(file: File, documentType: DocumentType, font
   return report.run_id
 }
 
+/** Checks the sample document of the tour and gives its run ID. The server knows which one, so nothing is sent. */
+export async function openSample(): Promise<string> {
+  const answer = await request<{ run_id: string }>('/sample', LIMIT, { method: 'POST' })
+  return answer.run_id
+}
+
 const run = (runId: string) => `/runs/${encodeURIComponent(runId)}`
 const sending = (body: object): RequestInit => ({
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),

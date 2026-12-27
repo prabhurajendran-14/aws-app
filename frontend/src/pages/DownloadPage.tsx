@@ -5,6 +5,7 @@ import { Message } from '../components/Message'
 import { NameForm } from '../components/NameForm'
 import { Opening } from '../components/Opening'
 import { Paper } from '../components/Paper'
+import { SampleNote } from '../components/SampleNote'
 import { Button } from '../components/ui/button'
 import { reportAddress, reviewAddress, UPLOAD_ADDRESS } from '../lib/address'
 import { isFontFix } from '../lib/findings'
@@ -210,6 +211,7 @@ function OpenResult({ first }: { first: Opened }) {
       <div className="flex-1 min-[1030px]:grid min-[1030px]:grid-cols-[minmax(0,1fr)_420px]">
         <main className="flex flex-col items-center bg-desk px-[clamp(14px,3vw,48px)] pt-7 pb-10">
           <div className="flex w-full max-w-4xl flex-col gap-3.5">
+            <SampleNote review={review} />
             <p className="text-[15px] text-draft">{hint(result)}</p>
             <Paper blocks={result.blocks}>{text}</Paper>
           </div>

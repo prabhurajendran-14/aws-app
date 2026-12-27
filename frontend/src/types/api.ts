@@ -91,6 +91,7 @@ export type Review = {
   document: string
   document_type: DocumentType
   font: FontChoice
+  saved_ai_answers: boolean // the sample document of the tour
   checks: CheckState[]
   blocks: Block[]
   findings: ReviewFinding[]

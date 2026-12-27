@@ -61,7 +61,7 @@ Inputs the request implies but does not mention. Each has a test in the task sho
 **Files:** modify `src/components/AllFixes.tsx`, `src/pages/ReviewPage.tsx`, `src/pages/ReviewAll.test.tsx`.
 **Interface:** `onSend(action, ids): Promise<ApiError | 'moved' | 'stayed'>`. After `'moved'` the page has already set the focus. After `'stayed'` `AllFixes` puts it on its summary, as today.
 
-- [ ] **1. Tests:**
+- [x] **1. Tests:**
   - after "Accept all fixes" with one flag open, the flag is selected, its heading has the focus, and its place is scrolled to. This replaces the focus check in `accept all sends one request with every fix of the ticked checks`
   - an unticked check: the next open item is one of its fixes
   - the selected item is itself still open: it stays selected
@@ -69,7 +69,7 @@ Inputs the request implies but does not mention. Each has a test in the task sho
   - the same sentence appears after a single last decision, where the focus stays on the item, as today
   - another item picked while saving: the page stays there
   - "Undo everything" does not move, as today
-- [ ] **2. Implement** with the existing `nextOpen` and `select`, using the review that `decide` returns. Run the checks and commit: `fix: go to the next open item after accepting all fixes`
+- [x] **2. Implement** with the existing `nextOpen` and `select`, using the review that `decide` returns. Run the checks and commit: `fix: go to the next open item after accepting all fixes`
 
 ---
 
@@ -83,7 +83,8 @@ Inputs the request implies but does not mention. Each has a test in the task sho
 
 ```python
 # sample.py
-class SavedAnswers(ReplayClient): ...              # record() does nothing: no calls, tokens or cost in the log
+class FreeReplay(ReplayClient): ...                # record() does nothing: no calls, tokens or cost in the log
+DOCUMENT, SAVED_ANSWERS: Path                      # the two files
 def check_sample(settings: Settings) -> tuple[str, bytes]   # run ID, and the file, for OriginalStore.save
 # api.py
 POST /sample -> {"run_id": str}                    # no parameters and no body
@@ -94,7 +95,7 @@ openSample(): Promise<string>                      // run ID. Time limit 30 seco
 SampleNote({ review })                             // nothing for any other document
 ```
 
-- [ ] **1. Backend tests, then code:**
+- [x] **1. Backend tests, then code:**
   - `POST /sample` without an API key, and with a client that fails when it is used: 23 findings, `partial` is false, US and Arial 10, `saved_ai_answers` is true
   - twice gives two run IDs, and the same findings apart from the IDs. A decision on one leaves the other undecided
   - the run log has `calls`, `input_tokens` and `cost_usd` 0, and `saved_ai_answers` true
@@ -104,9 +105,9 @@ SampleNote({ review })                             // nothing for any other docu
   - a run saved before this change opens, with `saved_ai_answers` false
   - accept all, then "The Client" typed over "The Customer": the result has no problems. Both sample files are unchanged afterwards
   - the sample file is missing: 500 with the usual plain sentence, and no run is saved. `check_sample` therefore reads the file before it checks anything
-- [ ] **2. Page tests, then code:** the Review, Download and Report pages say "This is the sample document. Its AI results are saved ones from an earlier check, so nothing was sent to the AI." The report prints it too. Any other document has no note.
-- [ ] **3. Documents.** Decision 0008: why the sample has its own address, why the answers are saved ones, and what that costs (they do not change when a prompt does; two data files must be in the Docker image; each start keeps one more small file until deletion exists). Add the two files to `docs/deployment/README.md`, the endpoint and the status to `README.md`, and "The sample's AI results are saved ones" to `known-limits.md`. In `backend-audit.md`, note that `ReplayClient` now stays.
-- [ ] **4. Run the checks in both folders and commit:** `feat: open the sample document with saved AI answers`
+- [x] **2. Page tests, then code:** the Review, Download and Report pages say "This is the sample document. Its AI results are saved ones from an earlier check, so nothing was sent to the AI." The report prints it too. Any other document has no note.
+- [x] **3. Documents.** Decision 0008: why the sample has its own address, why the answers are saved ones, and what that costs (they do not change when a prompt does; two data files must be in the Docker image; each start keeps one more small file until deletion exists). Add the two files to `docs/deployment/README.md`, the endpoint and the status to `README.md`, and "The sample's AI results are saved ones" to `known-limits.md`. In `backend-audit.md`, note that `ReplayClient` now stays.
+- [x] **4. Run the checks in both folders and commit:** `feat: open the sample document with saved AI answers`
 
 ### Task 2: The Help page
 

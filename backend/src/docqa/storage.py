@@ -193,6 +193,7 @@ def run_report(conn: sqlite3.Connection, run_id: str) -> dict | None:
         "partial": bool(run["partial"]),
         "error": log.get("error"),
         "choices": log.get("choices"),  # None for runs saved before choices existed
+        "saved_ai_answers": log.get("saved_ai_answers", False),
         "failed_skills": failed_skills,
         "not_checked": not_checked(run["status"], log.get("table_count"),
                                    log.get("unreadable_font_count") or 0, bool(log.get("choices")),
