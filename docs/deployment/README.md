@@ -10,7 +10,7 @@ How the application gets from GitHub to AWS. Update this in the same pull reques
 | GitHub environment | `development`, limited to the `develop` branch |
 | AWS identity provider | GitHub Actions OIDC |
 | IAM role | `github-actions-dev`, with no permissions attached yet |
-| Test | `.github/workflows/oidc-test.yml` signs in successfully |
+| Test | A test workflow signed in successfully. It was removed, because it printed the AWS account ID in the public log |
 
 The identity provider and the role were created by hand, because the pipeline needs them before it can run.
 
