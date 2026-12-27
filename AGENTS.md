@@ -100,7 +100,7 @@ Run the ones for the area you changed. An area is included once its code exists.
 
 | Area | Commands |
 |---|---|
-| Backend | `ruff check .` and `pytest -q` |
+| Backend | `ruff check --no-cache .` and `pytest -q` |
 | Frontend | `npm run lint`, `npm test` and `npm run build` |
 | Terraform | `terraform fmt -check -recursive` and `terraform validate` |
 

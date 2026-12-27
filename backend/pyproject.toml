@@ -23,3 +23,8 @@ extend-exclude = [".venv"]
 select = ["E", "F", "I", "B", "UP"]
 # B008: FastAPI's Depends(...) in parameter defaults is the intended pattern
 ignore = ["B008"]
+
+[tool.ruff.lint.isort]
+# Said here, because ruff would otherwise look whether the imported file exists. Then the right order
+# would change with the files, and an old result in ruff's cache would be wrong.
+known-first-party = ["docqa"]

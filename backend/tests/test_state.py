@@ -2,9 +2,9 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from docqa.review.state import state_of
 
 from docqa.review.models import RunRecord
+from docqa.review.state import state_of
 
 START = datetime(2026, 12, 27, 10, 0, tzinfo=UTC)
 

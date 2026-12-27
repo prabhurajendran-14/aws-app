@@ -76,7 +76,7 @@ uv pip install -r requirements.txt -e .
 ### Run the tests
 
 ```bash
-ruff check .
+ruff check --no-cache .
 pytest -q
 ```
 

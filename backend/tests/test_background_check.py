@@ -4,11 +4,11 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from api_setup import CHOICES, SECRET, UNKNOWN, says
-from docqa.checker import run_check
 from stored import saved_files, saved_runs
 from word_xml import docx_with, paragraph, run
 
 from docqa.api import app, get_review_service
+from docqa.checker import run_check
 from docqa.review.service import ReviewService
 from docqa.review.stores import open_originals, open_runs
 
