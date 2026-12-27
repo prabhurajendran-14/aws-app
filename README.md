@@ -62,7 +62,7 @@ Update this table in the pull request that changes it.
 | `docs/design/screens/` | The approved screens |
 | `docs/specs/` | What each feature must do |
 | `docs/plans/` | The steps to build each feature |
-| `.github/` | The sign-in test workflow and the pull request template |
+| `.github/` | The pull request template |
 
 ## Quick start
 
