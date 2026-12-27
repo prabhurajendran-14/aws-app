@@ -29,6 +29,7 @@ from docqa.review.models import (
     Result,
     Review,
     ReviewFinding,
+    RunRecord,
     SafetyCheck,
     SafetyCheckName,
     SavedFinding,
@@ -36,6 +37,7 @@ from docqa.review.models import (
     TextEdit,
 )
 from docqa.review.places import blocks_of, highlight_of, place_findings
+from docqa.review.report import checked_run, report_of
 from docqa.review.safety import (
     changed_words,
     check_edits,
@@ -232,29 +234,35 @@ class ReviewService:
         self.originals = originals
         self.now = now
 
-    def open(self, run_id: str) -> OpenReview:
-        run = self.runs.load(run_id)
-        if run is None:
+    def record(self, run_id: str) -> RunRecord:
+        """A run whose check has finished."""
+        record = self.runs.record(run_id)
+        if record is None:
             raise RunNotFound(run_id)
+        if record.log is None:
+            raise ReviewUnavailable("This document is still being checked.")
+        return record
+
+    def open(self, run_id: str) -> OpenReview:
+        record = self.record(run_id)
         original = self.originals.read(run_id)
-        if run.status == "rejected_input" or run.choices is None or original is None:
+        if (record.status == "rejected_input" or record.choices is None or record.document is None
+                or original is None):
             raise ReviewUnavailable("This document cannot be reviewed, because it was refused or was "
                                     "checked before fixes could be approved. Upload it again.")
-        return OpenReview(run, original, self.runs.history(run_id))
+        return OpenReview(checked_run(record), original, record.history)
 
     def review(self, run_id: str) -> Review:
         return self.open(run_id).review()
 
+    def report(self, run_id: str) -> dict:
+        return report_of(self.record(run_id))
+
     def document_name(self, run_id: str) -> str:
-        run = self.runs.load(run_id)
-        if run is None:
-            raise RunNotFound(run_id)
-        return run.document
+        return self.record(run_id).document or "document.docx"
 
     def history(self, run_id: str) -> list[HistoryEntry]:
-        if self.runs.load(run_id) is None:
-            raise RunNotFound(run_id)
-        return self.runs.history(run_id)
+        return self.record(run_id).history
 
     def preview(self, run_id: str, finding_id: int, text: str) -> str:
         """The final text for a typed replacement, to show before the user confirms."""

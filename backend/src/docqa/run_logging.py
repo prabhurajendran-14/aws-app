@@ -2,7 +2,7 @@
 
 Every run is written twice:
   logs/runs.jsonl  one JSON object per line: easy to grep, tail or load into pandas
-  SQLite runs      queryable, and what the API reads
+  the run store    SQLite or DynamoDB, and what the API reads
 
 Plain JSON lines rather than free-text log messages, so every field can be
 counted and charted later. That is what makes it observability, not just logging.
@@ -15,13 +15,18 @@ import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 
-from docqa import storage, tracing
+from docqa import tracing
 from docqa.config import Settings
 from docqa.llm_client import LLMClient, ReplayClient
 from docqa.models import CheckChoices, RunLog, RunTotals, SkillStats
+from docqa.review.stores import open_runs
 from docqa.skills.llm import LLM_SKILLS
 from docqa.skills.rules import CHECKLIST_SKILLS, RULE_SKILLS
 from docqa.workflow import Report, check_document
+
+
+def utc_now() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def build_run_log(report: Report, client: LLMClient | None, settings: Settings,
@@ -61,7 +66,7 @@ def build_run_log(report: Report, client: LLMClient | None, settings: Settings,
     meta = report.meta
     return RunLog(
         run_id=run_id or str(uuid.uuid4()),
-        timestamp=datetime.now(UTC).isoformat(timespec="seconds"),
+        timestamp=utc_now(),
         document=report.document,
         status=report.status,
         partial=report.partial,
@@ -92,16 +97,14 @@ def write_jsonl(log: RunLog, path: Path) -> None:
         f.write(json.dumps(log.model_dump()) + "\n")
 
 
-def check_and_log(path: str | Path, settings: Settings, client: LLMClient | None,
-                  write: bool = True, tags: list[str] | None = None,
-                  session_id: str | None = None,
-                  choices: CheckChoices | None = None) -> tuple[Report, RunLog]:
-    """Check a document, time it, and record the run in the JSON log and SQLite.
+def check_document_run(path: str | Path, settings: Settings, client: LLMClient | None, run_id: str,
+                       choices: CheckChoices | None, tags: list[str] | None = None,
+                       session_id: str | None = None) -> tuple[Report, RunLog]:
+    """Check a document and time it. Nothing is saved.
 
     With tracing on, the whole run is one trace; its ID and URL go into the run log so the
     API and the database both link to it.
     """
-    run_id = str(uuid.uuid4())
     tracer = tracing.current()
     with tracer.span("check_document", metadata={"run_id": run_id, "document": Path(path).name},
                      tags=tags, session_id=session_id) as root:
@@ -115,12 +118,21 @@ def check_and_log(path: str | Path, settings: Settings, client: LLMClient | None
                             "reported": log.totals.reported, "queued": log.totals.queued,
                             "dismissed": log.totals.dismissed, "blocked": log.totals.blocked,
                             "cost_usd": log.totals.cost_usd})
-    if write:
+    return report, log
+
+
+def check_and_log(path: str | Path, settings: Settings, client: LLMClient | None,
+                  write: bool = True, tags: list[str] | None = None,
+                  session_id: str | None = None,
+                  choices: CheckChoices | None = None) -> tuple[Report, RunLog]:
+    """Check a document and record the run in the JSON log and the run store."""
+    run_id = str(uuid.uuid4())
+    if not write:
+        return check_document_run(path, settings, client, run_id, choices, tags, session_id)
+    with open_runs(settings) as runs:
+        started = utc_now()
+        runs.start(run_id, Path(path).name, choices, started)
+        report, log = check_document_run(path, settings, client, run_id, choices, tags, session_id)
         write_jsonl(log, settings.storage.log_path())
-        conn = storage.connect(settings.storage.database())
-        try:
-            storage.save_run(conn, log)
-            storage.save_findings(conn, log.run_id, report)
-        finally:
-            conn.close()
+        runs.finish(run_id, started, log, report)
     return report, log

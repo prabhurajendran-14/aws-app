@@ -7,10 +7,11 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from typing import Literal
 
 import yaml
 from dotenv import load_dotenv
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 
 from docqa.models import HouseStyle
 
@@ -55,8 +56,22 @@ class Tracing(BaseModel):
 
 
 class Storage(BaseModel):
+    """Where the data is kept: a folder and SQLite on a laptop, or S3 and DynamoDB."""
+
+    kind: Literal["local", "aws"] = "local"
+    bucket: str = ""  # aws only: the S3 bucket for the files
+    table: str = ""  # aws only: the DynamoDB table for the runs
     log_dir: str = "logs"
     db_path: str = "docqa.db"
+
+    @model_validator(mode="after")
+    def aws_needs_both_names(self) -> Storage:
+        names = {"DOCQA_BUCKET": self.bucket, "DOCQA_TABLE": self.table}
+        missing = [name for name, value in names.items() if not value]
+        if self.kind == "aws" and missing:
+            raise ValueError(f"DOCQA_STORAGE is aws, but {' and '.join(missing)} "
+                             f"{'is' if len(missing) == 1 else 'are'} not set.")
+        return self
 
     def log_path(self) -> Path:
         return REPO_ROOT / self.log_dir / "runs.jsonl"
@@ -67,6 +82,13 @@ class Storage(BaseModel):
     def uploads(self) -> Path:
         """The original files, next to the database that refers to them."""
         return self.database().parent / "uploads"
+
+
+# Environment variables that replace a value of Storage, e.g. to point tests at another database.
+STORAGE_VARIABLES = {
+    "kind": "DOCQA_STORAGE", "bucket": "DOCQA_BUCKET", "table": "DOCQA_TABLE",
+    "db_path": "DOCQA_DB_PATH", "log_dir": "DOCQA_LOG_DIR",
+}
 
 
 class Settings(BaseModel):
@@ -88,9 +110,8 @@ def load_settings(path: Path | None = None) -> Settings:
     with open(path, encoding="utf-8") as f:
         data = yaml.safe_load(f) or {}
     settings = Settings.model_validate(data)
-    # Environment variables override storage paths, e.g. to point tests at another database.
-    settings.storage.db_path = os.environ.get("DOCQA_DB_PATH", settings.storage.db_path)
-    settings.storage.log_dir = os.environ.get("DOCQA_LOG_DIR", settings.storage.log_dir)
+    from_environment = {field: os.environ[name] for field, name in STORAGE_VARIABLES.items() if name in os.environ}
+    settings.storage = Storage.model_validate(settings.storage.model_dump() | from_environment)
     return settings
 
 

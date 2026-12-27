@@ -29,7 +29,10 @@ CREATE TABLE findings (id INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT NOT NUL
 CREATE TABLE reviews (finding_id INTEGER PRIMARY KEY REFERENCES findings(id), accepted INTEGER NOT NULL,
     reviewer TEXT NOT NULL, decided_at TEXT NOT NULL);
 INSERT INTO runs VALUES ('old-run', '2026-12-25T10:00:00+00:00', 'old.docx', 'needs_review', 1, NULL,
-    1, 1, 0, 0, 0, 0, 0, 0.0, 0.1, '{"skills": {}, "table_count": 0}');
+    1, 1, 0, 0, 0, 0, 0, 0.0, 0.1, '{"run_id": "old-run",
+    "timestamp": "2026-12-25T10:00:00+00:00", "document": "old.docx", "status": "needs_review", "partial": true,
+    "confidence_threshold": 0.7, "discard_below": 0.2, "latency_seconds": 0.1, "skills": {}, "totals": {},
+    "table_count": 0}');
 INSERT INTO findings (run_id, route, skill, paragraph_index, quote, issue, suggested_fix, severity,
                       confidence, context)
 VALUES ('old-run', 'reported', 'non_breaking_spaces', 0, 'Section 4', 'x', 'y', 'low', 1.0, 'See Section 4.'),
@@ -124,7 +127,7 @@ def test_database_from_before_positions_still_works(settings, old_database, save
     _, log = check_and_log(save("See Section 4."), settings, client=None, choices=US)
     conn = storage.connect(old_database)  # opening it again changes nothing
     assert positions(storage.run_report(conn, log.run_id)["report"]) == [(11, 12, "\u00a0")]
-    assert len(storage.list_runs(conn)) == 2
+    assert storage.run_report(conn, "old-run")["status"] == "final"
     conn.close()
 
 

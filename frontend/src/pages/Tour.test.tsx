@@ -168,7 +168,8 @@ test('a part that grows is brought into view again, and one that the user scroll
   vi.restoreAllMocks()
 })
 
-/** Every outline that is drawn in half a second after Next, with the parts at made-up places. */
+/** Every outline that is drawn in 30 frames after Next, with the parts at made-up places. The clock moves
+ * 16 ms with each frame, so a busy computer, which draws fewer frames in a second, counts the same outlines. */
 async function outlinesAfterNext() {
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
     return new DOMRect(50, this.matches('[data-tour="choices"]') ? 400 : 100, 200, 50)
@@ -178,8 +179,13 @@ async function outlinesAfterNext() {
   const drawn = new Set<string>()
   const watch = new MutationObserver(() => drawn.add(document.querySelector('[data-tour-spotlight] [data-ring]')!.getAttribute('d')!))
   watch.observe(document.querySelector('[data-tour-spotlight]')!, { attributes: true, subtree: true, attributeFilter: ['d'] })
+  let time = performance.now()
+  vi.spyOn(performance, 'now').mockImplementation(() => time)
   await next()
-  await new Promise((resolve) => setTimeout(resolve, 500))
+  for (let frame = 0; frame < 30; frame++) {
+    await new Promise(requestAnimationFrame)
+    time += 16
+  }
   watch.disconnect()
   vi.restoreAllMocks()
   return drawn.size

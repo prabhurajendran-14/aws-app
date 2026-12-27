@@ -127,7 +127,7 @@ The deletion rows are planned as [their own pull request](../specs/smart-checkli
 
 ### Storage in S3 and DynamoDB
 
-For Options 1 and 2. The review code already reaches its data through two small interfaces in `review/stores.py`: `OriginalStore` for files, and `RunStore` for runs and decisions. Today a folder and SQLite sit behind them. **Not everything goes through them yet.** Saving a run, the run list and the report still call SQLite directly, from `api.py` and `run_logging.py`.
+For Options 1 and 2. The review code already reaches its data through two small interfaces in `review/stores.py`: `OriginalStore` for files, and `RunStore` for runs and decisions. A folder and SQLite sit behind them on a laptop, and S3 and DynamoDB when `DOCQA_STORAGE` is `aws`. **The parts in this table are built,** see [decision 0009](../decisions/0009-keep-document-text-apart.md). The run list was removed instead.
 
 | Part | Change | Size |
 |---|---|---|

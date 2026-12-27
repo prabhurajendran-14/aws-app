@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task, in one session without subagents. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 Spec: [../architecture/02-ecs-fargate.md](../architecture/02-ecs-fargate.md), the code changes in [../architecture/comparison.md](../architecture/comparison.md#code-changes-every-option-needs), and the owner's requests of 27 December 2026. The owner confirmed the same day that these are the spec. Screens: [Upload](../design/screens/Main.dc.html) and [Download](../design/screens/Download.dc.html).
-Status: Approved by the owner, 27 December 2026. Task 1 is built, on `feature/aws-storage`. The other tasks wait for the owner's go-ahead.
+Status: Approved by the owner, 27 December 2026. Task 1 is merged. Task 2 is built, on `feature/storage-on-aws`. The other tasks wait for the owner's go-ahead.
 
 **Goal:** the app can keep its data on AWS, delete it on time, check long documents without a long web request, and let in only people with the access code.
 
@@ -167,8 +167,8 @@ def status_after(record: RunRecord, entry: HistoryEntry) -> str: ...  # needs_re
 
 `finish` saves only if the run is still `checking` and its `check_started_at` is `started`. Otherwise it saves nothing and gives `False`.
 
-- [ ] **Step 1: Make a real AWS login impossible in tests.** In `conftest.py`, an automatic fixture for every test sets `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_SESSION_TOKEN` to `testing`, `AWS_DEFAULT_REGION` to `eu-west-2`, `AWS_CONFIG_FILE` and `AWS_SHARED_CREDENTIALS_FILE` to `/dev/null` and `AWS_EC2_METADATA_DISABLED` to `true`, and removes `AWS_PROFILE`. A test asserts that `boto3.Session().get_credentials().access_key == "testing"`.
-- [ ] **Step 2: Run the storage tests on both versions.** A fixture `storage_settings` with `params=["local", "aws"]` gives a `Storage`. For `aws` it opens `mock_aws()` and creates the bucket and the table. The fixtures in `test_stores.py`, `test_api.py`, `test_review_api.py` and `test_sample.py` use it. Tests about folders, SQLite files or older databases stay local. Then add:
+- [x] **Step 1: Make a real AWS login impossible in tests.** In `conftest.py`, an automatic fixture for every test sets `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_SESSION_TOKEN` to `testing`, `AWS_DEFAULT_REGION` to `eu-west-2`, `AWS_CONFIG_FILE` and `AWS_SHARED_CREDENTIALS_FILE` to `/dev/null` and `AWS_EC2_METADATA_DISABLED` to `true`, and removes `AWS_PROFILE`. A test asserts that `boto3.Session().get_credentials().access_key == "testing"`.
+- [x] **Step 2: Run the storage tests on both versions.** A fixture `storage_settings` with `params=["local", "aws"]` gives a `Storage`. For `aws` it opens `mock_aws()` and creates the bucket and the table. The fixtures in `test_stores.py`, `test_api.py`, `test_review_api.py` and `test_sample.py` use it. Tests about folders, SQLite files or older databases stay local. Then add:
 
 ```python
 def test_a_run_comes_back_as_it_was_saved(runs, finished): ...
@@ -199,17 +199,17 @@ def test_no_address_gives_away_a_document(api):
     assert uuid.UUID(run_id).version == 4  # random
 ```
 
-- [ ] **Step 3:** Run them. They fail.
-- [ ] **Step 4: Local version.** Move the report out of `storage.run_report` into `report_of`, and keep `run_report` as a short call to it, so other tests stay as they are. Whether an uncertain finding was accepted follows from the history. SQLite gets the column `check_started_at`, added to older databases the way the finding columns were. `runs.timestamp` is the upload time.
-- [ ] **Step 5: AWS version.** Use boto3 clients, not resources, because clients can be shared between threads.
+- [x] **Step 3:** Run them. They fail.
+- [x] **Step 4: Local version.** Move the report out of `storage.run_report` into `report_of`, and keep `run_report` as a short call to it, so other tests stay as they are. Whether an uncertain finding was accepted follows from the history. SQLite gets the column `check_started_at`, added to older databases the way the finding columns were. `runs.timestamp` is the upload time.
+- [x] **Step 5: AWS version.** Use boto3 clients, not resources, because clients can be shared between threads.
   - `save` in S3 uses `IfNoneMatch="*"`, so a second save gives `FileExistsError`.
   - `finish` and `add` are each one `TransactWriteItems`: everything is saved or nothing.
   - `record` is one consistent `Query` over all its pages. An ID that is not a UUID gives `None`, so `TO-DELETE` is never opened as a run.
   - Finding numbers count from 1 within a run. SQLite keeps its own numbering.
-- [ ] **Step 6: Remove the list of runs:** `GET /runs` in `api.py` and `storage.list_runs`. Tests that used it ask for the run by its ID.
-- [ ] **Step 7: Use the interface everywhere.** `check_document_run(path, settings, client, run_id, choices) -> tuple[Report, RunLog]` in `run_logging.py` checks without saving. `check_and_log` stays for the scripts and the sample and calls `start`, `check_document_run` and `finish`. `api.py` no longer imports `sqlite3` or `storage`, and `/check` saves the original before the check. With `DOCQA_STORAGE=aws` and no bucket or table name, the app refuses to start and says which one is missing.
-- [ ] **Step 8:** Pin `boto3==1.45.8`, and `moto[dynamodb,s3]==5.2.7` under testing. Confirm that both install and run on the Python in use (3.14).
-- [ ] **Step 9:** Write decision 0009: text apart from facts, and compressed pieces instead of one record per finding. Run all checks and commit: `feat: keep runs in DynamoDB and files in S3 when chosen`.
+- [x] **Step 6: Remove the list of runs:** `GET /runs` in `api.py` and `storage.list_runs`. Tests that used it ask for the run by its ID.
+- [x] **Step 7: Use the interface everywhere.** `check_document_run(path, settings, client, run_id, choices) -> tuple[Report, RunLog]` in `run_logging.py` checks without saving. `check_and_log` stays for the scripts and the sample and calls `start`, `check_document_run` and `finish`. `api.py` no longer imports `sqlite3` or `storage`, and `/check` saves the original before the check. With `DOCQA_STORAGE=aws` and no bucket or table name, the app refuses to start and says which one is missing.
+- [x] **Step 8:** Pin `boto3==1.45.8`, and `moto[dynamodb,s3]==5.2.7` under testing. Confirm that both install and run on the Python in use (3.14).
+- [x] **Step 9:** Write decision 0009: text apart from facts, and compressed pieces instead of one record per finding. Run all checks and commit: `feat: keep runs in DynamoDB and files in S3 when chosen`.
 
 ---
 
@@ -489,6 +489,7 @@ What is most likely to go wrong for a user, and the test that covers it:
 - **CloudFront must add `CloudFront-Viewer-Address` with an origin request policy**, pass cookies on and cache no API answer. AWS's documentation says that the header contains the visitor's address. It does not say in so many words that a header sent by the visitor is replaced. **Test this on AWS before anyone gets the address:** send a made-up one and see that it changes nothing.
 - Terraform must match this code: the table keys, `expires_at` as the expiry field, the one-day S3 rule without versioning, no DynamoDB backups (they would keep deleted text), logs kept for 30 days, and `stopTimeout = 120`. Uvicorn is the main process of the container and runs with `--no-proxy-headers`.
 - The application role needs `s3:ListBucket` besides reading, writing and deleting files. Without it, S3 answers "access denied" instead of "not found" for a missing file. It needs no `Scan` on the table.
+- **Set `AWS_DEFAULT_REGION` in the task definition.** boto3 does not read `AWS_REGION`, which ECS sets by itself.
 
 **What the app cannot delete:** the AI provider's own copy of the text, which the Upload page mentions, and a corrected file that someone has downloaded.
 
@@ -506,4 +507,12 @@ What is most likely to go wrong for a user, and the test that covers it:
 
 ## Problems we hit
 
-None yet.
+- **The page tests sometimes failed on a busy computer** (27 December 2026). Two causes:
+  - The longest tour tests take 2 seconds, and more than the limit of 5 on a busy computer. On one shared processor core, two of them stopped at 5 seconds, although nothing was wrong. A test now has 30 seconds, `findBy` and `waitFor` look for 5 seconds instead of 1, and two test files run at once instead of three.
+  - "the spotlight glides to the next part" was really unsteady. It counted how many outlines were drawn in half a second, and a busy computer draws fewer. Its clock now moves with each frame, and it also passes when a frame takes 150 ms.
+- **AWS's own library logs whole requests at level DEBUG,** so also typed text and file names (Task 2). `test_logs_hold_no_document_or_typed_text` found it. `aws_client` now keeps that library at INFO, whatever the level of the app.
+- **SQLite has no column for the choices of a run that is being checked** (Task 2). Until the result is there, the column `data` holds only the choices.
+- **If a check stops with an unexpected error, its file and its run now stay** (Task 2), because `/check` saves both first. The run says "This document is still being checked." until Task 3 marks it as failed.
+- **A refused file is saved and deleted again** (Task 2). From Task 3 on, a wrong type, size or format is refused before anything is saved.
+- **`moto` does not look at the size of a transaction** (Task 2). AWS refuses more than 4 MB, and then a run would have stayed "still being checked". `finish` now adds up the size itself and refuses the document above 3.5 MB or 100 records, with a message to split it. Task 3 must show this message as `refused`.
+- **S3 can save a file while its answer is lost** (Task 2). boto3 then tries again, and S3 says that the file is already there. `save` now compares the bytes, and the same bytes are a success.

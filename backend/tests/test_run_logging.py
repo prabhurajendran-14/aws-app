@@ -66,8 +66,8 @@ def test_run_is_written_to_jsonl_and_sqlite(settings):
 
     conn = storage.connect(settings.storage.database())
     assert storage.get_run(conn, first.run_id) == first  # full record round-trips
-    rows = storage.list_runs(conn)
-    assert {row["run_id"] for row in rows} == {first.run_id, second.run_id}
+    rows = conn.execute("SELECT * FROM runs ORDER BY rowid").fetchall()
+    assert [row["run_id"] for row in rows] == [first.run_id, second.run_id]
     assert rows[0]["reported"] == 2 and rows[0]["model"] is None
     conn.close()
 
@@ -86,7 +86,7 @@ def test_rejected_input_is_logged_too(settings, tmp_path):
     assert log.status == "rejected_input" and "Only .docx" in log.error
     assert log.paragraph_count is None
     conn = storage.connect(settings.storage.database())
-    assert storage.list_runs(conn)[0]["status"] == "rejected_input"
+    assert storage.run_report(conn, log.run_id)["status"] == "rejected_input"
     conn.close()
 
 

@@ -5,10 +5,11 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 from review_setup import Checked
+from stored import saved_files, saved_runs
 
 from docqa import sample, storage
 from docqa.api import app, get_client, get_settings
-from docqa.config import LLMSettings, Settings, Storage
+from docqa.config import LLMSettings, Settings
 from docqa.llm_client import FakeBackend, LLMClient
 from docqa.skills.llm import LLM_SKILLS
 
@@ -23,9 +24,8 @@ class NeverUsed:
 
 
 @pytest.fixture
-def settings(tmp_path):
-    return Settings(llm=LLMSettings(api_retries=0),
-                    storage=Storage(log_dir=str(tmp_path / "logs"), db_path=str(tmp_path / "t.db")))
+def settings(storage_settings):
+    return Settings(llm=LLMSettings(api_retries=0), storage=storage_settings)
 
 
 @pytest.fixture
@@ -132,6 +132,7 @@ def test_uploaded_file_without_an_api_key_has_no_ai_findings(http, name):
     assert {check["status"] for check in shown["checks"] if check["by_ai"]} == {"not_checked"}
 
 
+@pytest.mark.parametrize("storage_settings", ["local"], indirect=True)
 def test_document_checked_before_this_existed(http, settings):
     run_id = upload(http, sample.DOCUMENT.read_bytes())["run_id"]
     with storage.connect(settings.storage.database()) as conn:
@@ -171,9 +172,9 @@ def test_sample_can_be_reviewed_to_the_end(http):
 
 
 @pytest.mark.parametrize("missing", ["DOCUMENT", "SAVED_ANSWERS"])
-def test_missing_sample_file_gives_a_plain_error_and_saves_nothing(http, monkeypatch, missing):
+def test_missing_sample_file_gives_a_plain_error_and_saves_nothing(http, settings, monkeypatch, missing):
     monkeypatch.setattr(sample, missing, Path("/nowhere/gone"))
     answer = http.post("/sample")
     assert answer.status_code == 500
     assert answer.json()["detail"] == "Something went wrong on the server. Try again."
-    assert http.get("/runs").json() == []
+    assert saved_runs(settings.storage) == set() and saved_files(settings.storage) == {}

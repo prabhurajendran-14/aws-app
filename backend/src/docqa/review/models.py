@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
-from docqa.models import CheckChoices, DocumentType, FontChoice
+from docqa.models import CheckChoices, DocumentType, FontChoice, RunLog
 
 Action = Literal["accept", "reject", "replace", "correct_in_word", "not_a_problem", "undo"]
 
@@ -49,11 +49,18 @@ class SavedFinding(BaseModel):
     replacement: str | None = None
 
 
+class StoredFinding(SavedFinding):
+    """Any finding of a check, also one that is not shown for a decision."""
+
+    route: Literal["reported", "queued", "dismissed", "blocked"]
+    block_reason: str | None = None
+
+
 class CheckedRun(BaseModel):
     """A checked document, as far as a review needs it."""
 
     run_id: str
-    timestamp: str  # when it was checked: ISO 8601, UTC
+    timestamp: str  # when it was uploaded: ISO 8601, UTC
     document: str
     status: str
     choices: CheckChoices | None
@@ -72,6 +79,20 @@ class HistoryEntry(BaseModel):
     text: str | None = None  # the final text of a typed replacement
     reviewer: str
     at: str  # ISO 8601, UTC
+
+
+class RunRecord(BaseModel):
+    """Everything that is saved about one document, except the file itself."""
+
+    run_id: str
+    uploaded_at: str  # ISO 8601, UTC
+    check_started_at: str
+    status: str  # checking, failed, rejected_input, needs_review or final
+    document: str | None  # None: the text is deleted, and then there are no findings either
+    choices: CheckChoices | None
+    log: RunLog | None  # None until the check has finished
+    findings: list[StoredFinding]  # in the order of the document
+    history: list[HistoryEntry]  # oldest first
 
 
 class Place(BaseModel):

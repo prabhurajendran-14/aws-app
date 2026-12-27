@@ -21,6 +21,7 @@ Those checks were built and evaluated in the original project. This repository a
 | Font and size as a fix | Done, in the API and the web page |
 | GitHub to AWS sign-in (OIDC) | Done, tested |
 | Architecture | Approved: ECS Fargate. Not built yet |
+| Storage in S3 and DynamoDB | The code is done and tested with a stand-in. Not tried on AWS yet |
 | React web page: upload, review, download, change report, Help and a guided tour | In `frontend/`, runs locally. Without access code or deletion |
 | Docker images | Not started |
 | Terraform | Not started |
@@ -36,7 +37,7 @@ Update this table in the pull request that changes it.
 | Web page | React, TypeScript, Vite, Tailwind, shadcn/ui |
 | Word files | python-docx |
 | LLM | Claude, through the Anthropic API |
-| Storage | SQLite and a JSON log, on the local disk |
+| Storage | SQLite, a folder and a JSON log on the local disk. S3 and DynamoDB when chosen |
 | Tests | pytest and ruff, Vitest and oxlint |
 
 ## Repository layout
@@ -133,6 +134,18 @@ Then review the document with the `run_id` from the answer:
 - An error has a `detail` in plain words, and the `finding_ids` it is about. It never contains document text.
 
 Without an API key, the rule checks run and the three AI checks are reported as not run. To use the AI checks, copy `.env.example` to `.env` and add your Anthropic API key. Each check then costs money.
+
+### Where the data is kept
+
+Without any setting, everything stays on this computer. These environment variables choose AWS instead:
+
+| Variable | Value |
+|---|---|
+| `DOCQA_STORAGE` | `local` (the default) or `aws` |
+| `DOCQA_BUCKET` | With `aws`: the S3 bucket for the files |
+| `DOCQA_TABLE` | With `aws`: the DynamoDB table for runs and decisions |
+
+With `aws` and a name missing, the app does not start and says which one. The bucket and the table do not exist yet: Terraform will make them. The table's records are described in `backend/src/docqa/review/aws_stores.py`, and the reasons are in [decision 0009](docs/decisions/0009-keep-document-text-apart.md).
 
 ### Run a check from the command line
 

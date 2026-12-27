@@ -157,7 +157,8 @@ KNOWN_LIMITS = [
         title="Long documents",
         text="A document can have 2,000 paragraphs, but the three AI checks run only up to 420. For a "
              "longer one the page says that it is too long for the AI checks. Long documents with many "
-             "fixes also take several seconds at each step.",
+             "fixes also take several seconds at each step. When the app runs online, it refuses a "
+             "document with so much text that the result cannot be saved, and asks you to split it.",
     ),
     KnownLimit(
         title="The page is not the exact layout",

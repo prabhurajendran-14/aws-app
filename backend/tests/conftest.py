@@ -1,9 +1,47 @@
 """Shared test helpers. pytest loads conftest.py automatically."""
+import boto3
 import pytest
 from docx import Document
 from docx.shared import Pt
+from moto import mock_aws
 
+from docqa.config import Storage
 from docqa.parser import parse_docx
+
+BUCKET, TABLE = "docqa-test-files", "docqa-test-runs"
+
+
+@pytest.fixture(autouse=True)
+def no_real_aws(monkeypatch):
+    """No test can use a real AWS login, or the storage that is set on this computer."""
+    for name in ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN"):
+        monkeypatch.setenv(name, "testing")
+    monkeypatch.setenv("AWS_DEFAULT_REGION", "eu-west-2")
+    monkeypatch.setenv("AWS_CONFIG_FILE", "/dev/null")
+    monkeypatch.setenv("AWS_SHARED_CREDENTIALS_FILE", "/dev/null")
+    monkeypatch.setenv("AWS_EC2_METADATA_DISABLED", "true")
+    for name in ("AWS_PROFILE", "DOCQA_STORAGE", "DOCQA_BUCKET", "DOCQA_TABLE"):
+        monkeypatch.delenv(name, raising=False)
+
+
+@pytest.fixture(params=["local", "aws"])
+def storage_settings(request, tmp_path):
+    """Both versions of the storage, empty. On AWS it is moto, which answers inside this process.
+
+    For a test about one version only: @pytest.mark.parametrize("storage_settings", ["local"], indirect=True)
+    """
+    folders = {"log_dir": str(tmp_path / "logs"), "db_path": str(tmp_path / "test.db")}
+    if request.param == "local":
+        yield Storage(**folders)
+        return
+    with mock_aws():
+        boto3.client("s3").create_bucket(
+            Bucket=BUCKET, CreateBucketConfiguration={"LocationConstraint": "eu-west-2"})
+        boto3.client("dynamodb").create_table(
+            TableName=TABLE, BillingMode="PAY_PER_REQUEST",
+            KeySchema=[{"AttributeName": "run_id", "KeyType": "HASH"}, {"AttributeName": "part", "KeyType": "RANGE"}],
+            AttributeDefinitions=[{"AttributeName": name, "AttributeType": "S"} for name in ("run_id", "part")])
+        yield Storage(**folders, kind="aws", bucket=BUCKET, table=TABLE)
 
 
 @pytest.fixture

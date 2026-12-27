@@ -13,6 +13,9 @@ fastapi==0.168.3
 uvicorn[standard]==0.58.0
 python-multipart==0.0.37
 
+# Storage on AWS (used only with DOCQA_STORAGE=aws)
+boto3==1.45.8
+
 # Tracing (optional at runtime: off unless Langfuse keys are set)
 langfuse==5.3.0
 
@@ -23,4 +26,5 @@ pyyaml==6.0.5
 # Testing and linting
 pytest==9.2.0
 httpx==0.29.0
+moto[dynamodb,s3]==5.2.7
 ruff==0.17.8

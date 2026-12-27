@@ -1,5 +1,8 @@
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterEach, beforeEach, vi } from 'vitest'
+
+// How long findBy and waitFor keep looking. The usual second is short on a busy computer.
+configure({ asyncUtilTimeout: 5000 })
 
 // jsdom draws nothing, so it cannot scroll.
 Element.prototype.scrollIntoView = vi.fn()

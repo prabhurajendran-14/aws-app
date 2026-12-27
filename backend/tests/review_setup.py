@@ -8,6 +8,7 @@ from docqa.config import LLMSettings, Settings, Storage
 from docqa.llm_client import FakeBackend, LLMClient, LLMResponse, ToolCall
 from docqa.models import CheckChoices
 from docqa.review.models import DecisionRequest
+from docqa.review.report import checked_run
 from docqa.review.service import ReviewService
 from docqa.review.stores import FolderOriginalStore, SqliteRunStore
 from docqa.run_logging import check_and_log
@@ -45,6 +46,9 @@ class Checked:
                  for index, quote, *rest in findings]
         call = ToolCall(id="c", name="report_findings", input={"findings": found})
         return LLMResponse(blocks=[call], stop_reason="tool_use", input_tokens=1, output_tokens=1)
+
+    def checked_run(self):
+        return checked_run(self.runs.record(self.run_id))
 
     def review(self):
         return self.service.review(self.run_id)
