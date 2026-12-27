@@ -1,0 +1,155 @@
+# Known limits
+
+What the app does not do yet, why we chose that, and what we would do next. Collected from the spec, the plans, the backend audit and the decision records. Points marked "tested" were tried again on 27 December 2026.
+
+The first part is for people who check documents. The Help page shows the same titles and the same first paragraph, and a test compares them. The second part is for people who run the app, and is not on the Help page.
+
+**† marks a reason or a "Next" line that no earlier document has.** Claude worded it on 27 December 2026, and the owner still has to check it. Remove the † once it is right.
+
+## For people who check documents
+
+### Some parts of a document are not read
+
+Tables, headers, footers and footnotes are not checked. Text in some Word form fields, called content controls, is not read either, and the page shows "Part of the document: not shown" in its place.
+
+- **Why:** the checks were built for body paragraphs, and the owner accepted a clear "not checked" note for a proof of concept.
+- **Next:** planned next, in a small pull request of its own: name content controls in the "Not checked" list, which leaves them out today (tested). After that tables, the most useful part to add.
+
+### Headings get fewer checks
+
+Font and spacing are not checked in headings.
+
+- **Why:** † headings usually have a font and size of their own, and the user chooses only one font.
+- **Next:** † decide which fonts headings may have, then check them.
+
+### Only main clause numbers are checked
+
+The app checks 1, 2, 3 at the start of main headings. It does not check numbers such as 1.1, or numbers that Word adds automatically, so a correct cross-reference to an automatic number may be reported as wrong.
+
+- **Why:** † the app reads the text, and Word does not store automatic numbers in the text. That such a cross-reference is reported as wrong is likely, but was not tested.
+- **Next:** † work out the automatic numbers the way Word does, then check every level.
+
+### Some checks are not built yet
+
+The app does not check curly or straight quotes, justification, page breaks, headings left alone at the end of a page, page numbers, margins, section breaks, the table of contents or the order of definitions.
+
+- **Why:** the owner moved these to keep the proof of concept small.
+- **Next:** quotes, justification, page breaks and headings, once the app is live. The rest later.
+
+### Spacing follows fixed rules
+
+The spacing checks follow a list of rules and do not understand the sentence. They can miss a space, or suggest a wrong one after an abbreviation they do not know, such as "Capt.".
+
+- **Why:** where a US sentence can be read both ways, such as "Schedule B. The fee", the app accepts one space or two, because a miss is safer than a wrong suggestion. "10 minutes" and "the 5th day" are not on the list, and numbers in words do not count. The step 1 plan has every case.
+- **Next:** † add abbreviations and units when real use shows that they are needed.
+
+### Extra non-breaking spaces stay
+
+The app adds non-breaking spaces but does not remove ones that are already there, such as those pasted from a web page.
+
+- **Why:** † the app cannot tell whether someone put them there on purpose.
+- **Next:** † a separate check that shows them and lets a person decide.
+
+### One font for all body text
+
+All body text is checked against the one font you choose. Text in a symbol font is left alone, and the font of Arabic, Chinese and similar text is not checked.
+
+- **Why:** † one choice is easy to understand. A symbol in another font would turn into a letter.
+- **Next:** † let the user choose a second font, for example for quotations.
+
+### A font fix does not change the styles
+
+The fix is made on the text itself. New text typed in Word later can still get the old font, and automatic list numbers and bullets keep theirs.
+
+- **Why:** one style can also cover headings and tables, so changing it would change text that nobody approved ([decision 0006](decisions/0006-set-fonts-on-the-text.md)).
+- **Next:** † offer to correct the style as a separate, clearly described fix.
+
+### Some text must be corrected in Word
+
+The app cannot change automatic cross-references, text boxes, content controls or moved text, or the font of a paragraph with tracked changes. These stay red, with the reason.
+
+- **Why:** Word would undo some of these changes, and others could damage the file ([decision 0004](decisions/0004-change-text-in-place.md)).
+- **Next:** † nothing planned. The reason tells the person what to do.
+
+### Only part of the text can be typed over
+
+You can type new words for defined terms, cross-references and party names, and only for the highlighted words. Correct everything else in Word.
+
+- **Why:** † the app is a checker, not an editor, and a small change is easy to check.
+- **Next:** † typing over placeholders is the most useful addition.
+
+### Some tracked changes are not reported
+
+Tracked insertions and deletions are reported. Text that was moved or reformatted with tracked changes is not, and you accept or reject tracked changes in Word.
+
+- **Why:** † the check came from the original project, which looked for insertions and deletions only (tested).
+- **Next:** planned next, in the same small pull request: report moved and reformatted text too.
+
+### The AI can be wrong
+
+The three AI checks can miss a problem or report one that is not there. They do not run again on the corrected copy, so nobody checks the meaning of text you type.
+
+- **Why:** † these checks need judgement. The app drops a finding whose quote is not in the document, marks the ones the AI was not sure about, and leaves every decision to a person.
+- **Next:** † offer to run the AI checks again after typed changes, with the cost shown first.
+
+### Long documents
+
+A document can have 2,000 paragraphs, but above about 400 the AI checks may not finish. The page then says that they were not checked. Long documents with many fixes also take several seconds at each step.
+
+- **Why:** a limit on AI requests keeps the cost of one document low. With the text read in blocks of 60, all three AI checks finished at 420 paragraphs and none at 421 (tested with a fake AI).
+- **Next:** raise the limit after trying real long documents, and make reading the file faster.
+
+### The page is not the exact layout
+
+The page shows the text, not the layout. It leaves out table contents, automatic numbers and the document's own underlines, uses another font if yours is not on this computer, and shows very pale text in the normal colour.
+
+- **Why:** the page is for reading and deciding. An underline has another meaning here.
+- **Next:** † nothing planned. Word shows the exact layout.
+
+### The Word file does not show what changed
+
+The corrected file has no tracked changes. The change report lists them instead. A digital signature in your original is not valid in the new copy.
+
+- **Why:** the changes were already approved in the app, and tracked changes left in a document are something the app reports ([decision 0004](decisions/0004-change-text-in-place.md)).
+- **Next:** † a choice at download, with or without tracked changes.
+
+### There is no sign-in
+
+The app does not check who you are. A name is whatever someone types, and anyone who can reach the app and has the link can open the document.
+
+- **Why:** † the app runs on one computer for now.
+- **Next:** one shared code for all visitors, before the app goes online. Real accounts only if it is used after the demo.
+
+### Documents are kept
+
+Nothing is deleted automatically yet, so use made-up documents only. Text for the AI checks goes to the AI provider, which may keep it for a limited time.
+
+- **Why:** the owner decided to build deletion together with the storage on AWS.
+- **Next:** automatic deletion after about 24 hours, before the app goes online.
+
+### Keep the page open during a check
+
+If you close the page while a document is being checked, you lose the link to it and must upload it again. The page stops waiting after 10 minutes.
+
+- **Why:** † the answer comes only when the check is finished, which is the simplest way on one computer.
+- **Next:** start the check, then ask whether it is ready. This comes with the AWS work.
+
+## For people who run the app
+
+| Limit | Why | Next |
+|---|---|---|
+| **Do not put it online.** There is no access control, and files are never deleted | † It was built to run locally first | Both, before the first release on AWS |
+| No evaluation score covers the two checks on spaces, only tests with made-up text | The labels of the samples do not include them ([0003](decisions/0003-new-checks-stay-out-of-the-evaluation.md)) | † Label the samples again if the checks change much |
+| Streamlit and `check_one.py` ask for no choices, so they leave those two checks out | They came with the original project | Remove Streamlit |
+| A fix to a check may be needed in two repositories | The original stays as it was shown ([0002](decisions/0002-separate-repository-for-aws.md)) | † Stop maintaining the original |
+| The database and files are on the local disk | † Simple, and enough for one computer | DynamoDB and S3. A container's disk is erased with it |
+| No limit on how many checks run at once | † One person uses it today | † Set one with the hosting work |
+| The paragraph limit is applied after the file is read, so a small file with very many paragraphs keeps the server busy | † The limit was added to the finished reader | Count the paragraphs first |
+| Headings and the file name are sent to the AI without the protection that paragraphs have, so they could hold false instructions. The effect was not tested | Found in the audit, not fixed yet | Protect them in the same way |
+| Unexpected errors leave no trace on the server beyond the standard output | † Nothing with document text may reach a log | Log the type of error and the run ID |
+| `/health` answers "ok" without an AI key, and only a second field shows it | † The app works without a key, with fewer checks | † Watch that field when hosting |
+| The server's log does not show which page someone opened | The page address comes after the `#` ([0007](decisions/0007-page-addresses-after-the-hash.md)) | † Nothing planned |
+| The page does not show undone decisions. The API has the full history | The report shows what counts now | † A history page, if someone asks |
+| Pull requests cannot sign in to AWS | The role accepts only the `development` environment ([0001](decisions/0001-sign-in-to-aws-with-oidc.md)) | A second role that can only read |
+
+The hosting on AWS is approved but not built. Its limits, such as cost, rollback and traffic inside AWS that is not encrypted, are in [decision 0005](decisions/0005-host-on-ecs-fargate.md).
