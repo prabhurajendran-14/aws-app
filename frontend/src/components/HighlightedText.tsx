@@ -28,10 +28,10 @@ function look({ kind, decision, changes }: ReviewFinding): string {
 const isAboutSpaces = (finding: ReviewFinding) =>
   finding.highlight_end - finding.highlight_start > finding.end - finding.start
 
-/** A piece in its own font and size, unless the highlight around it already has them. */
-function Piece({ piece, around }: { piece: Segment; around?: FontPiece }) {
+/** A piece as it looks in the document. */
+function Piece({ piece }: { piece: Segment }) {
   const text = <PieceText piece={piece} />
-  return piece.look && piece.look !== around ? <span style={fontStyle(piece.look)}>{text}</span> : text
+  return piece.look ? <span style={fontStyle(piece.look)}>{text}</span> : text
 }
 
 /** The spaces of an open finding, and those of an accepted fix, are drawn. All other text is plain. */
@@ -62,15 +62,14 @@ export function HighlightedText({ text, fonts, findings, names, selectedId, onPi
   const reached = new Set<number>()
   return groups(segments(text, findings, fonts)).map((pieces, position) => {
     const { findings: [finding], look: around } = pieces[0]
-    const content = pieces.map((piece, index) => (
-      <Piece key={index} piece={piece} around={finding && around} />
-    ))
+    const content = pieces.map((piece, index) => <Piece key={index} piece={piece} />)
     if (!finding) return <Fragment key={position}>{content}</Fragment>
     const selected = pieces.every((piece) => piece.findings.some(({ id }) => id === selectedId))
     const pick = () => onPick(finding.id)
     const shared = {
       className: `cursor-pointer scroll-mt-24 scroll-mb-[55vh] rounded-[3px] box-decoration-clone py-0.5 min-[1030px]:scroll-mb-24 ${look(finding)} ${selected ? 'relative z-1 ring-3 ring-ink' : ''}`,
-      style: around && fontStyle(around), // the highlight is as high as its text
+      // As high as its text. The rest of the look belongs to each piece, or it would spread to the others.
+      style: around && fontStyle({ font: around.font, size: around.size }),
       'data-selected': selected || undefined,
       onClick: pick,
     }

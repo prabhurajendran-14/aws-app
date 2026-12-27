@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { madeUpFinding } from '../test-api'
+import { madeUpFinding, madeUpPiece } from '../test-api'
 import type { ReviewFinding } from '../types/api'
 import { segments } from './segments'
 
@@ -40,14 +40,14 @@ test('a finding without any text gives no piece', () => {
 })
 
 test('the text is also cut where the font changes', () => {
-  const fonts = [{ start: 0, end: 3, font: 'Arial', size: 10 }, { start: 3, end: 6, font: 'Georgia', size: 12 }]
+  const fonts = [madeUpPiece(0, 3, 'Arial', 10), madeUpPiece(3, 6, 'Georgia', 12)]
   const pieces = segments('abcdef', [at(1, 2, 4)], fonts)
   expect(pieces.map((piece) => [piece.text, piece.look?.font, piece.findings.length])).toEqual([
     ['ab', 'Arial', 0], ['c', 'Arial', 1], ['d', 'Georgia', 1], ['ef', 'Georgia', 0]])
 })
 
 test('new words have the font of the words they replace, and added words that of the words before', () => {
-  const fonts = [{ start: 0, end: 3, font: 'Arial', size: 10 }, { start: 3, end: 6, font: 'Georgia', size: 12 }]
+  const fonts = [madeUpPiece(0, 3, 'Arial', 10), madeUpPiece(3, 6, 'Georgia', 12)]
   const typed = at(1, 0, 6, { decision: replaced, changes: [
     { start: 3, end: 3, text: '+' }, { start: 4, end: 6, text: 'new' }] })
   expect(segments('abcdef', [typed], fonts).map((piece) => [piece.text, piece.look?.font])).toEqual([

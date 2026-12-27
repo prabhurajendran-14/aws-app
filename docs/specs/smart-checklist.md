@@ -1,7 +1,7 @@
 # Smart checklist with approved fixes
 
 Status: Approved
-Approved by and date: project owner, 26 December 2026. The owner extended sections 3 and 4 the same day, then approved the review screen, typed replacements, a stricter "Same words" check and the two answers for a flag (sections 2 and 5 to 10).
+Approved by and date: project owner, 26 December 2026. The owner extended sections 3 and 4 the same day, then approved the review screen, typed replacements, a stricter "Same words" check and the two answers for a flag (sections 2 and 5 to 10). On 27 December 2026 the owner asked for the real look of the text (section 10).
 
 ## The problem
 
@@ -174,6 +174,8 @@ A flag is decided when a person marks it "correct in Word" or "not a problem", o
 - The API returns every paragraph in order, and the findings with their positions.
 - Where the document has a table, the screen shows a placeholder.
 - The text can be read but not edited, except by typing a replacement as described in section 5.
+- The text is drawn with its real font, size, colour, bold and italic, as it stands after the accepted fixes. This is for reading only: no check, fix or safety check uses the colour, bold or italic.
+- A text colour that is too pale to read on white is drawn in the normal text colour. The document's own underlines are not drawn, because an underline means "fixed" here.
 
 ## What it won't do
 

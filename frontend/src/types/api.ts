@@ -9,7 +9,13 @@ export type FontLook = {
   size: number | null // in points
 }
 
-export type FontPiece = FontLook & { start: number; end: number }
+export type FontPiece = FontLook & {
+  start: number
+  end: number
+  colour: string | null // six hex digits. null: the normal colour, or not known
+  bold: boolean
+  italic: boolean
+}
 
 export type ParagraphBlock = {
   type: 'paragraph'

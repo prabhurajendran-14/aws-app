@@ -35,7 +35,7 @@ def test_each_paragraph_has_its_fonts(check):
 
 
 def test_runs_that_look_the_same_are_one_piece(check):
-    review = check(paragraph(run("One "), run("two ", bold=True), run(""), run("three"))).review()
+    review = check(paragraph(run("One "), run_with('<w:u w:val="single"/>', "two "), run(""), run("three"))).review()
     assert pieces(review) == [("One two three", "Calibri", 11)]
 
 

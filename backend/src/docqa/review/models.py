@@ -89,10 +89,13 @@ class FontLook(BaseModel):
 
 
 class FontPiece(FontLook):
-    """A part of a paragraph's text in one font and size."""
+    """A part of a paragraph's text that looks the same."""
 
     start: int
     end: int
+    colour: str | None = None  # six hex digits. None: the normal colour, or not known
+    bold: bool = False
+    italic: bool = False
 
 
 class ParagraphBlock(BaseModel):
@@ -147,7 +150,7 @@ class ReviewFinding(BaseModel):
     highlight_end: int
     kind: Literal["fix", "flag"]
     after: str | None  # the quote after the fix
-    font_before: FontLook | None  # for a font fix only: the look of the wrong words
+    font_before: FontLook | None  # for a font fix only: the font of the wrong words
     font_after: FontLook | None
     changes: list[TextChange]  # what the accepted fix or typed text changed. Empty for anything else
     reason: str | None  # why no fix is offered, or why the words cannot be typed over

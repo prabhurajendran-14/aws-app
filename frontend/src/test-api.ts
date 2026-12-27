@@ -1,6 +1,6 @@
 /** Stands in for the API in tests. Each address gets one answer, or a promise of one. */
 import { vi } from 'vitest'
-import type { CheckState, Report, Result, Review, ReviewFinding } from './types/api'
+import type { CheckState, FontPiece, Report, Result, Review, ReviewFinding } from './types/api'
 
 export function apiAnswers(answers: Record<string, () => Response | Promise<Response>>) {
   const fetch = vi.fn<typeof globalThis.fetch>(async (address) => {
@@ -21,6 +21,10 @@ export function madeUpFinding(parts: Partial<ReviewFinding> = {}): ReviewFinding
     changes: [], reason: null,
     actions: ['accept', 'reject'], conflicts_with: [], decision: null, ...parts,
   }
+}
+
+export function madeUpPiece(start: number, end: number, font: string, size: number, more: Partial<FontPiece> = {}): FontPiece {
+  return { start, end, font, size, colour: null, bold: false, italic: false, ...more }
 }
 
 export function madeUpCheck(parts: Partial<CheckState> = {}): CheckState {

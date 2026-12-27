@@ -50,6 +50,7 @@ from docqa.review.safety import (
 )
 from docqa.review.shown_fonts import look_after, look_before, read_shown, with_fonts
 from docqa.review.stores import OriginalStore, RunStore
+from docqa.review.text_look import LookReader
 from docqa.review.typed_text import cannot_type, final_text, overlap, typed_edits
 from docqa.review.word_text import CannotEdit, corrected_docx, open_fields
 from docqa.skills.llm import LLM_SKILLS
@@ -80,6 +81,7 @@ class OpenReview:
             self.blocks = blocks_of(document)
             self.paragraphs = [paragraph._p for paragraph in document.paragraphs]
             self.fonts = FontReader(document)
+            self.looks = LookReader(document, self.fonts)  # for drawing only
         self.font_fixes = self.find_font_fixes()  # finding ID -> its fix
         self.fields_open = open_fields(self.paragraphs)
         self.text_blocks = [block for block in self.blocks if isinstance(block, ParagraphBlock)]
@@ -178,7 +180,7 @@ class OpenReview:
             run_id=self.run.run_id, document=self.run.document,
             document_type=self.run.choices.document_type, font=self.run.choices.font,
             checks=check_states(findings, self.run.failed_skills), findings=findings,
-            blocks=with_fonts(self.blocks, self.paragraphs, self.fonts, self.accepted_fonts),
+            blocks=with_fonts(self.blocks, self.paragraphs, self.looks, self.accepted_fonts),
             fixes_per_check=dict(Counter(f.skill for f in findings if "accept" in f.actions)))
 
     # --- Refusing a decision ----------------------------------------------------------
@@ -296,7 +298,7 @@ class ReviewService:
         correct_in_word = [id for id in state.findings
                            if id in state.decided and state.decided[id].action == "correct_in_word"]
         is_complete = all(problem.paragraph_index is not None for problem in problems)
-        blocks = read_shown(corrected) if is_complete else with_fonts(state.blocks, state.paragraphs, state.fonts)
+        blocks = read_shown(corrected) if is_complete else with_fonts(state.blocks, state.paragraphs, state.looks)
         return Result(
             result=result, problems=problems, undecided=undecided, correct_in_word=correct_in_word,
             checks_not_run=state.run.failed_skills, not_checked=state.run.not_checked,

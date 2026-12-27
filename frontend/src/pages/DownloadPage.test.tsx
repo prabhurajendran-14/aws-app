@@ -2,13 +2,13 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test } from 'vitest'
 import App from '../App'
-import { apiAnswers, madeUpResult } from '../test-api'
+import { apiAnswers, madeUpPiece, madeUpResult } from '../test-api'
 import { by, date, decided, FLAG, FONT, NB, REVIEW, spacing, term } from '../test-review'
 import type { ParagraphBlock, Result, Review } from '../types/api'
 
 const user = userEvent.setup()
 const paragraph = (index: number, text: string): ParagraphBlock =>
-  ({ type: 'paragraph', index, text, heading_level: null, fonts: [{ start: 0, end: text.length, font: 'Arial', size: 10 }] })
+  ({ type: 'paragraph', index, text, heading_level: null, fonts: [madeUpPiece(0, text.length, 'Arial', 10)] })
 
 /** Both spacing fixes accepted and the term typed over. */
 const DONE = decided(decided(decided(REVIEW, 1, 'accept'), 2, 'accept'), 3, 'replace')
@@ -149,6 +149,14 @@ test('a blocked document cannot be downloaded and says why', async () => {
   expect(marks()).toEqual(['5xJanuary'])
   expect([...region('What went wrong').querySelectorAll('mark')].map((mark) => mark.textContent)).toEqual(['5xJanuary'])
   expect(safety().map((row) => /(Passed|Failed|Not run)$/.exec(row!)![0])).toEqual(['Failed', 'Passed', 'Not run'])
+})
+
+test('text on solid red stays white, whatever colour the document gives it', async () => {
+  const block = { ...paragraph(1, 'Due on 5xJanuary'), fonts: [madeUpPiece(0, 16, 'Arial', 10, { colour: '365F91', bold: true })] }
+  await open(DONE, { ...BLOCKED, blocks: [block] })
+  const mark = paper().querySelector('mark')!
+  expect([mark.style.color, mark.style.fontWeight]).toEqual(['', '700'])
+  expect(paper().querySelector<HTMLElement>('span[style]')!.style.color).toBe('rgb(54, 95, 145)')
 })
 
 test('the fix that caused it can be undone, and the copy is checked again', async () => {

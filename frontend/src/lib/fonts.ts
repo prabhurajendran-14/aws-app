@@ -1,10 +1,11 @@
 import type { CSSProperties } from 'react'
-import type { FontLook } from '../types/api'
+import type { FontLook, FontPiece } from '../types/api'
 
 const PIXELS_PER_POINT = 1.6 // one scale for all text: larger than in Word, so that 10 pt is easy to read
 const SMALLEST = 6 // points; sizes outside these limits would be unreadable or break the page
 const LARGEST = 36
 const LONGEST_NAME = 64
+const LOWEST_CONTRAST = 3 // against white; below this, text is too pale to read
 
 /**
  * The font family for CSS. The name comes from the document, so it can hold anything: only letters,
@@ -17,9 +18,32 @@ function family(font: string | null): string | undefined {
   return `"${safe}", ${safe === 'Times New Roman' ? 'Tinos, serif' : 'sans-serif'}`
 }
 
-/** How to draw text in a font of the document. What is not known is left to the page. */
-export function fontStyle({ font, size }: FontLook): CSSProperties {
+/** How much a colour stands out from white, from 1 to 21, as the web accessibility rules (WCAG) measure it. */
+function contrastWithWhite(hex: string): number {
+  const [red, green, blue] = [0, 2, 4].map((at) => {
+    const part = parseInt(hex.slice(at, at + 2), 16) / 255
+    return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4
+  })
+  return 1.05 / (0.2126 * red + 0.7152 * green + 0.0722 * blue + 0.05)
+}
+
+/** The colour for CSS. It comes from the document, so anything but six hex digits is refused. */
+function textColour(colour: string | null): string | undefined {
+  if (!colour || !/^[0-9a-f]{6}$/i.test(colour)) return undefined
+  return contrastWithWhite(colour) < LOWEST_CONTRAST ? undefined : `#${colour}`
+}
+
+/** How to draw text as it looks in the document. What is not known is left to the page. Underlines are
+ * never drawn, because a line under the text means something else here. */
+export function fontStyle(look: FontLook | FontPiece): CSSProperties {
+  const { font, size } = look
   const style: CSSProperties = {}
+  if ('bold' in look) {
+    style.fontWeight = look.bold ? 700 : 400 // both, because a heading on the page is bold by itself
+    if (look.italic) style.fontStyle = 'italic'
+    const color = textColour(look.colour)
+    if (color) style.color = color
+  }
   const fontFamily = family(font)
   if (fontFamily) style.fontFamily = fontFamily
   if (size !== null) {

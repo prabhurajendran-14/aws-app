@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import App from '../App'
-import { apiAnswers, madeUpCheck, madeUpFinding, REPORT } from '../test-api'
+import { apiAnswers, madeUpCheck, madeUpFinding, madeUpPiece, REPORT } from '../test-api'
 import {
   user, FLAG, FONT, spacing, date, term, REVIEW, by, decided, open, paper, highlight, item, itemButtons,
   press, sent,
@@ -108,9 +108,8 @@ const looks = () => [...paper().children[0].querySelectorAll<HTMLElement>('[styl
   .map((element) => [element.textContent, element.style.fontFamily, element.style.fontSize])
 
 test('text is drawn in the font and size that it has now', async () => {
-  const calibri = { font: 'Calibri', size: 11 }, times = { font: 'Times New Roman', size: 12 }
-  const review = inFonts({ ...REVIEW, findings: [FONT] }, { start: 0, end: 22, ...calibri })
-  const fixed = inFonts(decided(review, 9, 'accept'), { start: 0, end: 22, ...times })
+  const review = inFonts({ ...REVIEW, findings: [FONT] }, madeUpPiece(0, 22, 'Calibri', 11))
+  const fixed = inFonts(decided(review, 9, 'accept'), madeUpPiece(0, 22, 'Times New Roman', 12))
   let now = fixed
   await open(review, {}, () => Response.json(now))
   const before = [['Paid. Next. Then rest.', 'Calibri, sans-serif', '17.6px']]
@@ -125,25 +124,48 @@ test('text is drawn in the font and size that it has now', async () => {
 })
 
 test('highlights keep working when the font changes inside them', async () => {
-  await open(inFonts(REVIEW, { start: 0, end: 6, font: 'Arial', size: 10 }, { start: 6, end: 22, font: 'Georgia', size: 12 }))
+  await open(inFonts(REVIEW, madeUpPiece(0, 6, 'Arial', 10), madeUpPiece(6, 22, 'Georgia', 12)))
   expect(highlight(/^Spacing/).textContent).toBe('Paid.·Next')
   expect(looks().map(([text, family]) => [text, family])).toEqual([
     ['Paid.·Next', 'Arial, sans-serif'], // the highlight itself, so that it is as high as its text
-    ['Next', 'Georgia, sans-serif'], ['. Then rest.', 'Georgia, sans-serif']])
+    ['Paid.', 'Arial, sans-serif'], ['·', 'Arial, sans-serif'], ['Next', 'Georgia, sans-serif'], ['. Then rest.', 'Georgia, sans-serif']])
+})
+
+test('the look of the first words does not spread over the rest of a highlight', async () => {
+  await open(inFonts(REVIEW, madeUpPiece(0, 6, 'Arial', 10, { italic: true, bold: true, colour: 'C00000' }), madeUpPiece(6, 22, 'Arial', 10)))
+  const whole = highlight(/^Spacing/)
+  expect([...whole.style]).toEqual(['font-family', 'font-size']) // only what makes it as high as its text
+  const pieces = [...whole.querySelectorAll<HTMLElement>('[style]')]
+  expect(pieces.map((piece) => [piece.textContent, piece.style.fontStyle, piece.style.color])).toEqual([
+    ['Paid.', 'italic', 'rgb(192, 0, 0)'], ['·', 'italic', 'rgb(192, 0, 0)'], ['Next', '', '']])
 })
 
 test('headings are drawn in their font too', async () => {
-  const fonts = [{ start: 0, end: 4, font: 'Georgia', size: 16 }]
+  const fonts = [madeUpPiece(0, 4, 'Georgia', 16)]
   await open({ ...REVIEW, blocks: [{ type: 'paragraph', index: 0, text: 'Fees', heading_level: 1, fonts }], findings: [] })
   expect(within(screen.getByRole('heading', { name: 'Fees' })).getByText('Fees').style.fontFamily).toBe('Georgia, sans-serif')
 })
 
+test('colour, bold and italic are drawn, in headings too', async () => {
+  const fonts = [
+    madeUpPiece(0, 2, 'Arial', 10, { colour: '365F91', bold: true }), madeUpPiece(2, 4, 'Arial', 10, { italic: true, colour: 'FFFFFF' })]
+  await open({ ...REVIEW, blocks: [{ type: 'paragraph', index: 0, text: 'Fees', heading_level: 1, fonts }], findings: [] })
+  const heading = within(screen.getByRole('heading', { name: 'Fees' }))
+  const [first, second] = [heading.getByText('Fe'), heading.getByText('es')]
+  expect([first.style.color, first.style.fontWeight, first.style.fontStyle]).toEqual(['rgb(54, 95, 145)', '700', ''])
+  expect([second.style.color, second.style.fontWeight, second.style.fontStyle]).toEqual(['', '400', 'italic'])
+})
+
 test('a harmful font name can only choose a font', async () => {
   const font = 'x"; position: fixed; background: url(https://evil.example/a.png) } body { display: none }'
-  await open(inFonts(REVIEW, { start: 0, end: 22, font, size: 11 }))
-  const drawn = paper().children[0].querySelector<HTMLElement>('[style]')!
-  expect([...drawn.style]).toEqual(['font-family', 'font-size'])
-  expect(drawn.getAttribute('style')).not.toMatch(/url\(|[{}]/)
+  await open(inFonts(REVIEW, madeUpPiece(0, 22, font, 11)))
+  const allowed = ['font-weight', 'font-family', 'font-size']
+  const drawn = [...paper().querySelectorAll<HTMLElement>('[style]')]
+  expect(drawn.length).toBeGreaterThan(2)
+  for (const { style } of drawn) {
+    expect([...style].filter((property) => !allowed.includes(property))).toEqual([])
+    expect(style.cssText).not.toMatch(/url\(|[{}]/)
+  }
 })
 
 test('a font finding shows a few words before and after, each in its own font', async () => {

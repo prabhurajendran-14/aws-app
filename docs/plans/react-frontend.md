@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task, in one session without subagents. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 Spec: [../specs/smart-checklist.md](../specs/smart-checklist.md), sections 1, 5, 6, 9 and 10. Screens: [../design/screens/](../design/screens/README.md).
-Status: Tasks 1 to 3 are approved. Task 4 is built, 27 December 2026, and waits for the owner.
+Status: Tasks 1 to 4 are approved, 27 December 2026. The last round of polish is below.
 
 **Goal:** a person can upload a Word document, review every finding and download the corrected copy, in a React page.
 
@@ -83,7 +83,7 @@ Checked against all six screens.
 | The same error shape everywhere | All | The API file reads `detail` or `error` |
 | Access code, deletion, sample document | Upload, Download | Left out for now |
 
-**Known limits, not to be built:** bold, page layout, automatic numbers and table contents. The page says "This view shows the text, not the exact page layout."
+**Known limits, not to be built:** the document's own underlines, page layout, automatic numbers and table contents. The page says "This view shows the text, not the exact page layout."
 
 ## Screens and spec
 
@@ -238,6 +238,12 @@ Inputs the request implies but does not mention. Each has a test in the task sho
 - [x] **5. Update the documents:** the status table and the repository layout in `README.md`, and decision 0007 on the page addresses.
 - [x] **6. Go through all three pages with only the keyboard**, and with the longest sample. Write down anything slow or awkward.
 - [x] **7. Run the checks in both folders and commit:** `feat: download the corrected document and serve the page from FastAPI`
+
+### Last round: polish
+
+Asked for by the owner on 27 December 2026, as three commits.
+
+- [x] **1. Real text colours.** Each piece from the API also has `colour` (six hex digits or null), `bold` and `italic`, from `review/text_look.py`. Formatting by hand comes first, then the styles, then the defaults. As in Word, bold in both the character style and the paragraph style switches it off. Theme colours are worked out, with their lighter and darker forms. The page draws only six hex digits, and only with a contrast of at least 3 to 1 against white, so ordinary red stays red and yellow does not. No check uses any of this.
 
 ---
 

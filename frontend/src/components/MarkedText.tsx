@@ -26,6 +26,7 @@ export function MarkedText({ text, fonts, marks }: { text: string; fonts: FontPi
     const style = font && fontStyle(font)
     const [mark] = marks.filter(covers(start)).sort((a, b) => length(a) - length(b))
     if (!mark) return <span key={start} style={style}>{words}</span>
+    if (mark.look === 'failed') delete style?.color // white, to be read on solid red
     return (
       <mark key={start} style={style} className={`rounded-[3px] box-decoration-clone py-0.5 ${LOOKS[mark.look]}`}>
         {words}
