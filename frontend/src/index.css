@@ -31,6 +31,13 @@
   --color-edge: #8a92a3;
   --color-edge-light: #b4bac7;
   --color-divider: #d5d9e2;
+
+  /* The bar of a check, a third of its track wide, goes calmly from one end to the other and back. */
+  --animate-waiting: waiting 2.2s ease-in-out infinite alternate;
+  @keyframes waiting {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(100%); }
+  }
 }
 
 /* A phone, but not a sheet of paper, which is about as narrow. */

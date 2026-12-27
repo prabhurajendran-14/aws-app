@@ -7,8 +7,11 @@ const NO_ANSWER = 'The server did not answer. Check that it is running, then try
 const TOO_LONG = 'This is taking too long. Try again later.'
 const UPLOAD_LIMIT = 2 * 60_000 // milliseconds
 const LIMIT = 30_000
+// While waiting for a check
 const ASK_EVERY = 2_000
-const MOST_FAILURES = 5 // in a row, while waiting for a check
+const STATUS_LIMIT = 10_000 // for one answer
+const SILENT_NOTICE = 6_000 // without any answer
+const SILENT_LIMIT = 60_000
 
 /** A failed call. The message is safe to show to the user. */
 export class ApiError extends Error {
@@ -20,6 +23,11 @@ export class ApiError extends Error {
     this.status = status
     this.findingIds = findingIds
   }
+}
+
+/** The server did answer, and asking again would not change it. */
+export function isClearNo({ status }: ApiError): boolean {
+  return status >= 400 && status < 500
 }
 
 async function request<Answer>(address: string, limit: number, options: RequestInit = {}): Promise<Answer> {
@@ -63,26 +71,41 @@ const sending = (body: object): RequestInit => ({
 })
 
 /**
- * Asks every two seconds until the check of a document has ended, and gives how. onChecking is called
- * each time that it has not. A request without an answer may be a new version of the app that is just
- * starting, so only the fifth in a row is an error. Ends with an error as well when the person has left.
+ * Asks every two seconds until the check of a document has ended, and gives how.
+ *
+ * onNews hears "checking" with every answer that says so, and "silent" once when there has been no answer
+ * for six seconds. A new version of the app may just be starting, so only a minute without an answer is an
+ * error. A clear no is one at once. Ends with an error as well when the person has left.
  */
-export async function whenReady(runId: string, left: AbortSignal, onChecking: () => void): Promise<RunStatus> {
-  for (let failures = 0; ;) {
-    try {
-      const status = await request<RunStatus>(`${run(runId)}/status`, LIMIT)
+export async function whenReady(
+  runId: string, left: AbortSignal, onNews: (now: 'checking' | 'silent') => void,
+): Promise<RunStatus> {
+  let silence: { since: number; notice: ReturnType<typeof setTimeout> } | undefined
+  function answered() {
+    clearTimeout(silence?.notice)
+    silence = undefined
+  }
+  left.addEventListener('abort', answered)
+  try {
+    while (true) {
+      silence ??= { since: performance.now(), notice: setTimeout(() => onNews('silent'), SILENT_NOTICE) }
+      try {
+        const status = await request<RunStatus>(`${run(runId)}/status`, STATUS_LIMIT)
+        left.throwIfAborted()
+        answered()
+        if (status.state !== 'checking') return status
+        onNews('checking')
+      } catch (error) {
+        left.throwIfAborted()
+        if (isClearNo(error as ApiError)) throw error
+        if (silence && performance.now() - silence.since >= SILENT_LIMIT) throw error
+      }
+      await new Promise((resolve) => setTimeout(resolve, ASK_EVERY))
       left.throwIfAborted()
-      if (status.state !== 'checking') return status
-      failures = 0
-      onChecking()
-    } catch (error) {
-      left.throwIfAborted()
-      const { status } = error as ApiError
-      failures += 1
-      if ((status >= 400 && status < 500) || failures === MOST_FAILURES) throw error // the server did say no
     }
-    await new Promise((resolve) => setTimeout(resolve, ASK_EVERY))
-    left.throwIfAborted()
+  } finally {
+    answered()
+    left.removeEventListener('abort', answered)
   }
 }
 

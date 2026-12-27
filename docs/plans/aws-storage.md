@@ -22,7 +22,7 @@ Status: Approved by the owner, 27 December 2026. Tasks 1 and 2 are merged. Task 
 - The checks, prompts, safety checks and evaluation results do not change. `test_eval.py` passes unchanged.
 - Every AWS call has a time limit: 5 seconds to connect, 10 to read, at most 3 attempts.
 - `docs/known-limits.md` and `KNOWN_LIMITS` in `review/help.py` change together, because a test compares them.
-- Before every commit: `ruff check .` and `pytest -q` in `backend/`. When the page changes, also `npm run lint`, `npm test` and `npm run build` in `frontend/`.
+- Before every commit: `ruff check --no-cache .` and `pytest -q` in `backend/`. When the page changes, also `npm run lint`, `npm test` and `npm run build` in `frontend/`.
 
 ## Measured before planning
 
@@ -51,7 +51,7 @@ Status: Approved by the owner, 27 December 2026. Tasks 1 and 2 are merged. Task 
 |---|---|
 | A normal release | The old container finishes the check, for up to 120 seconds. The page keeps asking, the new container answers, and it opens the document |
 | A crash, or a check that needs longer than that | The check is lost. Ten minutes after it started, the page says that it stopped and offers **Check again**. The file is still stored, so there is no new upload |
-| Ctrl+C on a laptop | The app finishes the check, then stops. It answers nothing in the meantime, so the page says after about 10 seconds that the server did not answer. Refresh it once the app runs again. A second Ctrl+C stops it at once, and then it is as after a crash |
+| Ctrl+C on a laptop | The app finishes the check, then stops. It answers nothing in the meantime, so the page tries for a minute and then has a **Try again** button. A second Ctrl+C stops it at once, and then it is as after a crash |
 
 ## Files
 
@@ -258,7 +258,7 @@ def test_a_document_refused_while_reading_keeps_no_file(api): ...  # 2,001 parag
 ```
 
 - [x] **Step 2:** Run them, see them fail, then build it with FastAPI's `BackgroundTasks`. `run_check` opens its own store, reads the original from the store, and never raises. It works on a copy in `<working folder>/<run_id>/`, which it removes at the end. The working folder is `checking/` beside `uploads/` on a laptop, and in the container's temporary folder online.
-- [x] **Step 3: Write the failing page tests.** The Upload page goes to the review address as soon as `/check` answers. The Review page asks for the status every 2 seconds and shows "Checking your document…". One failed request does not end the waiting, five in a row do. `failed` shows the message and a **Check again** button. `refused` shows the message.
+- [x] **Step 3: Write the failing page tests.** The Upload page goes to the review address as soon as `/check` answers. The Review page asks for the status every 2 seconds and shows "Checking your document" in a card, with a moving bar and a **Copy link** button. It keeps asking for 60 seconds without an answer, says "Trying to reach the server again…" after about 6, and then has a **Try again** button. An answer from 400 to 499 stops it at once. `failed` shows the message and a **Check again** button. `refused` shows the message.
 - [x] **Step 4:** Build it. Only `client.ts` knows the new addresses: `checkDocument`, `whenReady(runId)`, `checkAgain(runId)`. The time limit for an upload is 2 minutes.
 - [x] **Step 5: Try the restart for real.** Start the app with a temporary database and a made-up 5-second check. Stop it with SIGTERM during the check, start it again, and the document is ready. Repeat with SIGKILL and a start time of 11 minutes ago: **Check again** works. Write both results in the pull request.
 
@@ -269,7 +269,14 @@ def test_a_document_refused_while_reading_keeps_no_file(api): ...  # 2,001 parag
   | SIGTERM, 1 second into the check | The server finished the check and stopped after 4.1 seconds. After the start the document was `ready`, its review opened, and no working copy was left |
   | SIGKILL, 1 second into the check | After the start the run was still `checking`, and **Check again** gave 409. With a start time of 11 minutes ago it was `failed`, and `/review` gave 409. **Check again** gave 202 with the same run ID, a second press gave 409, and 7 seconds later the document was `ready` with 8 findings |
 
-  This was tried through the API. The page's own part, the waiting and the button, is covered by the page tests, not by a browser.
+  This was tried through the API. The owner then tried it in a browser, with the crash, and asked for the four changes below.
+- [x] **Step 7: After the owner's try** (27 December 2026).
+  - ruff knows that `docqa` is our own package, and the checks run it without its cache.
+  - The page waits for 60 seconds without an answer instead of five failed requests, and **Try again** goes on waiting.
+  - The waiting is a white card. The bar stands still with "reduce motion", and shows no percentage because nobody knows it.
+  - Both messages with a button are in the same card.
+
+  Tried in Chrome on another port, with a temporary database, at the size of a phone and with the keyboard. After SIGKILL the page said "Trying to reach the server again…" after 8 seconds and gave up after 62. **Try again** went on waiting, and with a start time of 11 minutes ago **Check again** opened the document. The text for a screen reader was added to the page once. No real screen reader was used.
 - [x] **Step 6:** Replace the known limit "Keep the page open during a check" with "A check can be lost": "If the server stops during a check, the page says so after at most 10 minutes. Press Check again. You do not have to upload the document again." Run all checks and commit: `feat: check documents in the background`.
 
 ---
@@ -525,7 +532,8 @@ What is most likely to go wrong for a user, and the test that covers it:
 - **A refused file is saved and deleted again** (Task 2). From Task 3 on, a wrong type, size or format is refused before anything is saved.
 - **`moto` does not look at the size of a transaction** (Task 2). AWS refuses more than 4 MB, and then a run would have stayed "still being checked". `finish` now adds up the size itself and refuses the document above 3.5 MB or 100 records, with a message to split it. Task 3 must show this message as `refused`.
 - **S3 can save a file while its answer is lost** (Task 2). boto3 then tries again, and S3 says that the file is already there. `save` now compares the bytes, and the same bytes are a success.
-- **A server that is stopping refuses new requests while it finishes a check** (Task 3, tried). Five failed requests in a row are only about 10 seconds, so the page gives up when no other server answers. The link still works, and a refresh starts the waiting again.
+- **A server that is stopping refuses new requests while it finishes a check** (Task 3, tried). At first five failed requests in a row ended the waiting, which is only about 10 seconds. Now the page tries for a minute, and **Try again** goes on.
 - **A crash leaves a working copy of the document in `checking/`** (Task 3, seen after SIGKILL). Checking again does not remove it. Task 4 removes such copies when the app starts.
 - **Two checks of one document could have had the same start time** (Task 3), because the times had whole seconds. Then a late result could count for the wrong check. "Check again" now saves its time with microseconds.
 - **"Check again" without a stored file gives 404** (Task 3). It happens only when the server stops between saving the run and saving the file, and then only a new upload helps.
+- **ruff found two wrong import orders on a fresh copy, but not here** (Task 3). Without a setting, ruff looks whether an imported file exists to decide if a package is ours. The tests were sorted before `checker.py` and `state.py` existed, and the cache kept that result. `known-first-party` now says it, and the checks use `--no-cache`.

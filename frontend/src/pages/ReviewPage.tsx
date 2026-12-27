@@ -1,8 +1,9 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
-  checkAgain, decide, getReport, getReview, previewReplacement, whenReady, type ApiError,
+  checkAgain, decide, getReport, getReview, isClearNo, previewReplacement, whenReady, type ApiError,
 } from '../api/client'
 import { AllFixes, type Sent } from '../components/AllFixes'
+import { Checking } from '../components/Checking'
 import { Checklist } from '../components/Checklist'
 import { FindingsInText } from '../components/FindingsInText'
 import { HelpLink } from '../components/HelpLink'
@@ -22,52 +23,71 @@ import { rememberReviewer, reviewerOf } from '../lib/reviewer'
 import { wantedItem, type Wanted } from '../lib/tour'
 import type { Action, Report, Review, ReviewFinding } from '../types/api'
 
+/** Why the document is not shown, and what the button under it does. */
+type Problem = { message: string; next?: 'wait' | 'check again' }
+
 /** Waits for the check of the document, and then opens it. wanted: the kind of item that the tour talks about. */
 export function ReviewPage({ runId, wanted }: { runId: string; wanted?: Wanted }) {
   const [opened, setOpened] = useState<{ review: Review; report: Report }>()
   const [checking, setChecking] = useState(false)
-  const [problem, setProblem] = useState('')
-  const [canCheckAgain, setCanCheckAgain] = useState(false)
-  const [checksAsked, setChecksAsked] = useState(0) // with Check again. Each one starts the waiting again
+  const [silent, setSilent] = useState(false)
+  const [problem, setProblem] = useState<Problem>()
+  const [round, setRound] = useState(0) // of waiting. Both buttons start a new one
 
   useEffect(() => {
     const leaving = new AbortController()
     async function open() {
-      const { state, message } = await whenReady(runId, leaving.signal, () => setChecking(true))
+      const { state, message } = await whenReady(runId, leaving.signal, (now) => {
+        setSilent(now === 'silent')
+        if (now === 'checking') setChecking(true)
+      })
       if (state !== 'ready') {
-        setCanCheckAgain(state === 'failed')
-        setProblem(message ?? 'This document could not be checked.')
+        setProblem({
+          message: message ?? 'This document could not be checked.', next: state === 'failed' ? 'check again' : undefined,
+        })
         return
       }
       const [review, report] = await Promise.all([getReview(runId), getReport(runId)])
       if (!leaving.signal.aborted) setOpened({ review, report })
     }
-    open().catch((error: ApiError) => { if (!leaving.signal.aborted) setProblem(error.message) })
+    open().catch((error: ApiError) => {
+      if (!leaving.signal.aborted) setProblem({ message: error.message, next: isClearNo(error) ? undefined : 'wait' })
+    })
     return () => leaving.abort()
-  }, [runId, checksAsked])
+  }, [runId, round])
+
+  function wait() {
+    setProblem(undefined)
+    setSilent(false)
+    setChecking(true)
+    setRound((number) => number + 1)
+  }
 
   async function startAgain() {
-    setProblem('')
+    setProblem(undefined)
+    setSilent(false)
     setChecking(true)
     try {
       await checkAgain(runId)
-    } catch (error) {
-      if ((error as ApiError).status !== 409) { // 409: someone else was first, so wait for their check
-        setProblem((error as ApiError).message)
+    } catch (reason) {
+      const error = reason as ApiError
+      if (error.status !== 409) { // 409: someone else was first, so wait for their check
+        setProblem({ message: error.message, next: isClearNo(error) ? undefined : 'check again' })
         return
       }
     }
-    setCanCheckAgain(false)
-    setChecksAsked((count) => count + 1)
+    wait()
   }
 
   if (opened) return <OpenReview first={opened.review} report={opened.report} wanted={wanted} />
   return (
     <Opening
-      page="Review" problem={problem} waiting={checking ? 'Checking your document…' : 'Opening your document…'}
-      note={checking ? 'This can take a few minutes. You can close this page. Keep its link, and open it later to come back.' : undefined}
+      page="Review" waiting="Opening your document…" silent={silent} problem={problem?.message ?? ''}
+      action={problem?.next && (problem.next === 'wait'
+        ? <Button type="button" onClick={wait}>Try again</Button>
+        : <Button type="button" onClick={startAgain}>Check again</Button>)}
     >
-      {canCheckAgain && <Button type="button" onClick={startAgain}>Check again</Button>}
+      {checking && <Checking />}
     </Opening>
   )
 }

@@ -128,31 +128,33 @@ describe('waiting for a check', () => {
   const noConnection = () => { throw new TypeError('Failed to fetch') }
 
   /** Gives these answers one after the other, and the last one for ever. */
-  function wait(...answers: (() => Response)[]) {
+  function wait(...answers: (() => Response | Promise<Response>)[]) {
     vi.useFakeTimers()
     let asked = 0
     const fetch = vi.fn<typeof globalThis.fetch>(async () => answers[Math.min(asked++, answers.length - 1)]())
     vi.stubGlobal('fetch', fetch)
     const left = new AbortController()
-    const onChecking = vi.fn()
-    const end = whenReady('run-1', left.signal, onChecking).then((status) => status, (error: unknown) => error)
-    return { fetch, left, onChecking, end }
+    const told: string[] = [] // what the page is told, without repeats
+    const end = whenReady('run-1', left.signal, (now) => { if (told.at(-1) !== now) told.push(now) })
+      .then((status) => status, (error: unknown) => error)
+    return { fetch, left, told, end }
   }
   const seconds = (count: number) => vi.advanceTimersByTimeAsync(count * 1000)
   afterEach(() => { vi.useRealTimers() })
 
   test('a document that is ready is asked about once', async () => {
-    const { fetch, onChecking, end } = wait(ready)
+    const { fetch, told, end } = wait(ready)
     expect(await end).toEqual({ state: 'ready', message: null })
     expect(fetch.mock.calls.map(([address]) => address)).toEqual(['/runs/run-1/status'])
-    expect(onChecking).not.toHaveBeenCalled()
+    await seconds(60)
+    expect(told).toEqual([])
   })
 
   test('it asks every two seconds until the check has ended', async () => {
-    const { fetch, onChecking, end } = wait(checking, checking, ready)
+    const { fetch, told, end } = wait(checking, checking, ready)
     await seconds(0)
     expect(fetch).toHaveBeenCalledTimes(1)
-    expect(onChecking).toHaveBeenCalled()
+    expect(told).toEqual(['checking'])
     await seconds(1.9)
     expect(fetch).toHaveBeenCalledTimes(1)
     await seconds(0.1)
@@ -168,20 +170,56 @@ describe('waiting for a check', () => {
     expect(await end).toEqual({ state, message: 'This is why.' })
   })
 
-  test('four failed requests in a row do not end the waiting, and an answer starts the count again', async () => {
-    const four = [noConnection, broken, broken, noConnection]
-    const { fetch, end } = wait(checking, ...four, checking, ...four, ready)
-    await seconds(20)
+  test('a short time without an answer is not mentioned', async () => {
+    const { told, end } = wait(checking, noConnection, broken, ready)
+    await seconds(6)
     expect(await end).toEqual({ state: 'ready', message: null })
-    expect(fetch).toHaveBeenCalledTimes(11)
+    expect(told).toEqual(['checking'])
   })
 
-  test('the fifth failed request in a row ends it', async () => {
-    const { fetch, end } = wait(checking, noConnection)
+  test('after six seconds without an answer it says so, until the server answers again', async () => {
+    const { told } = wait(checking, noConnection, broken, broken, noConnection, noConnection, checking)
+    await seconds(2 + 5.9)
+    expect(told).toEqual(['checking'])
+    await seconds(0.2)
+    expect(told).toEqual(['checking', 'silent'])
+    await seconds(4)
+    expect(told).toEqual(['checking', 'silent', 'checking'])
     await seconds(60)
-    expect(await end).toBeInstanceOf(ApiError)
+    expect(told).toEqual(['checking', 'silent', 'checking'])
+  })
+
+  test('a request that hangs is no answer either', async () => {
+    const { fetch, told } = wait(checking, () => new Promise(() => {}))
+    await seconds(2 + 6.1)
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(told).toEqual(['checking', 'silent'])
+  })
+
+  test('it gives up after 60 seconds without an answer, not before', async () => {
+    const { fetch, end } = wait(checking, noConnection)
+    let ended = false
+    void end.then(() => { ended = true })
+    await seconds(2 + 59)
+    expect(ended).toBe(false)
+    await seconds(2)
+    expect(ended).toBe(true)
     expect((await end as ApiError).message).toBe(NO_ANSWER)
-    expect(fetch).toHaveBeenCalledTimes(6)
+    expect(fetch).toHaveBeenCalledTimes(1 + 31) // every two seconds, from 0 to 60
+  })
+
+  test('each answer starts the 60 seconds again', async () => {
+    const silent = Array<() => Response>(25).fill(broken)
+    const { end } = wait(...silent, checking, ...silent, ready)
+    await seconds(110)
+    expect(await end).toEqual({ state: 'ready', message: null })
+  })
+
+  test('one question about the status waits at most 10 seconds for its answer', async () => {
+    const limit = vi.spyOn(AbortSignal, 'timeout')
+    await wait(ready).end
+    expect(limit.mock.calls).toEqual([[10_000]])
+    limit.mockRestore()
   })
 
   test('a document that the server does not know ends it at once', async () => {
@@ -191,11 +229,12 @@ describe('waiting for a check', () => {
   })
 
   test('nothing is asked any more after the person has left', async () => {
-    const { fetch, left } = wait(checking)
+    const { fetch, left, told } = wait(checking, noConnection)
     await seconds(2)
     left.abort()
     await seconds(60)
     expect(fetch).toHaveBeenCalledTimes(2)
+    expect(told).toEqual(['checking'])
   })
 })
 
