@@ -13,7 +13,7 @@ A part may not change this table alone, because the others are built against it.
 |---|---|
 | Names | Everything on AWS begins with `docqa-dev`. Region `eu-west-2` |
 | Folders in the image | `/app/backend` (working folder) and `/app/frontend/dist`, as in the repository, so no path setting is needed |
-| Command | `uvicorn docqa.api:app --host 0.0.0.0 --port 8000 --no-proxy-headers`, as the main process |
+| Command | `uvicorn docqa.api:app --host 0.0.0.0 --port 8000 --no-proxy-headers --timeout-keep-alive 135`, as the main process. The load balancer keeps idle connections for 130 seconds, so the container must keep them longer |
 | Image | arm64, Python 3.14, not root, tag = full Git commit |
 | Version | The build argument `VERSION` becomes the environment variable `DOCQA_VERSION`. `/health` returns it as `version`, or `null` when it is not set |
 | Health check | `GET /health` gives 200. It calls nothing outside the container |
@@ -75,3 +75,4 @@ The owner runs the first commands from the guide. Then come the tests on AWS fro
 ## Problems we hit
 
 - **The sign-in test printed the AWS account ID in public logs** (before part 1), at every merge to `develop`. The workflow is removed in its own pull request, `fix/account-id-in-logs`, and the deploy workflow will sign in without printing it.
+- **Uvicorn closes an idle connection after 5 seconds** (part 3), and the load balancer keeps it for 130. A visitor would sometimes have got an error for no reason. The agreed command now sets 135.
