@@ -15,6 +15,8 @@ The app deletes the text itself (review/deletion.py). expires_at is for AWS's ow
 One more partition, TO-DELETE, has a record for each run that still has text: part is the run ID, and due the time to
 delete it. It never expires, because AWS would then forget a file that could not be deleted.
 
+The partition CHECKS-PER-DAY has a record for each day: part is the date in UTC, and checks how many have begun.
+
 Findings are compressed and cut into pieces, because one record holds at most 400 KB.
 """
 from __future__ import annotations
@@ -24,7 +26,7 @@ import json
 import logging
 import uuid
 from collections.abc import Callable
-from datetime import datetime
+from datetime import UTC, datetime
 from functools import lru_cache
 from time import sleep
 from typing import TYPE_CHECKING, Any
@@ -43,7 +45,7 @@ from docqa.review.stores import HistoryChanged, file_name, is_run_id
 if TYPE_CHECKING:
     from docqa.workflow import Report
 
-TO_DELETE = "TO-DELETE"
+TO_DELETE, CHECKS_PER_DAY = "TO-DELETE", "CHECKS-PER-DAY"
 MARK_TRIES = 5  # when something else changes the run at the same moment
 PIECE = 300_000  # bytes
 # One transaction holds at most 4 MB and 100 steps. The margin is for what AWS counts and we cannot see.
@@ -165,7 +167,7 @@ class DynamoRunStore:
         return True
 
     def record(self, run_id: str) -> RunRecord | None:
-        if not is_run_id(run_id):  # the table also has a partition that is not a run
+        if not is_run_id(run_id):  # the table also has partitions that are not a run
             return None
         parts = self.parts(run_id)
         if "RUN" not in parts:
@@ -219,6 +221,19 @@ class DynamoRunStore:
             if reasons[:1] == ["ConditionalCheckFailed"] or "TransactionConflict" in reasons:
                 raise HistoryChanged from error
             raise
+
+    def count_check(self, now: datetime, most: int) -> bool:
+        """When only the answer of AWS is lost, the next try adds one more. So it can count too many, never too few."""
+        try:
+            self.client.update_item(
+                TableName=self.table, Key=self.key(CHECKS_PER_DAY, now.astimezone(UTC).date().isoformat()),
+                UpdateExpression="SET expires_at = :expires_at ADD checks :one",
+                ConditionExpression="attribute_not_exists(checks) OR checks < :most",
+                ExpressionAttributeValues=typed({
+                    ":one": 1, ":most": most, ":expires_at": int((now + RUN_KEPT).timestamp())}))
+        except self.client.exceptions.ConditionalCheckFailedException:
+            return False
+        return True
 
     # --- Deleting -------------------------------------------------------------------------
 

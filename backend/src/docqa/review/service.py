@@ -259,8 +259,8 @@ class ReviewService:
     def status(self, run_id: str) -> RunStatus:
         return status_of(self.any_record(run_id), self.now())
 
-    def check_again(self, run_id: str) -> str:
-        """Notes that a failed check begins again, and gives the time that names the new check."""
+    def failed_check(self, run_id: str) -> RunRecord:
+        """The run, if its document may be checked again."""
         record = self.any_record(run_id)
         state = state_of(record, self.now())
         if state == "gone":
@@ -274,9 +274,13 @@ class ReviewService:
                                     "Upload another document.")
         if self.originals.read(run_id) is None:
             raise RunNotFound(run_id)  # the server stopped before the file was saved
+        return record
+
+    def check_again(self, record: RunRecord) -> str:
+        """Notes that a failed check begins again, and gives the time that names the new check."""
         # With its microseconds, so that two checks of one document never have the same name.
         started = self.now().isoformat()
-        if not self.runs.restart(run_id, record.check_started_at, started):
+        if not self.runs.restart(record.run_id, record.check_started_at, started):
             raise ReviewUnavailable(STILL_CHECKING)  # someone else was first
         return started
 

@@ -52,7 +52,7 @@ from pathlib import Path
 from typing import Annotated
 from urllib.parse import quote
 
-from fastapi import BackgroundTasks, Depends, FastAPI, Form, UploadFile
+from fastapi import BackgroundTasks, Depends, FastAPI, Form, Request, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel
 
@@ -65,6 +65,7 @@ from docqa.api_positions import (
     result_for_javascript,
     review_for_javascript,
 )
+from docqa.check_limits import Places, room_for_check
 from docqa.checker import run_check, validate_upload
 from docqa.config import Settings, load_settings
 from docqa.llm_client import LLMClient
@@ -110,11 +111,13 @@ app = FastAPI(
     version="0.1.0",
     responses={422: {"model": ErrorMessage}},
 )
+app.state.places = Places()
 add_access_code(app)
 add_error_handlers(app)
 
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 REVIEW_ERRORS = {404: {"model": ErrorMessage}, 409: {"model": ErrorMessage}, 410: {"model": ErrorMessage}}
+TRY_LATER = {429: {"model": ErrorMessage}}
 MAX_NAME_BYTES = 200  # most file systems allow 255
 
 
@@ -148,6 +151,10 @@ def get_review_service(runs: RunStore = Depends(get_runs),
     return ReviewService(runs, originals, now=lambda: datetime.now(UTC))
 
 
+def get_places(request: Request) -> Places:
+    return request.app.state.places
+
+
 # --- Request and response shapes (they also document the API at /docs) ---------
 
 class RunOpened(BaseModel):
@@ -175,6 +182,14 @@ def upload_name(filename: str | None) -> str:
     return path.stem.encode("utf-8", "replace")[:room].decode("utf-8", "ignore") + path.suffix
 
 
+def run_in_place(places: Places, run_id: str, started: str, settings: Settings, client: LLMClient | None) -> None:
+    """A check that has a place, which others can have again as soon as it ends, in whatever way."""
+    try:
+        run_check(run_id, started, settings, client)
+    finally:
+        places.give_back()
+
+
 # --- Endpoints ------------------------------------------------------------------
 
 @app.get("/health")
@@ -198,7 +213,7 @@ def get_help(settings: Settings = Depends(get_settings)) -> Help:
     return help_page(settings.limits)
 
 
-@app.post("/check", status_code=202, responses={400: {"model": ErrorMessage}})
+@app.post("/check", status_code=202, responses={400: {"model": ErrorMessage}} | TRY_LATER)
 def check(file: UploadFile,
           background: BackgroundTasks,
           document_type: Annotated[DocumentType, Form(
@@ -207,12 +222,14 @@ def check(file: UploadFile,
           settings: Settings = Depends(get_settings),
           client: LLMClient | None = Depends(get_client),
           runs: RunStore = Depends(get_runs),
-          originals: OriginalStore = Depends(get_originals)) -> RunOpened:
+          originals: OriginalStore = Depends(get_originals),
+          places: Places = Depends(get_places)) -> RunOpened:
     """Upload a .docx and choose its type and font. Returns the run ID at once. The check begins after
     that, so ask /runs/{run_id}/status until it is ready.
 
-    A wrong file type, a file that is too large and one that is not a real .docx are refused here,
-    and nothing is saved.
+    A wrong file type, a file that is too large, also once it is unpacked, and one that is not a real .docx are
+    refused here, and nothing is saved. The same goes for a good file when too many documents are being checked, or
+    when the checks of the day are used up. Both limits are only for the app online.
     """
     choices = CheckChoices(document_type=document_type, font=font)
     max_bytes = int(settings.limits.max_file_mb * 1024 * 1024)
@@ -220,10 +237,11 @@ def check(file: UploadFile,
     name = upload_name(file.filename)
     validate_upload(name, data, settings.limits, settings.storage.working())
 
-    run_id, started = str(uuid.uuid4()), utc_now()
-    runs.start(run_id, name, choices, started)  # first, so that no file is ever kept without a run
-    originals.save(run_id, data)
-    background.add_task(run_check, run_id, started, settings, client)
+    with room_for_check(places, runs, settings, datetime.now(UTC)):  # last, so that a wrong file uses up nothing
+        run_id, started = str(uuid.uuid4()), utc_now()
+        runs.start(run_id, name, choices, started)  # first, so that no file is ever kept without a run
+        originals.save(run_id, data)
+        background.add_task(run_in_place, places, run_id, started, settings, client)
     return RunOpened(run_id=run_id)
 
 
@@ -231,7 +249,7 @@ def check(file: UploadFile,
 def open_sample(settings: Settings = Depends(get_settings),
                 originals: OriginalStore = Depends(get_originals)) -> RunOpened:
     """Check the sample document of the tour. It takes no input, and never calls the AI: the AI's
-    answers are saved ones. Each call gives a new document without decisions."""
+    answers are saved ones. So it counts for no limit. Each call gives a new document without decisions."""
     run_id, data = sample.check_sample(settings)
     originals.save(run_id, data)
     return RunOpened(run_id=run_id)
@@ -243,14 +261,18 @@ def status(run_id: str, service: ReviewService = Depends(get_review_service)) ->
     return service.status(run_id)
 
 
-@app.post("/runs/{run_id}/check", status_code=202, responses=REVIEW_ERRORS)
+@app.post("/runs/{run_id}/check", status_code=202, responses=REVIEW_ERRORS | TRY_LATER)
 def check_again(run_id: str, background: BackgroundTasks,
                 settings: Settings = Depends(get_settings),
                 client: LLMClient | None = Depends(get_client),
-                service: ReviewService = Depends(get_review_service)) -> RunOpened:
-    """Check the stored document again, with the same choices. Only after a failed check."""
-    started = service.check_again(run_id)
-    background.add_task(run_check, run_id, started, settings, client)
+                runs: RunStore = Depends(get_runs),
+                service: ReviewService = Depends(get_review_service),
+                places: Places = Depends(get_places)) -> RunOpened:
+    """Check the stored document again, with the same choices. Only after a failed check. It counts like an upload."""
+    record = service.failed_check(run_id)
+    with room_for_check(places, runs, settings, datetime.now(UTC)):
+        started = service.check_again(record)
+        background.add_task(run_in_place, places, run_id, started, settings, client)
     return RunOpened(run_id=run_id)
 
 

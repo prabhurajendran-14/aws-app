@@ -13,7 +13,7 @@ from typing import Literal
 
 import yaml
 from dotenv import dotenv_values, load_dotenv
-from pydantic import BaseModel, SecretStr, model_validator
+from pydantic import BaseModel, Field, SecretStr, model_validator
 
 from docqa.models import HouseStyle
 
@@ -46,6 +46,9 @@ class Limits(BaseModel):
     max_file_mb: float = 10
     max_unpacked_mb: float = 50  # a .docx is a zip file
     max_paragraphs: int = 2000
+    # Online only, for everyone together (check_limits.py).
+    max_checks_at_once: int = Field(default=2, ge=1)
+    max_checks_per_day: int = Field(default=50, ge=1)
 
 
 class Routing(BaseModel):
