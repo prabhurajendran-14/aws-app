@@ -110,5 +110,6 @@ def read_document(docx, name: str) -> Document:
         table_count=len(tables),
         word_count=sum(len(p.text.split()) for p in paragraphs),
         unreadable_font_count=sum(p.is_body and p.has_unreadable_font for p in paragraphs),
+        form_field_count=len(docx.element.body.findall(qn("w:sdt"))),
     )
     return Document(name=name, paragraphs=paragraphs, tables=tables, meta=meta)

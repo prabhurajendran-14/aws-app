@@ -197,7 +197,7 @@ def run_report(conn: sqlite3.Connection, run_id: str) -> dict | None:
         "failed_skills": failed_skills,
         "not_checked": not_checked(run["status"], log.get("table_count"),
                                    log.get("unreadable_font_count") or 0, bool(log.get("choices")),
-                                   failed_skills),
+                                   failed_skills, log.get("form_field_count") or 0),
         "report": report,
         "font_groups": group_font_findings(report),  # the font findings again, grouped for display
         "pending_review": [f for f in findings if f["route"] == "queued" and f["accepted"] is None],

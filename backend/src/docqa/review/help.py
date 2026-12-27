@@ -91,8 +91,9 @@ KNOWN_LIMITS = [
     KnownLimit(
         title="Some parts of a document are not read",
         text="Tables, headers, footers and footnotes are not checked. Text in some Word form fields, "
-             'called content controls, is not read either, and the page shows "Part of the document: not '
-             'shown" in its place.',
+             'called content controls, is not read either. The page shows "Part of the document: not '
+             'shown" in its place, and "Not checked" says how many there are. An automatic table of '
+             'contents can count as a form field too.',
     ),
     KnownLimit(
         title="Headings get fewer checks",

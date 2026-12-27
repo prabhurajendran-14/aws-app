@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from docx import Document
 from docx.oxml import parse_xml
-from word_xml import W, docx_with, paragraph, run, save
+from word_xml import W, block_control, docx_with, paragraph, run, save
 
 from docqa.parser import parse_docx
 from docqa.review.models import ParagraphBlock, Place, PlaceholderBlock, SavedFinding
@@ -25,8 +25,7 @@ def places(text, *findings):
 
 def test_blocks_are_in_document_order():
     table = Document().add_table(rows=2, cols=3)._tbl
-    control = parse_xml(f"<w:sdt {W}><w:sdtContent><w:p>{run('Hidden')}</w:p></w:sdtContent></w:sdt>")
-    data = docx_with(paragraph(run("First")), table, paragraph(), control,
+    data = docx_with(paragraph(run("First")), table, paragraph(), block_control("Hidden"),
                      paragraph(run("Last"), style="Heading1"))
     assert read_blocks(data) == [
         ParagraphBlock(index=0, text="First", heading_level=None),

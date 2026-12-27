@@ -50,6 +50,12 @@ def control(*runs):
     return f'<w:sdt><w:sdtContent>{"".join(runs)}</w:sdtContent></w:sdt>'
 
 
+def block_control(*texts):
+    """A content control around whole paragraphs."""
+    paragraphs = "".join(f"<w:p>{run(text)}</w:p>" for text in texts)
+    return parse_xml(f"<w:sdt {W}><w:sdtContent>{paragraphs}</w:sdtContent></w:sdt>")
+
+
 FIELD_START = ('<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> REF _x </w:instrText></w:r>'
                '<w:r><w:fldChar w:fldCharType="separate"/></w:r>')
 FIELD_END = '<w:r><w:fldChar w:fldCharType="end"/></w:r>'

@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from word_xml import block_control, docx_with, paragraph, run
 
 from docqa.api import app, get_client, get_settings
 from docqa.config import LLMSettings, Settings, Storage
@@ -203,6 +204,21 @@ def test_report_says_what_was_not_checked(api, new_doc, tmp_path, tables, line):
         "Headers, footers and footnotes are not checked.",
         "Headings are not checked for font or spacing.",
     ]
+    assert client.get(f"/runs/{body['run_id']}").json()["not_checked"] == body["not_checked"]
+
+
+@pytest.mark.parametrize("fields, lines", [
+    (0, []),
+    (1, ["1 form field was not checked."]),
+    (2, ["2 form fields were not checked."]),
+])
+def test_report_says_how_many_form_fields_were_not_checked(api, tmp_path, fields, lines):
+    client, scripted = api
+    scripted += [report(), report(), report()]
+    path = tmp_path / "form.docx"
+    path.write_bytes(docx_with(paragraph(run("The fee is due.")), *(block_control("Hidden") for _ in range(fields))))
+    body = upload(client, path).json()
+    assert body["not_checked"][3:] == lines
     assert client.get(f"/runs/{body['run_id']}").json()["not_checked"] == body["not_checked"]
 
 
