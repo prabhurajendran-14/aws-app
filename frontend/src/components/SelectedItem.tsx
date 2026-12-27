@@ -1,11 +1,10 @@
-import type { FormEvent, ReactNode, Ref } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { fontName, fontStyle } from '../lib/fonts'
 import type { Action, CheckState, Decision, FontLook, ReviewFinding } from '../types/api'
 import { ChangeText } from './ChangeText'
 import { Message } from './Message'
+import { NameForm } from './NameForm'
 import { Button } from './ui/button'
-import { Input } from './ui/input'
-import { Label } from './ui/label'
 import { VisibleSpaces } from './VisibleSpaces'
 
 const BUTTONS: { action: Action; name: string; main?: boolean }[] = [
@@ -49,24 +48,6 @@ function Sample({ name, words, look }: { name: string; words: string; look: Font
         <span className="text-sm text-ink-soft">{fontName(look)}</span>
       </dd>
     </div>
-  )
-}
-
-function NameForm({ onName }: { onName: (name: string) => void }) {
-  function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    onName(new FormData(event.currentTarget).get('reviewer') as string)
-  }
-  return (
-    <form onSubmit={save} className="flex flex-col gap-2">
-      <Label htmlFor="reviewer">Your name</Label>
-      <Input
-        id="reviewer" name="reviewer" aria-describedby="reviewer-hint" autoComplete="off" required maxLength={100}
-        pattern=".*\S.*" title="Enter your name."
-      />
-      <p id="reviewer-hint" className="text-sm text-ink-soft">Saved with every change you approve.</p>
-      <Button type="submit">Save name</Button>
-    </form>
   )
 }
 

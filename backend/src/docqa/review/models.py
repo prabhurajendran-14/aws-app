@@ -198,10 +198,13 @@ class DecisionRequest(BaseModel):
         return self
 
 
+SafetyCheckName = Literal["same_words", "same_document", "checklist_again"]
+
+
 class Problem(BaseModel):
     """Why the corrected document cannot be downloaded."""
 
-    check: Literal["same_words", "same_document", "checklist_again"]
+    check: SafetyCheckName
     message: str
     finding_id: int | None = None  # the accepted change that caused it
     paragraph_index: int | None = None
@@ -209,6 +212,20 @@ class Problem(BaseModel):
     end: int | None = None
     original_text: str | None = None  # of the whole paragraph
     new_text: str | None = None
+
+
+class SafetyCheck(BaseModel):
+    check: SafetyCheckName
+    status: Literal["passed", "failed", "not_run"]
+
+
+class Mark(BaseModel):
+    """A place in the shown text that still needs a person, or that a safety check refused."""
+
+    finding_id: int | None  # None: no accepted change explains the problem
+    paragraph_index: int
+    start: int
+    end: int
 
 
 class Result(BaseModel):
@@ -220,3 +237,7 @@ class Result(BaseModel):
     correct_in_word: list[int]
     checks_not_run: dict[str, str]
     not_checked: list[str]
+    safety_checks: list[SafetyCheck]
+    # Read from the corrected copy, or from the original when there is no complete copy.
+    blocks: list[ParagraphBlock | PlaceholderBlock]
+    marks: list[Mark]  # when blocked only what failed, otherwise the undecided and those to correct in Word

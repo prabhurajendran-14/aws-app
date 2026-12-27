@@ -57,6 +57,19 @@ def moved(position: int, edits: Sequence[TextEdit]) -> int:
                           for edit in edits if edit.end <= position)
 
 
+def place_after(start: int, end: int, edits: Sequence[TextEdit]) -> tuple[int, int]:
+    """Where a place in a paragraph is after its edits. An edit across one of its ends belongs to it."""
+    def growth(limit: int, include_insertion: bool) -> int:
+        return sum(len(edit.replacement) - (edit.end - edit.start) for edit in edits
+                   if edit.end <= limit and (include_insertion or edit.start < limit))
+
+    over_start = next((edit for edit in edits if edit.start < start < edit.end), None)
+    over_end = next((edit for edit in edits if edit.start < end < edit.end), None)
+    new_start = (over_start.start if over_start else start) + growth(start, include_insertion=False)
+    new_end = (over_end.start + len(over_end.replacement) if over_end else end) + growth(end, include_insertion=True)
+    return new_start, new_end
+
+
 def unchanged_parts(length: int, edits: Sequence[TextEdit]) -> list[tuple[int, int]]:
     """The stretches of a text of this length that no edit touches."""
     parts, start = [], 0
@@ -200,6 +213,23 @@ def problem(check: str, message: str, index: int, original: str, new: str,
 
 def first_difference(a: str, b: str) -> int:
     return next((i for i, (x, y) in enumerate(zip(a, b, strict=False)) if x != y), min(len(a), len(b)))
+
+
+def changed_words(expected: str, new: str) -> tuple[int, int]:
+    """The words of the new text from the first difference to the last. Where words are only gone, the
+    word beside the gap. Empty when nothing is left."""
+    if expected == new:
+        return 0, 0
+    start = first_difference(expected, new)
+    room = min(len(expected), len(new)) - start
+    end = len(new) - min(first_difference(expected[::-1], new[::-1]), room)
+    while start > 0 and not new[start - 1].isspace():
+        start -= 1
+    while end < len(new) and not new[end].isspace():
+        end += 1
+    if not new[start:end].strip():
+        return 0, 0
+    return start, end
 
 
 def paragraph_texts(data: bytes) -> list[str]:

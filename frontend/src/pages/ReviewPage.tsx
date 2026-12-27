@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { decide, getReport, getReview, previewReplacement, type ApiError } from '../api/client'
 import { AllFixes } from '../components/AllFixes'
 import { Checklist } from '../components/Checklist'
-import { Message } from '../components/Message'
+import { FindingsInText } from '../components/FindingsInText'
+import { Opening } from '../components/Opening'
 import { Paper } from '../components/Paper'
 import { SelectedItem } from '../components/SelectedItem'
-import { UPLOAD_ADDRESS } from '../lib/address'
+import { Button } from '../components/ui/button'
+import { downloadAddress } from '../lib/address'
 import { rememberReviewer, reviewerName } from '../lib/reviewer'
 import type { Action, Report, Review, ReviewFinding } from '../types/api'
 
@@ -26,19 +28,7 @@ export function ReviewPage({ runId }: { runId: string }) {
   }, [runId])
 
   if (opened) return <OpenReview first={opened.review} report={opened.report} />
-  return (
-    <main className="flex flex-col items-start gap-5 px-[clamp(20px,5vw,72px)] py-10">
-      <title>Review - AI Document QA</title>
-      {problem ? (
-        <>
-          <Message>{problem}</Message>
-          <a href={UPLOAD_ADDRESS} className="text-primary underline hover:text-primary-hover">Check another document</a>
-        </>
-      ) : (
-        <p role="status">Opening your document…</p>
-      )}
-    </main>
-  )
+  return <Opening page="Review" waiting="Opening your document…" problem={problem} />
 }
 
 /** The findings in the order of the document. Of two that start together, the longer one first. */
@@ -120,13 +110,16 @@ function OpenReview({ first, report }: { first: Review; report: Report }) {
           </h1>
           <p className="text-[15px]">{TYPES[review.document_type]}, {FONTS[review.font]}</p>
         </div>
-        <div className="flex flex-col gap-1">
-          {findings.length > 0 && (
-            <p aria-live="polite" className="font-medium">
-              {decided < findings.length ? `${decided} of ${findings.length} decided` : 'Everything is decided'}
-            </p>
-          )}
-          {reviewer && <p className="text-[15px]">Reviewing as {reviewer}</p>}
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5">
+          <div className="flex flex-col gap-1">
+            {findings.length > 0 && (
+              <p aria-live="polite" className="font-medium">
+                {decided < findings.length ? `${decided} of ${findings.length} decided` : 'Everything is decided'}
+              </p>
+            )}
+            {reviewer && <p className="text-[15px]">Reviewing as {reviewer}</p>}
+          </div>
+          <Button asChild variant="light"><a href={downloadAddress(review.run_id)}>Go to download</a></Button>
         </div>
       </header>
 
@@ -158,13 +151,17 @@ function OpenReview({ first, report }: { first: Review; report: Report }) {
               {findings.length > 0 && 'Click a highlight or a blue line to see the problem. '}
               <span>This view shows the text, not the exact page layout.</span>
             </p>
-            <Paper
-              blocks={review.blocks} findings={findings} names={names} selectedId={selected?.id} jump={jump}
-              onPick={(id) => {
-                select(findings.find((finding) => finding.id === id)!)
-                focusItem()
-              }}
-            />
+            <Paper blocks={review.blocks} jump={jump}>
+              {(block) => (
+                <FindingsInText
+                  block={block} findings={findings} names={names} selectedId={selected?.id}
+                  onPick={(id) => {
+                    select(findings.find((finding) => finding.id === id)!)
+                    focusItem()
+                  }}
+                />
+              )}
+            </Paper>
           </div>
         </main>
         {selected && (

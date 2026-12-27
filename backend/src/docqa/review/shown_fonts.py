@@ -1,9 +1,13 @@
 """The font and size of the text, for drawing the document as it stands now."""
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from docqa.fonts import FontReader
-from docqa.review.models import FontFix, FontLook, FontPiece
+from docqa.review.models import FontFix, FontLook, FontPiece, ParagraphBlock, PlaceholderBlock
+from docqa.review.places import blocks_of
 from docqa.review.word_text import visible_runs
+from docqa.word_file import open_word
 
 
 def look_of(r, p, fonts: FontReader) -> FontLook:
@@ -30,6 +34,20 @@ def font_pieces(p, fonts: FontReader, accepted: FontFix | None = None) -> list[F
         else:
             pieces.append(FontPiece(start=start, end=end, font=look.font, size=look.size))
     return pieces
+
+
+def with_fonts(blocks: Sequence[ParagraphBlock | PlaceholderBlock], paragraphs: Sequence, fonts: FontReader,
+               accepted: Sequence[FontFix] = ()) -> list[ParagraphBlock | PlaceholderBlock]:
+    fixes = {fix.paragraph_index: fix for fix in accepted}
+    return [block.model_copy(update={"fonts": font_pieces(paragraphs[block.index], fonts, fixes.get(block.index))})
+            if isinstance(block, ParagraphBlock) else block for block in blocks]
+
+
+def read_shown(data: bytes) -> list[ParagraphBlock | PlaceholderBlock]:
+    """The text and fonts of a Word file, as they are in that file."""
+    with open_word(data) as document:
+        return with_fonts(blocks_of(document), [paragraph._p for paragraph in document.paragraphs],
+                          FontReader(document))
 
 
 def look_before(p, fonts: FontReader, fix: FontFix) -> FontLook:

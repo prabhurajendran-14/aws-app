@@ -1,27 +1,27 @@
 # AI Document QA Workflow on AWS
 
-A proof of concept based on the [AI Document QA Workflow](https://github.com/prabhurajendran-14/ai-document-qa-workflow). The aim is to run it as a web application on AWS. Today this repository holds the backend and a tested sign-in from GitHub to AWS. Nothing is hosted yet.
+A proof of concept based on the [AI Document QA Workflow](https://github.com/prabhurajendran-14/ai-document-qa-workflow). The aim is to run it as a web application on AWS. Today this repository holds the backend, the web page and a tested sign-in from GitHub to AWS. Nothing is hosted yet.
 
-> **Do not put this app online yet.** It keeps every uploaded document, in `backend/uploads`, and quotes from it in its database. Nothing deletes them automatically. Deleting documents after about 24 hours, and a Delete now button, come in the next pull request.
+> **Do not put this app online yet.** It keeps every uploaded document, in `backend/uploads`, and quotes from it in its database. Nothing deletes them automatically. Deleting documents after about 24 hours, a Delete now button and an access code are not built yet.
 
 ## Purpose
 
 Checking a Word document by hand before it goes out is slow, and small problems are easy to miss. This application checks fonts, headings, numbering, leftover markup, placeholders, defined terms, cross-references and party names, then shows a report. Uncertain findings go to a person to accept or reject.
 
-Those checks were built and evaluated in the original project. This repository adds two more, for non-breaking spaces and for spacing. The user picks a document type and a font before each check through the API.
+Those checks were built and evaluated in the original project. This repository adds two more, for non-breaking spaces and for spacing. The user picks a document type and a font before each check, on the web page or through the API.
 
 ## Status
 
 | Area | State |
 |---|---|
 | Backend: checks, API and Streamlit review app | In `backend/`, runs locally |
-| Document type and font choices | Done, in the API only |
-| Non-breaking space and spacing checks | Done, in the API only |
-| Accepting fixes, typed replacements, undo and the corrected `.docx` | Done, in the API only |
-| Font and size as a fix | Done, in the API only |
+| Document type and font choices | Done, in the API and the web page |
+| Non-breaking space and spacing checks | Done, in the API and the web page |
+| Accepting fixes, typed replacements, undo and the corrected `.docx` | Done, in the API and the web page |
+| Font and size as a fix | Done, in the API and the web page |
 | GitHub to AWS sign-in (OIDC) | Done, tested |
 | Architecture | Approved: ECS Fargate. Not built yet |
-| React front end | Not started |
+| React web page: upload, review and download | In `frontend/`, runs locally. Without access code, deletion or sample document |
 | Docker images | Not started |
 | Terraform | Not started |
 | Pull request and deploy pipelines | Not started |
@@ -33,11 +33,12 @@ Update this table in the pull request that changes it.
 | Part | Technology |
 |---|---|
 | Backend | Python 3.11 or newer, FastAPI, LangGraph, Pydantic |
+| Web page | React, TypeScript, Vite, Tailwind, shadcn/ui |
 | Word files | python-docx |
 | LLM | Claude, through the Anthropic API |
 | Review app | Streamlit |
 | Storage | SQLite and a JSON log, on the local disk |
-| Tests | pytest and ruff |
+| Tests | pytest and ruff, Vitest and oxlint |
 
 ## Repository layout
 
@@ -50,16 +51,18 @@ Update this table in the pull request that changes it.
 | `backend/prompts/` | Versioned prompts for the AI checks |
 | `backend/data/`, `backend/eval/` | Made-up sample documents, the evaluation and its saved results |
 | `backend/scripts/` | Command-line tools |
+| `frontend/src/` | The web page: `pages/`, `components/`, `api/`, `types/` and `lib/` |
 | `docs/architecture/` | Hosting options and their comparison |
 | `docs/decisions/` | Why we chose what we chose |
 | `docs/deployment/` | The AWS setup so far, and what is still to decide |
+| `docs/design/screens/` | The approved screens |
 | `docs/specs/` | What each feature must do |
 | `docs/plans/` | The steps to build each feature |
 | `.github/` | The sign-in test workflow and the pull request template |
 
 ## Quick start
 
-You need Python 3.11 or newer and [uv](https://docs.astral.sh/uv/). Run everything from `backend/`.
+You need Python 3.11 or newer, [uv](https://docs.astral.sh/uv/) and, for the web page, [Node.js](https://nodejs.org/) 26, the version it was tested with. Unless it says otherwise, run everything from `backend/`.
 
 ### Install
 
@@ -77,12 +80,31 @@ ruff check .
 pytest -q
 ```
 
-The tests use a fake LLM, so they need no API key and cost nothing.
+The tests use a fake LLM, so they need no API key and cost nothing. For the web page, from `frontend/`:
+
+```bash
+npm ci
+npm run lint
+npm test
+npm run build
+```
+
+### Run the web page
+
+Build it once, from `frontend/`, with `npm ci` and `npm run build`. Then, from `backend/`:
+
+```bash
+uvicorn docqa.api:app
+```
+
+Open <http://127.0.0.1:8000>. FastAPI serves the page and the API. If you build the page for the first time while FastAPI is running, restart FastAPI. If the built page is not in `frontend/dist`, put its folder in `DOCQA_FRONTEND_DIR`.
+
+To change the page and see it at once, run `npm run dev` in `frontend/` as well and open <http://localhost:5173>.
 
 ### Run the API
 
 ```bash
-uvicorn docqa.api:app --reload
+uvicorn docqa.api:app --reload --reload-dir src
 ```
 
 Open <http://127.0.0.1:8000/docs> and use `POST /check` to upload a `.docx`. Two choices are required:
@@ -100,7 +122,7 @@ Then review the document with the `run_id` from the answer:
 | `POST /runs/{run_id}/preview` | The final text of a typed replacement, before it is saved |
 | `POST /runs/{run_id}/decisions` | Accept, reject, replace, mark or undo one or more findings |
 | `GET /runs/{run_id}/history` | Every decision, with the reviewer's name and the time |
-| `GET /runs/{run_id}/result` | Ready, Draft or Blocked, and what is left to do |
+| `GET /runs/{run_id}/result` | Ready, Draft or Blocked, the corrected text, the safety checks and what is left to do |
 | `GET /runs/{run_id}/corrected` | The corrected `.docx` |
 
 - To accept or undo everything, send all the finding IDs in one request.

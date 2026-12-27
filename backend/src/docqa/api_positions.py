@@ -56,4 +56,10 @@ def result_for_javascript(result: Result) -> Result:
             return problem
         return problem.model_copy(update={"start": to_javascript(problem.original_text, problem.start),
                                           "end": to_javascript(problem.original_text, problem.end)})
-    return result.model_copy(update={"problems": [convert(problem) for problem in result.problems]})
+
+    texts = {block.index: block.text for block in result.blocks if isinstance(block, ParagraphBlock)}
+    marks = [mark.model_copy(update={key: to_javascript(texts[mark.paragraph_index], getattr(mark, key))
+                                     for key in ("start", "end")}) for mark in result.marks]
+    return result.model_copy(update={
+        "problems": [convert(problem) for problem in result.problems], "marks": marks,
+        "blocks": [block_for_javascript(block) for block in result.blocks]})

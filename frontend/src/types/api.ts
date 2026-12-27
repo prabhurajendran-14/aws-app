@@ -102,3 +102,34 @@ export type Report = {
   not_checked: string[] // one sentence each
   font_groups: { findings: { id: number }[] }[] // findings with the same wrong font
 }
+
+type SafetyCheckName = 'same_words' | 'same_document' | 'checklist_again'
+
+/** Why the corrected document cannot be downloaded. */
+export type Problem = {
+  check: SafetyCheckName
+  message: string
+  finding_id: number | null // the accepted change that caused it
+  paragraph_index: number | null
+  start: number | null // in original_text
+  end: number | null
+  original_text: string | null // of the whole paragraph
+  new_text: string | null
+}
+
+export type SafetyCheck = { check: SafetyCheckName; status: 'passed' | 'failed' | 'not_run' }
+
+/** A place in the text of the result. */
+export type Mark = { finding_id: number | null; paragraph_index: number; start: number; end: number }
+
+export type Result = {
+  result: 'ready' | 'draft' | 'blocked'
+  problems: Problem[]
+  undecided: number[]
+  correct_in_word: number[]
+  checks_not_run: Record<string, string>
+  not_checked: string[]
+  safety_checks: SafetyCheck[]
+  blocks: Block[] // the corrected copy, or the original when there is no complete copy
+  marks: Mark[]
+}

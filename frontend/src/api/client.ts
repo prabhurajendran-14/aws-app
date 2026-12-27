@@ -1,5 +1,5 @@
 /** Every call to the API. No other file uses fetch or knows an API address. */
-import type { DecisionRequest, DocumentType, FontChoice, Report, Review } from '../types/api'
+import type { DecisionRequest, DocumentType, FontChoice, Report, Result, Review } from '../types/api'
 
 const NO_ANSWER = 'The server did not answer. Check that it is running, then try again.'
 const TOO_LONG = 'This is taking too long. Try again later.'
@@ -73,4 +73,14 @@ export async function previewReplacement(runId: string, findingId: number, text:
   const body = { finding_id: findingId, text }
   const answer = await request<{ final_text: string }>(`${run(runId)}/preview`, LIMIT, sending(body))
   return answer.final_text
+}
+
+/** Makes the corrected copy and checks it. */
+export function getResult(runId: string): Promise<Result> {
+  return request(`${run(runId)}/result`, LIMIT)
+}
+
+/** The address of the corrected Word file, for a link. The browser saves it. */
+export function correctedUrl(runId: string): string {
+  return `${run(runId)}/corrected`
 }

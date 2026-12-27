@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task, in one session without subagents. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 Spec: [../specs/smart-checklist.md](../specs/smart-checklist.md), sections 1, 5, 6, 9 and 10. Screens: [../design/screens/](../design/screens/README.md).
-Status: Tasks 1 to 3 are built and approved, 26 December 2026. Task 4 follows.
+Status: Tasks 1 to 3 are approved. Task 4 is built, 27 December 2026, and waits for the owner.
 
 **Goal:** a person can upload a Word document, review every finding and download the corrected copy, in a React page.
 
@@ -226,18 +226,18 @@ Inputs the request implies but does not mention. Each has a test in the task sho
 **Files:** modify `backend/src/docqa/review/models.py`, `service.py`, `api_positions.py`, `api.py` and tests; create `backend/src/docqa/api_frontend.py`, `backend/tests/test_frontend.py`, `DownloadPage`, `docs/decisions/0007-page-addresses-after-the-hash.md`; update `README.md` and `docs/decisions/README.md`.
 **Produces, backend:** `Result` gains `blocks` (as in `Review`, read from the corrected copy), `marks: list[Mark]` with `finding_id`, `paragraph_index`, `start` and `end` in that text, and `safety_checks` with `check` and `status` (`passed`, `failed`, `not_run`). `serve_frontend(app: FastAPI, folder: Path) -> None`, called on the last line of `api.py`.
 
-- [ ] **1. Backend tests, then code, for the corrected text.** `blocks` are read from the copy that `service.build` already makes, so nothing is built twice. If that copy could not be made, they are the original's. `marks` has the undecided findings and those to correct in Word, or only the failed place when blocked, moved by the accepted changes before them in the paragraph. Tests: a longer typed replacement in front, two in one paragraph, an emoji, Blocked.
-- [ ] **2. Backend tests, then code, for `safety_checks`:** all passed; "Same words" failed and "Checklist again" not run; a file that cannot be built.
-- [ ] **3. Test, then write `DownloadPage`** as in the three Download screens:
+- [x] **1. Backend tests, then code, for the corrected text.** `blocks` are read from the copy that `service.build` already makes, so nothing is built twice. If that copy could not be made, they are the original's. `marks` has the undecided findings and those to correct in Word, or only the words that failed when blocked, moved by the accepted changes before them in the paragraph. Tests: a longer typed replacement in front, two in one paragraph, an emoji, Blocked.
+- [x] **2. Backend tests, then code, for `safety_checks`:** all passed; "Same words" failed and "Checklist again" not run; a file that cannot be built.
+- [x] **3. Test, then write `DownloadPage`** as in the three Download screens:
   - **Ready:** "Download Word file", the numbers of fixes and text changes, "Correct these in Word"
   - **Draft:** "Download draft", what is still to decide, and the checks that did not run
   - **Blocked:** no download. "What went wrong" with the message and, when given, the original and the new text. "Undo this fix and check again" when that finding offers "undo"
   - all three: the corrected text, the safety checks and the `not_checked` sentences. The Review page gets "Go to download"
   - the footer about deletion is left out
-- [ ] **4. Test, then write `serve_frontend`:** `/` gives the built page, while `/health`, `/docs` and an unknown run still answer as before. Without a built page the API works as today. The folder is `frontend/dist`, or `DOCQA_FRONTEND_DIR` when set, which the Docker image will need.
-- [ ] **5. Update the documents:** the status table and the repository layout in `README.md`, and decision 0007 on the page addresses.
-- [ ] **6. Go through all three pages with only the keyboard**, and with the longest sample. Write down anything slow or awkward.
-- [ ] **7. Run the checks in both folders and commit:** `feat: download the corrected document and serve the page from FastAPI`
+- [x] **4. Test, then write `serve_frontend`:** `/` gives the built page, while `/health`, `/docs` and an unknown run still answer as before. Without a built page the API works as today. The folder is `frontend/dist`, or `DOCQA_FRONTEND_DIR` when set, which the Docker image will need.
+- [x] **5. Update the documents:** the status table and the repository layout in `README.md`, and decision 0007 on the page addresses.
+- [x] **6. Go through all three pages with only the keyboard**, and with the longest sample. Write down anything slow or awkward.
+- [x] **7. Run the checks in both folders and commit:** `feat: download the corrected document and serve the page from FastAPI`
 
 ---
 
@@ -251,6 +251,10 @@ Inputs the request implies but does not mention. Each has a test in the task sho
 **The app must not go online after this plan.** There is no access code, and uploaded files are never deleted.
 
 ## Problems we hit
+
+- **The first Blocked page marked the wrong place.** It marked the accepted fix, while the word that had changed was further on in the paragraph. The API now compares the copy with what the accepted changes should give, and marks the words that differ.
+- **The Download page with 1,200 findings** takes 2.4 to 5.5 seconds, longest when nothing is accepted yet. The page draws in under 0.3. The rest is the server, which prepares the review and builds and checks the copy at the same moment.
+- **Awkward with only the keyboard:** in a long document, "Go to download" is one Tab from the top, but the panel with the decisions comes after every highlight. Shift+Tab from the end of the page is the short way, and choosing a check in the checklist moves the focus to the panel.
 
 - **"Accept all" with 1,200 fixes** (400 paragraphs, each with a wrong font and two wrong spaces) takes about 2.5 to 3 seconds in the browser: 2 or more on the server, which tries every fix alone and then together, and 0.1 to 0.4 on the page. On a busy computer it took up to 8.
 - Drawing the real fonts did not make that slower: 2.1 to 2.3 seconds, against 2.1 to 2.6 just before. The server needs up to 0.2 seconds more, which is less than the difference between two runs.

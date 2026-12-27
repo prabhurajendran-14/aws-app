@@ -1,6 +1,6 @@
 /** Stands in for the API in tests. Each address gets one answer, or a promise of one. */
 import { vi } from 'vitest'
-import type { CheckState, Report, Review, ReviewFinding } from './types/api'
+import type { CheckState, Report, Result, Review, ReviewFinding } from './types/api'
 
 export function apiAnswers(answers: Record<string, () => Response | Promise<Response>>) {
   const fetch = vi.fn<typeof globalThis.fetch>(async (address) => {
@@ -17,7 +17,8 @@ export function madeUpFinding(parts: Partial<ReviewFinding> = {}): ReviewFinding
   return {
     id: 1, skill: 'spacing', severity: 'low', quote: 'Paid. Next', issue: 'One space after a sentence.',
     suggested_fix: 'Use two spaces.', uncertain: false, paragraph_index: 0, start: 5, end: 6, exact: true,
-    highlight_start: 0, highlight_end: 10, kind: 'fix', after: 'Paid.  Next', font_before: null, font_after: null, changes: [], reason: null,
+    highlight_start: 0, highlight_end: 10, kind: 'fix', after: 'Paid.  Next', font_before: null, font_after: null,
+    changes: [], reason: null,
     actions: ['accept', 'reject'], conflicts_with: [], decision: null, ...parts,
   }
 }
@@ -30,6 +31,17 @@ export function madeUpReview(parts: Partial<Review> = {}): Review {
   return {
     run_id: 'run-1', document: 'letter.docx', document_type: 'us', font: 'times_new_roman_12',
     checks: [], blocks: [], findings: [], ...parts,
+  }
+}
+
+export function madeUpResult(parts: Partial<Result> = {}): Result {
+  return {
+    result: 'ready', problems: [], undecided: [], correct_in_word: [], checks_not_run: {}, not_checked: [],
+    safety_checks: [
+      { check: 'same_words', status: 'passed' }, { check: 'same_document', status: 'passed' },
+      { check: 'checklist_again', status: 'passed' },
+    ],
+    blocks: [], marks: [], ...parts,
   }
 }
 

@@ -21,6 +21,8 @@ Reviewing a checked document:
     GET  /runs/{run_id}/result      ready, draft or blocked, and what is left to do
     GET  /runs/{run_id}/corrected   the corrected .docx
 
+GET / gives the React page, once it has been built with `npm run build`.
+
 Every position counts characters the way JavaScript does, so text.slice(start, end) works.
 """
 from __future__ import annotations
@@ -42,6 +44,7 @@ from pydantic import BaseModel, Field
 
 from docqa import storage, tracing
 from docqa.api_errors import ErrorMessage, add_error_handlers, blocked_download
+from docqa.api_frontend import frontend_folder, serve_frontend
 from docqa.api_positions import (
     finding_for_javascript,
     report_for_javascript,
@@ -265,3 +268,6 @@ def corrected(run_id: str, service: ReviewService = Depends(get_review_service))
     name = f"{Path(service.document_name(run_id)).stem} (corrected).docx"
     return Response(data, media_type=DOCX, headers={
         "Content-Disposition": f"attachment; filename=\"corrected.docx\"; filename*=UTF-8''{quote(name, safe='')}"})
+
+
+serve_frontend(app, frontend_folder())  # must stay last
