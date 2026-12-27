@@ -20,7 +20,9 @@ export const ACTIONS: { title: string; entries: Entry[] }[] = [
     { term: 'Your name', text: 'It is saved with every decision and shown in the change report. It is remembered in this browser. It is not written in the Word file. Your own documents always need it.' },
     { term: 'Document type', text: 'It sets the spaces after a sentence: two for a US document, one for a European, financial or marketing document.' },
     { term: 'Body font', text: 'Body text in any other font or size is reported.' },
-    { term: 'Check document', text: 'It uploads the document and checks it. Your original file is never changed.' },
+    { term: 'Check document', text: 'It uploads the document and opens its Review page, which waits for the check. Your original file is never changed.' },
+    { term: 'Copy link', text: 'It copies the address of the Review page while the document is being checked. Anyone who has it can open the document.' },
+    { term: 'Check again', text: 'It is there only when a check stopped before it was finished. The document is checked again with the same choices, without an upload.' },
     { term: 'Save name', text: 'It is shown on the Review page when someone opens a link without having given a name. The decision buttons appear after that.' },
   ] },
   { title: 'Choosing an item', entries: [
@@ -72,7 +74,7 @@ export const SAFETY_HELP = {
 
 /** What the page can say, and what to do. The words are the first ones of the message. */
 export const MESSAGES: { title: string; entries: Entry[] }[] = [
-  { title: 'When you upload', entries: [
+  { title: 'When you upload, and during the check', entries: [
     { term: 'Choose a Word document to upload.', text: 'No file has been chosen yet.' },
     { term: 'Enter your name.', text: 'The field for your name is empty. If a choice is missing, your browser says so in its own words.' },
     { term: 'Choose a type and font to see the difference', text: 'The example beside the form follows your choices. It is made up and is not your document.' },
@@ -82,15 +84,20 @@ export const MESSAGES: { title: string; entries: Entry[] }[] = [
     { term: 'This document has too much text for this app.', text: 'The result is too large to save. Split the document and check each part.' },
     { term: 'This is not a valid .docx file.', text: 'The file has the right ending but is something else. Save it again from Word.' },
     { term: 'The .docx file could not be read.', text: 'The file may be damaged. Open it in Word, save it under a new name and try again.' },
-    { term: 'Checking your document… Keep this page open.', text: 'The check is running. If you close the page, you lose the link to the document.' },
+    { term: 'Uploading your document… Keep this page open.', text: 'The file is being sent. The Review page opens as soon as it has arrived.' },
+    { term: 'Checking your document', text: 'The check is running, and the document opens by itself when it is ready. The moving bar does not say how far it is. You can close the page. Keep its link, and open it later to come back.' },
+    { term: 'The check stopped before it was finished.', text: 'The server stopped or something went wrong. Press Check again. You do not have to upload the document again.' },
+    { term: 'This document is still being checked.', text: 'Open its Review page, which waits until the check has finished.' },
   ] },
   { title: 'When something does not answer', entries: [
-    { term: 'The server did not answer.', text: 'The app is not running or cannot be reached. Try again. Your saved decisions are safe.' },
+    { term: 'Trying to reach the server again…', text: 'There has been no answer for a few seconds. The page keeps asking for a minute, so you can wait.' },
+    { term: 'The server did not answer.', text: 'The app is not running or cannot be reached. Try again. While a document is being opened, the button Try again goes on waiting for it. Your saved decisions are safe.' },
     { term: 'This is taking too long.', text: 'The page has stopped waiting. Try again later.' },
     { term: 'Something went wrong on the server.', text: 'Try again. If it stays, tell the person who runs the app what you did.' },
     { term: 'Run not found.', text: 'The address is wrong, or the document is no longer there. Upload it again.' },
     { term: 'This document cannot be reviewed', text: 'The file was refused, or was checked with an older version of the app. Upload it again.' },
     { term: 'The request could not be read, or a value is missing or not valid', text: 'Refresh the page and try again.' },
+    { term: 'The link could not be copied.', text: 'Your browser does not allow it. Copy the address at the top of the browser instead.' },
     { term: 'Opening your document…, Making the new copy…, Making the report…, Saving…', text: 'Wait a moment. The buttons are off until it is done.' },
   ] },
   { title: 'When a decision is not saved', entries: [

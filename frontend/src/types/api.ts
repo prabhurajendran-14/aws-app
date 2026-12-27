@@ -3,6 +3,12 @@
 export type DocumentType = 'us' | 'european'
 export type FontChoice = 'arial_10' | 'times_new_roman_12' | 'calibri_11'
 
+/** What has become of the check of a document. */
+export type RunStatus = {
+  state: 'checking' | 'ready' | 'failed' | 'refused'
+  message: string | null // for failed and refused
+}
+
 /** null: the document does not say, or it could not be read. */
 export type FontLook = {
   font: string | null // from the document, so it can hold anything: draw it with lib/fonts only

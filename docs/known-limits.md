@@ -127,12 +127,12 @@ Nothing is deleted automatically yet, so use made-up documents only. Text for th
 - **Why:** the owner decided to build deletion together with the storage on AWS.
 - **Next:** automatic deletion after about 24 hours, before the app goes online.
 
-### Keep the page open during a check
+### A check can be lost
 
-If you close the page while a document is being checked, you lose the link to it and must upload it again. The page stops waiting after 10 minutes.
+If the server stops during a check, the page says so after at most 10 minutes. Press Check again. You do not have to upload the document again.
 
-- **Why:** † the answer comes only when the check is finished, which is the simplest way on one computer.
-- **Next:** start the check, then ask whether it is ready. This comes with the AWS work.
+- **Why:** the check runs in the background of the same server, without a queue, which is the simplest way for one container ([Option 2](architecture/02-ecs-fargate.md)). A normal stop waits for a running check. After a crash nobody can report the loss, so a check without a result counts as lost ten minutes after it started (both tested). AI requests that were already made are paid for again.
+- **Next:** † a queue that gives a lost check to another worker, if checks are lost often.
 
 ### The sample's AI results are saved ones
 

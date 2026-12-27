@@ -1,11 +1,14 @@
 """Shared test helpers. pytest loads conftest.py automatically."""
 import boto3
 import pytest
+from api_setup import LLM, Api
 from docx import Document
 from docx.shared import Pt
 from moto import mock_aws
 
+from docqa.api import app, get_client, get_settings
 from docqa.config import Storage
+from docqa.llm_client import FakeBackend, LLMClient
 from docqa.parser import parse_docx
 
 BUCKET, TABLE = "docqa-test-files", "docqa-test-runs"
@@ -42,6 +45,16 @@ def storage_settings(request, tmp_path):
             KeySchema=[{"AttributeName": "run_id", "KeyType": "HASH"}, {"AttributeName": "part", "KeyType": "RANGE"}],
             AttributeDefinitions=[{"AttributeName": name, "AttributeType": "S"} for name in ("run_id", "part")])
         yield Storage(**folders, kind="aws", bucket=BUCKET, table=TABLE)
+
+
+@pytest.fixture
+def api(tmp_path, storage_settings):
+    made = Api(tmp_path, storage_settings)
+    app.dependency_overrides[get_settings] = lambda: made.settings
+    app.dependency_overrides[get_client] = lambda: LLMClient(
+        backend=FakeBackend(made.replies), settings=LLM, sleep=lambda s: None)
+    yield made
+    app.dependency_overrides.clear()
 
 
 @pytest.fixture

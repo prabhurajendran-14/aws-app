@@ -1,10 +1,17 @@
 /** Every call to the API. No other file uses fetch or knows an API address. */
-import type { DecisionRequest, DocumentType, FontChoice, Help, Report, Result, Review } from '../types/api'
+import type {
+  DecisionRequest, DocumentType, FontChoice, Help, Report, Result, Review, RunStatus,
+} from '../types/api'
 
 const NO_ANSWER = 'The server did not answer. Check that it is running, then try again.'
 const TOO_LONG = 'This is taking too long. Try again later.'
-const CHECK_LIMIT = 10 * 60_000 // milliseconds
+const UPLOAD_LIMIT = 2 * 60_000 // milliseconds
 const LIMIT = 30_000
+// While waiting for a check
+const ASK_EVERY = 2_000
+const STATUS_LIMIT = 10_000 // for one answer
+const SILENT_NOTICE = 6_000 // without any answer
+const SILENT_LIMIT = 60_000
 
 /** A failed call. The message is safe to show to the user. */
 export class ApiError extends Error {
@@ -18,6 +25,11 @@ export class ApiError extends Error {
   }
 }
 
+/** The server did answer, and asking again would not change it. */
+export function isClearNo({ status }: ApiError): boolean {
+  return status >= 400 && status < 500
+}
+
 async function request<Answer>(address: string, limit: number, options: RequestInit = {}): Promise<Answer> {
   let response: Response
   let body
@@ -28,26 +40,18 @@ async function request<Answer>(address: string, limit: number, options: RequestI
     const late = error instanceof DOMException && error.name === 'TimeoutError'
     throw new ApiError(late ? TOO_LONG : NO_ANSWER, 0, [], error)
   }
-  if (!response.ok) {
-    // A refused upload has its message in "error", everything else in "detail".
-    throw new ApiError(body.error ?? body.detail ?? NO_ANSWER, response.status, body.finding_ids)
-  }
+  if (!response.ok) throw new ApiError(body.detail ?? NO_ANSWER, response.status, body.finding_ids)
   return body
 }
 
-/**
- * Checks a document and gives its run ID when the check is finished.
- *
- * Today /check answers only then. When it answers at once, as planned for AWS, this function
- * asks "is it ready?" until it is. The pages do not change.
- */
+/** Uploads a document and gives its run ID. The check begins after that: whenReady waits for it. */
 export async function checkDocument(file: File, documentType: DocumentType, font: FontChoice): Promise<string> {
   const body = new FormData()
   body.set('file', file)
   body.set('document_type', documentType)
   body.set('font', font)
-  const report = await request<{ run_id: string }>('/check', CHECK_LIMIT, { method: 'POST', body })
-  return report.run_id
+  const answer = await request<{ run_id: string }>('/check', UPLOAD_LIMIT, { method: 'POST', body })
+  return answer.run_id
 }
 
 /** The parts of the Help page that depend on the checks and the settings. */
@@ -65,6 +69,50 @@ const run = (runId: string) => `/runs/${encodeURIComponent(runId)}`
 const sending = (body: object): RequestInit => ({
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
 })
+
+/**
+ * Asks every two seconds until the check of a document has ended, and gives how.
+ *
+ * onNews hears "checking" with every answer that says so, and "silent" once when there has been no answer
+ * for six seconds. A new version of the app may just be starting, so only a minute without an answer is an
+ * error. A clear no is one at once. Ends with an error as well when the person has left.
+ */
+export async function whenReady(
+  runId: string, left: AbortSignal, onNews: (now: 'checking' | 'silent') => void,
+): Promise<RunStatus> {
+  let silence: { since: number; notice: ReturnType<typeof setTimeout> } | undefined
+  function answered() {
+    clearTimeout(silence?.notice)
+    silence = undefined
+  }
+  left.addEventListener('abort', answered)
+  try {
+    while (true) {
+      silence ??= { since: performance.now(), notice: setTimeout(() => onNews('silent'), SILENT_NOTICE) }
+      try {
+        const status = await request<RunStatus>(`${run(runId)}/status`, STATUS_LIMIT)
+        left.throwIfAborted()
+        answered()
+        if (status.state !== 'checking') return status
+        onNews('checking')
+      } catch (error) {
+        left.throwIfAborted()
+        if (isClearNo(error as ApiError)) throw error
+        if (silence && performance.now() - silence.since >= SILENT_LIMIT) throw error
+      }
+      await new Promise((resolve) => setTimeout(resolve, ASK_EVERY))
+      left.throwIfAborted()
+    }
+  } finally {
+    answered()
+    left.removeEventListener('abort', answered)
+  }
+}
+
+/** Begins a failed check again, with the document that the server still has. */
+export async function checkAgain(runId: string): Promise<void> {
+  await request(`${run(runId)}/check`, LIMIT, { method: 'POST' })
+}
 
 export function getReview(runId: string): Promise<Review> {
   return request(`${run(runId)}/review`, LIMIT)

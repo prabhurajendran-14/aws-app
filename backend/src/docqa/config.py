@@ -6,6 +6,7 @@ change them without editing code, and every run can log exactly what it used.
 from __future__ import annotations
 
 import os
+import tempfile
 from pathlib import Path
 from typing import Literal
 
@@ -82,6 +83,12 @@ class Storage(BaseModel):
     def uploads(self) -> Path:
         """The original files, next to the database that refers to them."""
         return self.database().parent / "uploads"
+
+    def working(self) -> Path:
+        """Where a document lies as a file while it is being checked. Online in the container's temporary folder."""
+        if self.kind == "aws":
+            return Path(tempfile.gettempdir()) / "docqa-checking"
+        return self.database().parent / "checking"
 
 
 # Environment variables that replace a value of Storage, e.g. to point tests at another database.

@@ -182,9 +182,9 @@ KNOWN_LIMITS = [
              "goes to the AI provider, which may keep it for a limited time.",
     ),
     KnownLimit(
-        title="Keep the page open during a check",
-        text="If you close the page while a document is being checked, you lose the link to it and must "
-             "upload it again. The page stops waiting after 10 minutes.",
+        title="A check can be lost",
+        text="If the server stops during a check, the page says so after at most 10 minutes. "
+             "Press Check again. You do not have to upload the document again.",
     ),
     KnownLimit(
         title="The sample's AI results are saved ones",

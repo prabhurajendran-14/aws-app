@@ -9,7 +9,8 @@ Four tables:
   history   every decision and undo in a run, in order. The table reviews follows from it
 
 A run's status in the runs table is the live one: checking until its result is saved,
-then for example needs_review, and final when the last queued finding is decided.
+then for example needs_review, and final when the last queued finding is decided. It is
+failed when the check stopped with an error.
 The RunLog JSON records the run as it was when the check finished. Until then the
 column data holds only the choices.
 """
@@ -154,6 +155,21 @@ def finish_run(conn: sqlite3.Connection, run_id: str, started: str, log: RunLog,
                        :end_position, :replacement)""",
             [{"run_id": run_id, **finding.model_dump(exclude={"id"})} for finding in stored_findings(report)])
     return True
+
+
+def fail_run(conn: sqlite3.Connection, run_id: str, started: str) -> None:
+    with conn:
+        conn.execute("UPDATE runs SET status = 'failed' "
+                     "WHERE run_id = ? AND status = 'checking' AND check_started_at = ?", (run_id, started))
+
+
+def restart_run(conn: sqlite3.Connection, run_id: str, last_start: str, now: str) -> bool:
+    with conn:
+        updated = conn.execute(
+            "UPDATE runs SET status = 'checking', check_started_at = ? "
+            "WHERE run_id = ? AND status IN ('checking', 'failed') AND check_started_at = ?",
+            (now, run_id, last_start))
+    return updated.rowcount == 1
 
 
 # --- Reading ------------------------------------------------------------------

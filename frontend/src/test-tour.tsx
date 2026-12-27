@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { expect, vi } from 'vitest'
 import { partsOf } from './lib/spotlight'
 import { STEPS } from './lib/tour'
-import { madeUpCheck, madeUpFinding, madeUpResult, REPORT } from './test-api'
+import { madeUpCheck, madeUpFinding, madeUpResult, ready, REPORT } from './test-api'
 import { by, CHANGES, FLAG, FONT, REVIEW, user } from './test-review'
 import type { Action, Review } from './types/api'
 
@@ -54,7 +54,8 @@ export function rememberingApi() {
         decisions.push(request)
         return Response.json(decide(request))
       }
-      case '/check': return Response.json({ run_id: 'run-2' })
+      case '/check': return Response.json({ run_id: 'run-2' }, { status: 202 })
+      case '/runs/run-1/status': case '/runs/run-2/status': return ready()
       case '/runs/run-2/review': return Response.json(OWN)
       case '/runs/run-1': case '/runs/run-2': return Response.json(REPORT)
       case '/help': return Response.json({ checks: [], known_limits: [], max_file_mb: 10, max_paragraphs: 2000 })

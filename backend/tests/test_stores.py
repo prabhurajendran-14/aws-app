@@ -347,6 +347,45 @@ def test_a_late_result_is_thrown_away(runs):
     assert runs.record(RUN).log == log
 
 
+LATER = "2026-12-27T10:11:00+00:00"
+
+
+def test_two_people_press_check_again(runs):
+    runs.start(RUN, "a.docx", CHOICES, STARTED)
+    assert runs.restart(RUN, STARTED, LATER) is True
+    assert runs.restart(RUN, STARTED, "2026-12-27T10:11:00.000001+00:00") is False
+    record = runs.record(RUN)
+    assert (record.status, record.check_started_at, record.uploaded_at) == ("checking", LATER, STARTED)
+    assert (record.document, record.choices) == ("a.docx", CHOICES)
+
+
+def test_a_failed_check_can_be_done_again(runs):
+    report = Report(document="a.docx", status="final")
+    log = build_run_log(report, None, Settings(), 0.1, run_id=RUN, choices=CHOICES)
+    runs.start(RUN, "a.docx", CHOICES, STARTED)
+    runs.fail(RUN, STARTED)
+    assert runs.record(RUN).status == "failed"
+    assert runs.finish(RUN, STARTED, log, report) is False  # it has already been reported as failed
+    assert runs.restart(RUN, STARTED, LATER) is True
+    runs.fail(RUN, STARTED)  # the first check, too late
+    assert runs.record(RUN).status == "checking"
+    assert runs.finish(RUN, LATER, log, report) is True
+    assert runs.record(RUN).status == "final"
+
+
+def test_a_finished_run_neither_fails_nor_starts_again(runs, run_id):
+    before = runs.record(run_id)
+    runs.fail(run_id, before.check_started_at)
+    assert runs.restart(run_id, before.check_started_at, LATER) is False
+    assert runs.record(run_id) == before
+
+
+def test_an_unknown_run_neither_fails_nor_starts_again(runs, settings):
+    runs.fail(RUN, STARTED)
+    assert runs.restart(RUN, STARTED, LATER) is False
+    assert saved_runs(settings.storage) == set()
+
+
 def test_a_result_for_an_unknown_run_is_thrown_away(runs, settings):
     report = Report(document="a.docx", status="final")
     log = build_run_log(report, None, Settings(), 0.1, run_id=RUN)

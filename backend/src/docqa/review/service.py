@@ -30,6 +30,7 @@ from docqa.review.models import (
     Review,
     ReviewFinding,
     RunRecord,
+    RunStatus,
     SafetyCheck,
     SafetyCheckName,
     SavedFinding,
@@ -51,6 +52,7 @@ from docqa.review.safety import (
     space_edit,
 )
 from docqa.review.shown_fonts import look_after, look_before, read_shown, with_fonts
+from docqa.review.state import CHECK_STOPPED, STILL_CHECKING, state_of, status_of
 from docqa.review.stores import OriginalStore, RunStore
 from docqa.review.text_look import LookReader
 from docqa.review.typed_text import cannot_type, final_text, overlap, typed_edits
@@ -234,14 +236,44 @@ class ReviewService:
         self.originals = originals
         self.now = now
 
-    def record(self, run_id: str) -> RunRecord:
-        """A run whose check has finished."""
+    def any_record(self, run_id: str) -> RunRecord:
+        """A run, also while it is being checked."""
         record = self.runs.record(run_id)
         if record is None:
             raise RunNotFound(run_id)
-        if record.log is None:
-            raise ReviewUnavailable("This document is still being checked.")
         return record
+
+    def record(self, run_id: str) -> RunRecord:
+        """A run whose check has finished."""
+        record = self.any_record(run_id)
+        state = state_of(record, self.now())
+        if state == "checking":
+            raise ReviewUnavailable(STILL_CHECKING)
+        if state == "failed":
+            raise ReviewUnavailable(CHECK_STOPPED)
+        return record
+
+    def status(self, run_id: str) -> RunStatus:
+        return status_of(self.any_record(run_id), self.now())
+
+    def check_again(self, run_id: str) -> str:
+        """Notes that a failed check begins again, and gives the time that names the new check."""
+        record = self.any_record(run_id)
+        state = state_of(record, self.now())
+        if state == "checking":
+            raise ReviewUnavailable(STILL_CHECKING)
+        if state == "ready":
+            raise ReviewUnavailable("This document has already been checked.")
+        if state == "refused":
+            raise ReviewUnavailable("This document cannot be checked again, because it was refused. "
+                                    "Upload another document.")
+        if self.originals.read(run_id) is None:
+            raise RunNotFound(run_id)  # the server stopped before the file was saved
+        # With its microseconds, so that two checks of one document never have the same name.
+        started = self.now().isoformat()
+        if not self.runs.restart(run_id, record.check_started_at, started):
+            raise ReviewUnavailable(STILL_CHECKING)  # someone else was first
+        return started
 
     def open(self, run_id: str) -> OpenReview:
         record = self.record(run_id)

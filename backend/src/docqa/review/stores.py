@@ -51,6 +51,13 @@ class RunStore(Protocol):
         False, with nothing saved, if the run is not being checked any more, or another check of it
         has begun since."""
 
+    def fail(self, run_id: str, started: str) -> None:
+        """The check that began at this time has stopped without a result. Does nothing if it no longer counts."""
+
+    def restart(self, run_id: str, last_start: str, now: str) -> bool:
+        """Begins another check of a run without a result. False, with nothing saved, if the run has a
+        result, or if its last check did not begin at last_start: then someone else was first."""
+
     def record(self, run_id: str) -> RunRecord | None: ...
 
     def add(self, run_id: str, entry: HistoryEntry) -> None:
@@ -122,6 +129,12 @@ class SqliteRunStore:
 
     def finish(self, run_id: str, started: str, log: RunLog, report: Report) -> bool:
         return storage.finish_run(self.conn, run_id, started, log, report)
+
+    def fail(self, run_id: str, started: str) -> None:
+        storage.fail_run(self.conn, run_id, started)
+
+    def restart(self, run_id: str, last_start: str, now: str) -> bool:
+        return storage.restart_run(self.conn, run_id, last_start, now)
 
     def record(self, run_id: str) -> RunRecord | None:
         return storage.get_record(self.conn, run_id)
