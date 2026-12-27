@@ -17,7 +17,7 @@ Both run the same container on Fargate. The difference is who sets up what is ar
 | What Terraform can see | The service. Not the load balancer, certificate or alarms AWS makes | Every resource |
 | HTTPS address | Automatic, `https://<name>.ecs.eu-west-2.on.aws` | CloudFront address (chosen), or your own domain |
 | **What triggers a rollback** | More than 1% of requests failing, twice within 3 minutes | The new container failing to start or failing health checks, 3 times |
-| Can we change that rule in Terraform? | No | The number of failures is fixed, but we can add our own alarms |
+| Can we change that rule in Terraform? | No | Yes, [the number of failures can be set](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-circuit-breaker.html). We keep AWS's 3. We can also add our own alarms |
 | Length of a release | At least 6 minutes of built-in waiting | A few minutes |
 | Time to finish a running check before shutdown | 30 seconds | Up to 120 seconds |
 | **AWS cost, 2 weeks** | **about $22** | **about $19** |
