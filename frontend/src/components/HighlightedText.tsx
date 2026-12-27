@@ -18,7 +18,7 @@ type Props = {
 function look({ kind, decision, changes }: ReviewFinding): string {
   const line = 'underline underline-offset-4'
   if (!decision) return kind === 'fix' ? 'bg-fix' : `bg-flag-pale ${line} decoration-flag decoration-[3px]`
-  if (changes.length) return `${line} decoration-primary decoration-1`
+  if (changes.length) return `${line} decoration-done decoration-1`
   if (decision.action === 'correct_in_word') return `${line} decoration-flag decoration-[3px]`
   if (decision.action === 'not_a_problem') return `${line} decoration-decided decoration-dotted decoration-2`
   return ''

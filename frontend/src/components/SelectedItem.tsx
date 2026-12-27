@@ -1,6 +1,7 @@
 import type { ReactNode, Ref } from 'react'
+import { decisionText } from '../lib/findings'
 import { fontName, fontStyle } from '../lib/fonts'
-import type { Action, CheckState, Decision, FontLook, ReviewFinding } from '../types/api'
+import type { Action, CheckState, FontLook, ReviewFinding } from '../types/api'
 import { ChangeText } from './ChangeText'
 import { Message } from './Message'
 import { NameForm } from './NameForm'
@@ -13,16 +14,6 @@ const BUTTONS: { action: Action; name: string; main?: boolean }[] = [
   { action: 'correct_in_word', name: 'Correct in Word', main: true },
   { action: 'not_a_problem', name: 'Not a problem' },
 ]
-
-function result({ action, text }: Decision): string {
-  switch (action) {
-    case 'accept': return 'Accepted'
-    case 'reject': return 'Rejected'
-    case 'correct_in_word': return 'To correct in Word'
-    case 'not_a_problem': return 'Not a problem'
-    case 'replace': return `Changed to “${text}”`
-  }
-}
 
 function Version({ name, text }: { name: string; text: string }) {
   return (
@@ -77,7 +68,7 @@ export function SelectedItem(props: Props) {
     choices = (
       <div className="flex items-center justify-between gap-2 rounded-md bg-panel-light py-2 pr-1 pl-3.5">
         <p className="min-w-0 wrap-anywhere">
-          <span className="font-semibold">{result(decision)}</span>
+          <span className="font-semibold">{decisionText(decision)}</span>
           <span className="text-[15px] text-ink-soft"> by {decision.reviewer}</span>
         </p>
         {actions.includes('undo') && (

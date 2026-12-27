@@ -35,7 +35,7 @@ test('an accepted fix shows the fixed text of the API with a thin blue line unde
   expect(lines()).toEqual(['Paid.··Next. Then rest.', 'Due on 5°January the Provider pays.'])
   const fixed = highlight('Non-breaking spaces, fix, fixed: 5 January')
   expect(fixed.className).toContain('underline')
-  expect(fixed.className).toContain('decoration-primary')
+  expect(fixed.className).toContain('decoration-done')
   expect(fixed.className).not.toContain('bg-fix')
 })
 
@@ -51,7 +51,7 @@ test('an accepted replacement shows the new words with the same line', async () 
   await open(decided(REVIEW, 3, 'replace', { changes, decision }))
   expect(lines()[1]).toBe('Due on 5·January the Supplier pays.')
   const words = highlight('Defined terms, flag, fixed: the Supplier')
-  expect(words.className).toContain('decoration-primary')
+  expect(words.className).toContain('decoration-done')
   expect(words.className).not.toContain('bg-flag')
 })
 
@@ -93,7 +93,7 @@ test('the line works from the keyboard, and is pale once accepted', async () => 
   await user.keyboard('{Enter}')
   await user.tab()
   await user.keyboard('{Enter}')
-  await within(item()).findByText(/^Accepted/)
+  await screen.findByText('Accepted: Font and size')
   expect(line().getAttribute('aria-label')).toBe('Font and size, fix, fixed: Paid. Next. Then rest.')
   expect(lineLook()).toContain('bg-fix')
   expect(lineLook()).not.toContain('bg-primary')
@@ -199,7 +199,7 @@ test('a spacing fix inside a wrong font can be decided without the other', async
   await user.click(highlight(/^Spacing/))
   await press('Accept')
 
-  expect(await within(item()).findByText(/^Accepted/)).toBeTruthy()
+  expect(await screen.findByText('Accepted: Spacing')).toBeTruthy()
   expect(sent(fetch)[0].finding_ids).toEqual([1])
   expect(lineLook()).toContain('bg-primary')
 })
@@ -212,15 +212,16 @@ test('the keyboard stops once at each finding, also when another one is inside i
   expect(within(paper()).getAllByRole('button').map((button) => button.tabIndex)).toEqual([0, 0])
 })
 
-test('picking a finding scrolls to it, but opening the page and deciding do not', async () => {
+test('picking a finding scrolls to it and so does moving on, but opening the page does not', async () => {
   const scroll = vi.mocked(Element.prototype.scrollIntoView)
   scroll.mockClear()
   await open(REVIEW, {}, () => Response.json(decided(REVIEW, 1, 'accept')))
-  await press('Accept')
-  await within(item()).findByText(/^Accepted/)
   expect(scroll).not.toHaveBeenCalled()
-  await press('Next')
+  await press('Accept')
+  await screen.findByText('Accepted: Spacing')
   expect(scroll.mock.contexts).toEqual([highlight(/^Non-breaking spaces/)])
+  await press('Next')
+  expect(scroll.mock.contexts[1]).toBe(highlight(/^Defined terms/))
 })
 
 test('document text in a finding is shown as text', async () => {
@@ -339,10 +340,10 @@ test('accepting sends one finding, and the page shows what the API answers', asy
   expect(sent(fetch)).toEqual([{ action: 'accept', finding_ids: [1], reviewer: 'Asha Example' }])
 
   finish(Response.json(decided(REVIEW, 1, 'accept')))
-  expect(await within(item()).findByText(/^Accepted/)).toBeTruthy()
+  expect(await screen.findByText('1 of 3 decided')).toBeTruthy()
+  await press('Previous')
+  expect(within(item()).getByText('Accepted')).toBeTruthy()
   expect(itemButtons()).toEqual(['Undo', 'Previous', 'Next'])
-  expect(screen.getByText('1 of 3 decided')).toBeTruthy()
-  expect(document.activeElement).toBe(within(item()).getByRole('heading', { name: 'Spacing' }))
 })
 
 test.each([
@@ -409,9 +410,9 @@ test('a finding can be decided and undone with the keyboard only', async () => {
   await user.keyboard('{Enter}')
   await user.tab()
   await user.keyboard('{Enter}')
-  await within(item()).findByText(/^Accepted/)
+  await screen.findByText('Accepted: Non-breaking spaces')
   now = REVIEW
-  await user.tab()
+  await user.tab({ shift: true }) // from the next item back to the Undo above it
   await user.keyboard(' ')
   await waitFor(() => expect(itemButtons()).toEqual(['Accept', 'Reject', 'Previous', 'Next']))
   expect(sent(fetch).map((request) => [request.action, request.finding_ids])).toEqual([['accept', [2]], ['undo', [2]]])

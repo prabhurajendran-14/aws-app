@@ -12,7 +12,7 @@ import { rememberReviewer, reviewerName } from '../lib/reviewer'
 import type { CheckState, Mark, ParagraphBlock, Problem, Result, Review, ReviewFinding, SafetyCheck } from '../types/api'
 
 const LOOKS = {
-  ready: { title: 'Ready', band: 'bg-primary' },
+  ready: { title: 'Ready', band: 'bg-done' },
   draft: { title: 'Draft', band: 'bg-draft' },
   blocked: { title: 'Blocked', band: 'bg-flag' },
 }

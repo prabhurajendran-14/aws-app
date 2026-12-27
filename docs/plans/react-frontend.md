@@ -45,6 +45,7 @@ Defined once, in `src/index.css`. Components use only the names. The first group
 | `fix` | `#c5daee` | Highlighted fix |
 | `panel`, `panel-light` | `#e8f0f8`, `#f8f9fe` | Pale panels |
 | `flag` | `#b3261e` | Flags and Blocked |
+| `done` | `#007d80` | Only finished things: "Done" in the checklist, the progress bar, the line under fixed text, the Ready header |
 | `ink`, `ink-soft` | `#14171f`, `#4a5160` | Text |
 | `flag-pale`, `flag-dark` | `#fbdcd8`, `#8f1d17` | Highlighted flag, changed text when Blocked |
 | `typed` | `#d6e5f3` | Text the user typed |
@@ -244,6 +245,7 @@ Inputs the request implies but does not mention. Each has a test in the task sho
 Asked for by the owner on 27 December 2026, as three commits.
 
 - [x] **1. Real text colours.** Each piece from the API also has `colour` (six hex digits or null), `bold` and `italic`, from `review/text_look.py`. Formatting by hand comes first, then the styles, then the defaults. As in Word, bold in both the character style and the paragraph style switches it off. Theme colours are worked out, with their lighter and darker forms. The page draws only six hex digits, and only with a contrast of at least 3 to 1 against white, so ordinary red stays red and yellow does not. No check uses any of this.
+- [x] **2. Easier reviewing.** The Review page also has "Check another document". After Accept, Reject, Correct in Word or Not a problem it moves to the next undecided item, in the order of the document and then from the start. `LastDecision` says what was saved, with its Undo. After the last decision the item stays. A typed replacement stays too, so that the new text can be read. If the user picks another item while a decision is being saved, the page stays there. Progress bar, teal, blue "Accept all fixes" and our own tab icon.
 
 ---
 

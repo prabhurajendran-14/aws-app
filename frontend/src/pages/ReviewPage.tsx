@@ -3,11 +3,12 @@ import { decide, getReport, getReview, previewReplacement, type ApiError } from 
 import { AllFixes } from '../components/AllFixes'
 import { Checklist } from '../components/Checklist'
 import { FindingsInText } from '../components/FindingsInText'
+import { LastDecision } from '../components/LastDecision'
 import { Opening } from '../components/Opening'
 import { Paper } from '../components/Paper'
 import { SelectedItem } from '../components/SelectedItem'
 import { Button } from '../components/ui/button'
-import { downloadAddress } from '../lib/address'
+import { downloadAddress, UPLOAD_ADDRESS } from '../lib/address'
 import { rememberReviewer, reviewerName } from '../lib/reviewer'
 import type { Action, Report, Review, ReviewFinding } from '../types/api'
 
@@ -37,6 +38,15 @@ function inOrder(findings: ReviewFinding[]): ReviewFinding[] {
     || a.highlight_start - b.highlight_start || b.highlight_end - a.highlight_end || a.id - b.id)
 }
 
+/** After these the next open item is shown. A typed replacement stays, so that the new text can be read. */
+const MOVES_ON: Action[] = ['accept', 'reject', 'correct_in_word', 'not_a_problem']
+
+/** The first open finding after this one, or else from the start of the document. */
+function nextOpen(findings: ReviewFinding[], id: number): ReviewFinding | undefined {
+  const at = findings.findIndex((finding) => finding.id === id)
+  return [...findings.slice(at + 1), ...findings.slice(0, at)].find((finding) => !finding.decision)
+}
+
 const firstOpen = (findings: ReviewFinding[]) => findings.find((finding) => !finding.decision) ?? findings[0]
 
 function OpenReview({ first, report }: { first: Review; report: Report }) {
@@ -46,13 +56,17 @@ function OpenReview({ first, report }: { first: Review; report: Report }) {
   const [problem, setProblem] = useState('')
   const findings = inOrder(review.findings)
   const [selectedId, setSelectedId] = useState(() => firstOpen(findings)?.id)
+  const picked = useRef(selectedId) // the newest choice, also while a decision is being saved
+  const [savedId, setSavedId] = useState<number>() // decided just now, before moving on
   const [jump, setJump] = useState<{ paragraph: number }>()
   const pageTitle = useRef<HTMLHeadingElement>(null)
   const itemTitle = useRef<HTMLHeadingElement>(null)
+  const panel = useRef<HTMLElement>(null)
   useEffect(() => pageTitle.current?.focus(), []) // the button that led here is gone
 
   const selected = findings.find((finding) => finding.id === selectedId)
   const names = Object.fromEntries(review.checks.map((check) => [check.skill, check.name]))
+  const saved = findings.find((finding) => finding.id === savedId)
   const decided = findings.filter((finding) => finding.decision).length
   const sameFont = report.font_groups.find((group) => group.findings.some(({ id }) => id === selectedId))
 
@@ -62,6 +76,7 @@ function OpenReview({ first, report }: { first: Review; report: Report }) {
   function select(finding: ReviewFinding) {
     setProblem('')
     setSelectedId(finding.id)
+    picked.current = finding.id
     setJump({ paragraph: finding.paragraph_index })
   }
 
@@ -70,28 +85,53 @@ function OpenReview({ first, report }: { first: Review; report: Report }) {
     select(findings[(at + steps + findings.length) % findings.length])
   }
 
-  /** Saves a decision and shows the review that the API answers with. Gives the error if it was not saved. */
-  async function send(action: Action, finding_ids: number[], text?: string): Promise<ApiError | null> {
+  /** Saves a decision and shows the review that the API answers with. Fails with an ApiError if it was not saved. */
+  async function save(action: Action, finding_ids: number[], text?: string): Promise<Review> {
     setSaving(true)
     try {
-      setReview(await decide(review.run_id, { action, finding_ids, reviewer, text }))
-      return null
+      const answer = await decide(review.run_id, { action, finding_ids, reviewer, text })
+      setReview(answer)
+      setSavedId(undefined)
+      return answer
     } catch (error) {
       if ((error as ApiError).status === 409) { // the page was out of date; if this fails too, the first error is enough
         await getReview(review.run_id).then(setReview, () => {})
       }
-      return error as ApiError
+      throw error
     } finally {
       setSaving(false)
     }
   }
 
+  const send = (action: Action, ids: number[]) => save(action, ids).then(() => null, (error: ApiError) => error)
+
   async function act(action: Action, text?: string) {
     if (selectedId === undefined) return
     setProblem('')
-    const error = await send(action, [selectedId], text)
-    if (error) setProblem(error.message)
-    else focusItem()
+    try {
+      const answer = await save(action, [selectedId], text)
+      const next = MOVES_ON.includes(action) ? nextOpen(inOrder(answer.findings), selectedId) : undefined
+      if (next) setSavedId(selectedId)
+      if (picked.current !== selectedId) return // another item was picked in the meantime
+      if (next) {
+        select(next)
+        panel.current?.scrollTo?.({ top: 0 }) // on a phone the buttons are below the start of the item
+      }
+      focusItem()
+    } catch (error) {
+      setProblem((error as ApiError).message)
+    }
+  }
+
+  async function undoSaved(finding: ReviewFinding) {
+    setProblem('')
+    try {
+      await save('undo', [finding.id])
+      select(finding)
+      focusItem()
+    } catch (error) {
+      setProblem((error as ApiError).message)
+    }
   }
 
   function saveName(name: string) {
@@ -113,12 +153,18 @@ function OpenReview({ first, report }: { first: Review; report: Report }) {
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5">
           <div className="flex flex-col gap-1">
             {findings.length > 0 && (
-              <p aria-live="polite" className="font-medium">
-                {decided < findings.length ? `${decided} of ${findings.length} decided` : 'Everything is decided'}
-              </p>
+              <div className="flex items-center gap-3">
+                <p aria-live="polite" className="font-medium">
+                  {decided < findings.length ? `${decided} of ${findings.length} decided` : 'Everything is decided'}
+                </p>
+                <div aria-hidden="true" className="h-1.5 w-28 overflow-hidden rounded-full bg-white ring-1 ring-white">
+                  <div data-progress className="h-full bg-done" style={{ width: `${(100 * decided) / findings.length}%` }} />
+                </div>
+              </div>
             )}
             {reviewer && <p className="text-[15px]">Reviewing as {reviewer}</p>}
           </div>
+          <a href={UPLOAD_ADDRESS} className="inline-flex min-h-11 items-center font-medium underline">Check another document</a>
           <Button asChild variant="light"><a href={downloadAddress(review.run_id)}>Go to download</a></Button>
         </div>
       </header>
@@ -166,9 +212,15 @@ function OpenReview({ first, report }: { first: Review; report: Report }) {
         </main>
         {selected && (
           <aside
-            aria-label="Decide"
+            ref={panel} aria-label="Decide"
             className="sticky bottom-0 flex max-h-[50vh] flex-col gap-7 overflow-y-auto border-t-2 border-edge-light bg-white px-5.5 pt-5 pb-6 min-[1030px]:top-0 min-[1030px]:bottom-auto min-[1030px]:max-h-screen min-[1030px]:self-start min-[1030px]:border-t-0 min-[1030px]:pt-6 min-[1030px]:pb-8"
           >
+            {saved?.decision && (
+              <LastDecision
+                finding={saved} decision={saved.decision} saving={saving} onUndo={() => undoSaved(saved)}
+                check={review.checks.find((check) => check.skill === saved.skill)}
+              />
+            )}
             <SelectedItem
               finding={selected} check={review.checks.find((check) => check.skill === selected.skill)}
               others={sameFont ? sameFont.findings.length - 1 : 0}

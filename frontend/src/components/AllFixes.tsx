@@ -129,7 +129,7 @@ export function AllFixes({ checks, findings, saving, onSend }: Props) {
       <>
         <p ref={summary} tabIndex={-1} className="outline-none">{words}</p>
         {toAccept.length > 0 && (
-          <Button ref={acceptButton} type="button" variant="dark" disabled={saving} onClick={() => ask('accept')}>
+          <Button ref={acceptButton} type="button" disabled={saving} onClick={() => ask('accept')}>
             Accept all fixes
           </Button>
         )}

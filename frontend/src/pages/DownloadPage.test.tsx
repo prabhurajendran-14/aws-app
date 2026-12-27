@@ -52,6 +52,7 @@ test('a ready document can be downloaded', async () => {
   expect(screen.getByRole('link', { name: 'Back to review' }).getAttribute('href')).toBe('#/review/run-1')
   expect(screen.getByRole('link', { name: 'Check another document' }).getAttribute('href')).toBe('#/')
   expect(screen.queryByText(/delete/i)).toBeNull()
+  expect(screen.getByRole('banner').className).toContain('bg-done')
 })
 
 test('the corrected text is drawn in its fonts, as text', async () => {

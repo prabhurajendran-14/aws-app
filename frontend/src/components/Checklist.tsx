@@ -20,7 +20,8 @@ export function Checklist({ checks, notChecked, selectedSkill, onPick }: Props) 
         >
           <span>{name}</span>
           <span
-            className={`flex-none text-sm font-semibold ${left === 0 ? 'text-ink-soft' : status === 'to_fix' ? 'text-primary' : 'text-flag'}`}
+            // Teal is only easy to read on white, and a chosen or hovered line is grey.
+            className={`flex-none text-sm font-semibold ${left === 0 ? 'rounded-[3px] bg-white px-1 text-done' : status === 'to_fix' ? 'text-primary' : 'text-flag'}`}
           >
             {left ? `${left} left` : 'Done'}
           </span>
@@ -29,7 +30,7 @@ export function Checklist({ checks, notChecked, selectedSkill, onPick }: Props) 
       <div className="mx-2.5 mt-4 flex flex-col gap-1.5 border-t border-divider pt-3.5 text-sm/[1.55] text-ink-soft">
         <p><span className="rounded-[3px] bg-fix px-1.5 py-0.5 text-ink">Blue</span> we can fix it</p>
         <p><span className="rounded-[3px] bg-flag-pale px-1.5 py-0.5 text-ink">Red</span> you decide</p>
-        <p><span className="text-ink underline decoration-primary decoration-1 underline-offset-4">Underlined:</span> fixed</p>
+        <p><span className="text-ink underline decoration-done decoration-1 underline-offset-4">Underlined:</span> fixed</p>
         <p>
           <span className="rounded-sm border-l-4 border-primary pl-1.5 text-ink">Blue line:</span> wrong font or size
         </p>
