@@ -5,10 +5,11 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from stored import saved_files, saved_runs
 from word_xml import block_control, built_in_control, docx_with, paragraph, run
 
 from docqa.api import app, get_client, get_settings
-from docqa.config import LLMSettings, Settings, Storage
+from docqa.config import LLMSettings, Settings
 from docqa.llm_client import FakeBackend, LLMClient, LLMResponse, ToolCall
 
 DOC = Path("data/synthetic/dev/engagement_letter_19.docx")  # fake heading (14), tracked change (18)
@@ -27,9 +28,8 @@ def finding(index, quote, confidence):
 
 
 @pytest.fixture
-def api(tmp_path):
-    settings = Settings(llm=LLM, storage=Storage(log_dir=str(tmp_path / "logs"),
-                                                 db_path=str(tmp_path / "api.db")))
+def api(storage_settings):
+    settings = Settings(llm=LLM, storage=storage_settings)
     scripted: list = []  # each test fills this with the fake model's replies
 
     app.dependency_overrides[get_settings] = lambda: settings
@@ -68,7 +68,6 @@ def test_check_returns_report_and_queue(api):
     # The same run can be fetched again later.
     again = client.get(f"/runs/{body['run_id']}").json()
     assert again == body
-    assert client.get("/runs").json()[0]["run_id"] == body["run_id"]
 
 
 def test_review_flow_finalises_the_run(api):
@@ -92,7 +91,8 @@ def test_review_flow_finalises_the_run(api):
     assert [f["quote"] for f in run["rejected_by_reviewer"]] == ["section 5"]
 
 
-def test_decisions_saved_by_an_earlier_version_still_show(api, tmp_path):
+@pytest.mark.parametrize("storage_settings", ["local"], indirect=True)
+def test_decisions_saved_by_an_earlier_version_still_show(api, storage_settings):
     """An earlier version also saved decisions one at a time. These are the rows it wrote."""
     client, scripted = api
     scripted += [report(finding(13, "section 3", 0.5)), report(finding(4, "section 5", 0.4)), report()]
@@ -100,7 +100,7 @@ def test_decisions_saved_by_an_earlier_version_still_show(api, tmp_path):
     run_id, at = body["run_id"], "2026-12-26T18:00:00+00:00"
     ids = {f["quote"]: f["id"] for f in body["pending_review"]}
     saved = [("section 3", "correct_in_word", 1), ("section 5", "not_a_problem", 0)]
-    conn = sqlite3.connect(tmp_path / "api.db")
+    conn = sqlite3.connect(storage_settings.database())
     with conn:
         for number, (quote, action, accepted) in enumerate(saved, start=1):
             conn.execute("INSERT INTO history VALUES (?, ?, ?, ?, NULL, ?, ?)",
@@ -160,10 +160,10 @@ def test_works_rules_only_without_a_key(api):
     {"document_type": "us", "font": "georgia_11"},
     {"document_type": "uk", "font": "calibri_11"},
 ], ids=["none", "no font", "no document type", "unknown font", "unknown document type"])
-def test_upload_needs_both_choices(api, choices):
+def test_upload_needs_both_choices(api, storage_settings, choices):
     client, _ = api
     assert upload(client, choices=choices).status_code == 422
-    assert client.get("/runs").json() == []
+    assert saved_runs(storage_settings) == set() and saved_files(storage_settings) == {}
 
 
 def test_choices_are_returned(api):

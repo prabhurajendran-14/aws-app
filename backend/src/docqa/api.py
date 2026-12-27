@@ -10,7 +10,6 @@ Endpoints:
                                     and the report
     GET  /help                      what each check finds, and the known limits
     POST /sample                    check the sample document of the tour, with saved AI answers
-    GET  /runs                      recent runs
     GET  /runs/{run_id}             one run's report as it stands now
 
 Reviewing a checked document:
@@ -28,8 +27,8 @@ Every position counts characters the way JavaScript does, so text.slice(start, e
 from __future__ import annotations
 
 import re
-import sqlite3
 import tempfile
+import uuid
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -38,11 +37,11 @@ from pathlib import Path
 from typing import Annotated
 from urllib.parse import quote
 
-from fastapi import Depends, FastAPI, Form, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, Form, UploadFile
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel
 
-from docqa import sample, storage, tracing
+from docqa import sample, tracing
 from docqa.api_errors import ErrorMessage, add_error_handlers, blocked_download
 from docqa.api_frontend import frontend_folder, serve_frontend
 from docqa.api_positions import (
@@ -55,9 +54,10 @@ from docqa.llm_client import LLMClient
 from docqa.models import CheckChoices, DocumentType, FontChoice
 from docqa.review.help import Help, help_page
 from docqa.review.models import DecisionRequest, HistoryEntry, Result, Review
+from docqa.review.report import report_of
 from docqa.review.service import ReviewService
-from docqa.review.stores import FolderOriginalStore, OriginalStore, SqliteRunStore
-from docqa.run_logging import check_and_log
+from docqa.review.stores import OriginalStore, RunStore, open_originals, open_runs
+from docqa.run_logging import check_document_run, utc_now, write_jsonl
 
 
 @asynccontextmanager
@@ -98,21 +98,18 @@ def get_client(settings: Settings = Depends(get_settings)) -> LLMClient | None:
         return None
 
 
-def get_db(settings: Settings = Depends(get_settings)) -> Iterator[sqlite3.Connection]:
-    conn = storage.connect(settings.storage.database())
-    try:
-        yield conn
-    finally:
-        conn.close()
+def get_runs(settings: Settings = Depends(get_settings)) -> Iterator[RunStore]:
+    with open_runs(settings) as runs:
+        yield runs
 
 
 def get_originals(settings: Settings = Depends(get_settings)) -> OriginalStore:
-    return FolderOriginalStore(settings.storage.uploads())
+    return open_originals(settings)
 
 
-def get_review_service(conn: sqlite3.Connection = Depends(get_db),
+def get_review_service(runs: RunStore = Depends(get_runs),
                        originals: OriginalStore = Depends(get_originals)) -> ReviewService:
-    return ReviewService(SqliteRunStore(conn), originals, now=lambda: datetime.now(UTC))
+    return ReviewService(runs, originals, now=lambda: datetime.now(UTC))
 
 
 # --- Request and response shapes (they also document the API at /docs) ---------
@@ -169,7 +166,7 @@ def check(file: UploadFile,
           font: Annotated[FontChoice, Form(description="The font the body text must use")],
           settings: Settings = Depends(get_settings),
           client: LLMClient | None = Depends(get_client),
-          conn: sqlite3.Connection = Depends(get_db),
+          runs: RunStore = Depends(get_runs),
           originals: OriginalStore = Depends(get_originals)):
     """Upload a .docx and choose its type and font. Returns the run ID, status and findings.
 
@@ -181,15 +178,20 @@ def check(file: UploadFile,
     data = file.file.read(max_bytes + 1)  # never read more than the limit into memory
     name = upload_name(file.filename)
 
+    run_id, started = str(uuid.uuid4()), utc_now()
+    runs.start(run_id, name, choices, started)  # first, so that no file is ever kept without a run
+    originals.save(run_id, data)
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / name
         path.write_bytes(data)  # an oversized file is rejected by the input-limit guardrail
-        report, log = check_and_log(path, settings, client, choices=choices)
+        report, log = check_document_run(path, settings, client, run_id, choices)
+    write_jsonl(log, settings.storage.log_path())
+    runs.finish(run_id, started, log, report)
 
-    result = report_for_javascript(storage.run_report(conn, log.run_id))
+    result = report_for_javascript(report_of(runs.record(run_id)))
     if report.status == "rejected_input":
+        originals.delete(run_id)
         return JSONResponse(status_code=400, content=result)
-    originals.save(log.run_id, data)
     return result
 
 
@@ -203,19 +205,9 @@ def open_sample(settings: Settings = Depends(get_settings),
     return SampleOpened(run_id=run_id)
 
 
-@app.get("/runs")
-def runs(limit: int = 50, conn: sqlite3.Connection = Depends(get_db)) -> list[dict]:
-    columns = ("run_id", "timestamp", "document", "status", "partial", "reported", "queued",
-               "dismissed", "blocked", "cost_usd", "latency_seconds")
-    return [{c: row[c] for c in columns} for row in storage.list_runs(conn, limit)]
-
-
-@app.get("/runs/{run_id}")
-def run(run_id: str, conn: sqlite3.Connection = Depends(get_db)) -> dict:
-    result = storage.run_report(conn, run_id)
-    if result is None:
-        raise HTTPException(status_code=404, detail="Run not found.")
-    return report_for_javascript(result)
+@app.get("/runs/{run_id}", responses=REVIEW_ERRORS)
+def run(run_id: str, service: ReviewService = Depends(get_review_service)) -> dict:
+    return report_for_javascript(service.report(run_id))
 
 
 # --- Reviewing a checked document --------------------------------------------------

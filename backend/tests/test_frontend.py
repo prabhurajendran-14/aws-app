@@ -41,7 +41,7 @@ def test_page_and_its_files_are_served(http, built):
 
 
 def test_api_answers_as_before(http, built):
-    paths = ["/health", "/docs", "/openapi.json", "/runs", "/runs/unknown/review", "/runs/unknown/result"]
+    paths = ["/health", "/docs", "/openapi.json", "/runs/unknown", "/runs/unknown/review", "/runs/unknown/result"]
     before = [(answer.status_code, answer.text) for answer in map(http.get, paths)]
     serve_frontend(app, built)
     assert [(answer.status_code, answer.text) for answer in map(http.get, paths)] == before

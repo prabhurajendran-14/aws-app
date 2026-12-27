@@ -1,6 +1,7 @@
 """Reviewing through the API: real HTTP requests, a fake LLM and temporary storage."""
 import io
 import logging
+import uuid
 from datetime import datetime
 from urllib.parse import unquote
 
@@ -8,12 +9,13 @@ import pytest
 from docx import Document
 from fastapi.testclient import TestClient
 from review_setup import Checked
+from stored import saved_files
 from word_xml import docx_with, inserted, link, paragraph, real, run, show
 
 from docqa.api import app, get_client, get_review_service, get_settings
-from docqa.config import LLMSettings, Settings, Storage
+from docqa.config import LLMSettings, Settings
 from docqa.llm_client import FakeBackend, LLMClient, LLMResponse
-from docqa.review.stores import HistoryChanged
+from docqa.review.stores import HistoryChanged, open_originals
 
 CHOICES = {"document_type": "european", "font": "calibri_11"}
 LLM = LLMSettings(api_retries=0, backoff_seconds=0, schema_retries=0)
@@ -22,10 +24,10 @@ UNKNOWN = "/runs/11111111-1111-4111-8111-111111111111"
 
 
 class Api:
-    def __init__(self, folder):
+    def __init__(self, folder, storage):
         self.folder = folder
-        self.settings = Settings(llm=LLM, storage=Storage(log_dir=str(folder / "logs"),
-                                                          db_path=str(folder / "api.db")))
+        self.storage = storage
+        self.settings = Settings(llm=LLM, storage=storage)
         self.replies = []
         self.http = TestClient(app, raise_server_exceptions=False)
 
@@ -52,8 +54,8 @@ class Api:
 
 
 @pytest.fixture
-def api(tmp_path):
-    made = Api(tmp_path)
+def api(tmp_path, storage_settings):
+    made = Api(tmp_path, storage_settings)
     app.dependency_overrides[get_settings] = lambda: made.settings
     app.dependency_overrides[get_client] = lambda: LLMClient(
         backend=FakeBackend(made.replies), settings=LLM, sleep=lambda s: None)
@@ -109,11 +111,11 @@ def test_typed_text_is_shown_before_it_is_saved(api):
 
 def test_original_is_kept_once_and_unchanged(api):
     data = docx_with(paragraph(run("See Section 4")))
-    api.run = f"/runs/{api.upload(data).json()['run_id']}"
+    run_id = api.upload(data).json()["run_id"]
+    api.run = f"/runs/{run_id}"
     api.decide("accept", *api.ids("accept"))
     api.http.get(f"{api.run}/corrected")
-    [kept] = (api.folder / "uploads").iterdir()
-    assert kept.read_bytes() == data
+    assert saved_files(api.storage) == {f"{run_id}.docx": data}
 
 
 # --- Positions ----------------------------------------------------------------------------
@@ -157,7 +159,7 @@ def test_position_of_a_problem_works_in_javascript(api, monkeypatch):
 
 def test_review_says_when_the_document_was_checked(api):
     checked_at = api.start(paragraph(run("Text")))["checked_at"]
-    assert checked_at == api.http.get("/runs").json()[0]["timestamp"]
+    assert checked_at == api.http.get(api.run).json()["timestamp"]
     assert datetime.fromisoformat(checked_at).tzinfo is not None  # or the browser would guess the time zone
 
 
@@ -200,7 +202,7 @@ def test_unknown_run(api, method, path, body):
 
 def test_document_without_a_saved_original_cannot_be_reviewed(api):
     api.start(paragraph(run(SECRET)))
-    next((api.folder / "uploads").iterdir()).unlink()
+    open_originals(api.settings).delete(api.run.removeprefix("/runs/"))
     says(api.http.get(f"{api.run}/review"), 409, "Upload it again.")
 
 
@@ -221,7 +223,8 @@ def test_two_people_at_the_same_moment(api, monkeypatch):
 
     def taken(self, run_id, entry):
         raise HistoryChanged
-    monkeypatch.setattr("docqa.review.stores.SqliteRunStore.add", taken)
+    store = {"local": "docqa.review.stores.SqliteRunStore", "aws": "docqa.review.aws_stores.DynamoRunStore"}
+    monkeypatch.setattr(f"{store[api.storage.kind]}.add", taken)
     says(api.decide("accept", fix), 409,
          "Someone else changed this document at the same moment. Try again.")
 
@@ -272,7 +275,7 @@ def test_refused_upload_is_not_kept_and_shows_no_path(api):
     assert response.status_code == 400
     assert response.json()["document"] == "notes.txt"
     assert str(api.folder) not in response.text and "/tmp" not in response.text
-    assert not (api.folder / "uploads").exists()
+    assert saved_files(api.storage) == {}
     refused = f"/runs/{response.json()['run_id']}"
     says(api.http.get(f"{refused}/review"), 409, "Upload it again.")
     log = (api.folder / "logs" / "runs.jsonl").read_text()
@@ -308,6 +311,33 @@ def test_failed_ai_check_does_not_quote_the_document(api):
         "cross_references": "cross_references: the model replied without calling a tool",
         "party_names": "unexpected error: RuntimeError"}
     assert SECRET not in (api.folder / "logs" / "runs.jsonl").read_text()
+
+
+# --- Who can find a document ---------------------------------------------------------------------
+
+def test_no_address_gives_away_a_document(api):
+    run_id = api.upload(docx_with(paragraph(run("See Section 4")))).json()["run_id"]
+    assert api.http.get("/runs").status_code == 404
+    for address in ("/health", "/help", "/openapi.json", UNKNOWN, f"{UNKNOWN}/review"):
+        assert run_id not in api.http.get(address).text
+    assert uuid.UUID(run_id).version == 4  # random
+
+
+def test_the_original_is_saved_before_the_check(api, monkeypatch):
+    """So a check that is lost can be done again without another upload."""
+    data, seen = docx_with(paragraph(run(SECRET))), []
+
+    def stopped(*args, **kwargs):
+        seen.extend(saved_files(api.storage).items())
+        raise RuntimeError(f"{SECRET} stopped the check")
+    monkeypatch.setattr("docqa.run_logging.check_document", stopped)
+    says(api.upload(data), 500, "Something went wrong on the server. Try again.")
+    [(name, kept)] = seen
+    assert kept == data
+    # Nobody has this address yet, but a run without a result must not break anything.
+    lost = f"/runs/{name.removesuffix('.docx')}"
+    for path in ("", "/review", "/history", "/result", "/corrected"):
+        says(api.http.get(lost + path), 409, "This document is still being checked.")
 
 
 # --- The download and the logs ------------------------------------------------------------------

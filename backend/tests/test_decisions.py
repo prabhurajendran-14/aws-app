@@ -7,7 +7,7 @@ from review_setup import NOW, Checked
 from word_xml import docx_with, field, in_font, inserted, paragraph, real, run
 
 from docqa.models import CheckChoices
-from docqa.review.models import CheckedRun, DecisionRequest, FontPiece, ParagraphBlock
+from docqa.review.models import DecisionRequest, FontPiece, ParagraphBlock, RunRecord
 from docqa.review.safety import edited_text
 from docqa.review.service import DecisionRefused, ReviewService, ReviewUnavailable, RunNotFound
 from docqa.review.typed_text import TypedTextError
@@ -301,9 +301,9 @@ def test_run_that_cannot_be_reviewed(checked):
 
     class OneRun:
         def __init__(self, **change):
-            self.run = checked.runs.load(checked.run_id).model_copy(update=change)
+            self.run = checked.runs.record(checked.run_id).model_copy(update=change)
 
-        def load(self, run_id) -> CheckedRun:
+        def record(self, run_id) -> RunRecord:
             return self.run
 
     class NoFile:

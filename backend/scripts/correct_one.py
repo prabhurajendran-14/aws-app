@@ -16,12 +16,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import get_args
 
-from docqa import storage
 from docqa.config import Storage, load_settings
 from docqa.models import CheckChoices, DocumentType, FontChoice
 from docqa.review.models import DecisionRequest
 from docqa.review.service import ReviewService
-from docqa.review.stores import FolderOriginalStore, SqliteRunStore
+from docqa.review.stores import open_originals, open_runs
 from docqa.run_logging import check_and_log
 
 
@@ -40,18 +39,15 @@ def main(argv: Sequence[str] | None = None) -> None:
                                     choices=CheckChoices(document_type=args.type, font=args.font))
         if report.error:
             raise SystemExit(report.error)
-        conn = storage.connect(settings.storage.database())
-        try:
-            originals = FolderOriginalStore(settings.storage.uploads())
-            originals.save(log.run_id, args.path.read_bytes())
-            service = ReviewService(SqliteRunStore(conn), originals, now=lambda: datetime.now(UTC))
+        originals = open_originals(settings)
+        originals.save(log.run_id, args.path.read_bytes())
+        with open_runs(settings) as runs:
+            service = ReviewService(runs, originals, now=lambda: datetime.now(UTC))
             fixes = [f for f in service.review(log.run_id).findings if "accept" in f.actions]
             if fixes:
                 service.decide(log.run_id, DecisionRequest(
                     action="accept", finding_ids=[f.id for f in fixes], reviewer="correct_one.py"))
             result, corrected = service.corrected(log.run_id)
-        finally:
-            conn.close()
 
     for fix in fixes:
         # A font fix changes no words, so its sentence says more than the text before and after.

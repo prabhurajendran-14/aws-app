@@ -1,17 +1,25 @@
 """Where a review keeps its data, behind two small interfaces.
 
-Here: a folder and SQLite. On AWS these become S3 and DynamoDB. Every call names the run, and
-one decision is one record, so both fit. Nothing outside this file knows about paths or SQL.
+Two versions of each: a folder and SQLite here, for a laptop, and S3 and DynamoDB in aws_stores.py.
+The setting storage.kind chooses the pair. Every call names the run, and one decision is one record,
+so both fit. Nothing outside these files knows about paths, SQL or AWS.
 """
 from __future__ import annotations
 
 import sqlite3
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 from docqa import storage
-from docqa.review.models import CheckedRun, HistoryEntry
+from docqa.config import Settings
+from docqa.models import CheckChoices, RunLog
+from docqa.review.models import HistoryEntry, RunRecord
+
+if TYPE_CHECKING:
+    from docqa.workflow import Report
 
 
 class HistoryChanged(Exception):
@@ -26,17 +34,46 @@ class OriginalStore(Protocol):
 
     def read(self, run_id: str) -> bytes | None: ...
 
+    def delete(self, run_id: str) -> None:
+        """No error if there is no file."""
+
 
 class RunStore(Protocol):
     """Checked runs and the history of decisions on them."""
 
-    def load(self, run_id: str) -> CheckedRun | None: ...
+    def start(self, run_id: str, document: str, choices: CheckChoices | None, now: str) -> None:
+        """A new run, which is being checked from now on."""
 
-    def history(self, run_id: str) -> list[HistoryEntry]:
-        """Oldest first."""
+    def finish(self, run_id: str, started: str, log: RunLog, report: Report) -> bool:
+        """Saves the result of the check that began at this time.
+
+        False, with nothing saved, if the run is not being checked any more, or another check of it
+        has begun since."""
+
+    def record(self, run_id: str) -> RunRecord | None: ...
 
     def add(self, run_id: str, entry: HistoryEntry) -> None:
         """Raises HistoryChanged, with nothing saved, if the number is already taken."""
+
+
+def open_originals(settings: Settings) -> OriginalStore:
+    if settings.storage.kind == "aws":
+        from docqa.review import aws_stores  # here, so that a laptop never loads boto3
+        return aws_stores.S3OriginalStore(aws_stores.aws_client("s3"), settings.storage.bucket)
+    return FolderOriginalStore(settings.storage.uploads())
+
+
+@contextmanager
+def open_runs(settings: Settings) -> Iterator[RunStore]:
+    if settings.storage.kind == "aws":
+        from docqa.review import aws_stores
+        yield aws_stores.DynamoRunStore(aws_stores.aws_client("dynamodb"), settings.storage.table)
+        return
+    conn = storage.connect(settings.storage.database())
+    try:
+        yield SqliteRunStore(conn)
+    finally:
+        conn.close()
 
 
 def is_run_id(run_id: str) -> bool:
@@ -47,15 +84,19 @@ def is_run_id(run_id: str) -> bool:
         return False
 
 
+def file_name(run_id: str) -> str:
+    if not is_run_id(run_id):
+        raise ValueError("This is not a run ID.")
+    return f"{run_id}.docx"
+
+
 class FolderOriginalStore:
     def __init__(self, folder: Path) -> None:
         self.folder = folder
 
     def save(self, run_id: str, data: bytes) -> None:
-        if not is_run_id(run_id):
-            raise ValueError("This is not a run ID.")
+        path = self.folder / file_name(run_id)
         self.folder.mkdir(mode=0o700, parents=True, exist_ok=True)  # only the owner can look inside
-        path = self.folder / f"{run_id}.docx"
         with open(path, "xb") as file:  # x: fails if the file exists
             file.write(data)
 
@@ -63,30 +104,31 @@ class FolderOriginalStore:
         if not is_run_id(run_id):
             return None
         try:
-            return (self.folder / f"{run_id}.docx").read_bytes()
+            return (self.folder / file_name(run_id)).read_bytes()
         except FileNotFoundError:
             return None
+
+    def delete(self, run_id: str) -> None:
+        (self.folder / file_name(run_id)).unlink(missing_ok=True)
 
 
 class SqliteRunStore:
     def __init__(self, conn: sqlite3.Connection) -> None:
         self.conn = conn
 
-    def load(self, run_id: str) -> CheckedRun | None:
-        report = storage.run_report(self.conn, run_id)
-        if report is None:
-            return None
-        findings = [row for row in storage.get_findings(self.conn, run_id)
-                    if row["route"] in ("reported", "queued")]
-        return CheckedRun.model_validate({**report, "findings": findings})
+    def start(self, run_id: str, document: str, choices: CheckChoices | None, now: str) -> None:
+        storage.start_run(self.conn, run_id, document, choices, now)
 
-    def history(self, run_id: str) -> list[HistoryEntry]:
-        return storage.get_history(self.conn, run_id)
+    def finish(self, run_id: str, started: str, log: RunLog, report: Report) -> bool:
+        return storage.finish_run(self.conn, run_id, started, log, report)
+
+    def record(self, run_id: str) -> RunRecord | None:
+        return storage.get_record(self.conn, run_id)
 
     def add(self, run_id: str, entry: HistoryEntry) -> None:
         try:
             storage.add_history(self.conn, run_id, entry)
         except sqlite3.IntegrityError as error:
-            if any(saved.number == entry.number for saved in self.history(run_id)):
+            if any(saved.number == entry.number for saved in storage.get_history(self.conn, run_id)):
                 raise HistoryChanged from error
             raise

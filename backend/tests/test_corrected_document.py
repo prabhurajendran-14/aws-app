@@ -441,7 +441,7 @@ TWO_WRONG = [paragraph(run("Pay ", bold=True), run("the fee"), in_font("Arial", 
 
 def test_good_font_fix_passes(check):
     checked = check(*copy.deepcopy(TWO_WRONG), font="arial_10")
-    run_ = checked.runs.load(checked.run_id)
+    run_ = checked.checked_run()
     assert [(f.id, f.skill, f.paragraph_index) for f in run_.findings] == [
         (1, "font_and_size", 0), (2, "font_and_size", 1)]
     good = corrected_docx(checked.data, [], [FONT_FIX])
@@ -536,7 +536,7 @@ def test_font_fix_and_text_edit_in_one_paragraph_are_told_apart():
 
 def test_font_fix_that_did_nothing_is_noticed(check):
     checked = check(*copy.deepcopy(TWO_WRONG), font="arial_10")
-    run_ = checked.runs.load(checked.run_id)
+    run_ = checked.checked_run()
     [problem] = checklist_again(checked.data, [], run_.findings, run_.choices, [FONT_FIX])
     assert (problem.check, problem.finding_id, problem.paragraph_index) == ("checklist_again", 1, 0)
     assert "The fix is still needed" in problem.message
@@ -545,7 +545,7 @@ def test_font_fix_that_did_nothing_is_noticed(check):
 
 def test_new_problem_in_a_paragraph_with_a_font_fix_names_it(check):
     checked = check(*copy.deepcopy(TWO_WRONG), font="arial_10")
-    run_ = checked.runs.load(checked.run_id)
+    run_ = checked.checked_run()
     document = Document(io.BytesIO(corrected_docx(checked.data, [], [FONT_FIX])))
     document.paragraphs[0].runs[1].text = "the  fee [INSERT DATE]"
     problems = checklist_again(save(document), [], run_.findings, run_.choices, [FONT_FIX])
@@ -568,7 +568,7 @@ def test_new_problem_blocks_the_download(check):
 
 def test_fix_that_is_still_needed_is_noticed(check):
     checked = check(paragraph(run("See Section 4 within 30 days")))
-    run_, edits = checked.runs.load(checked.run_id), [edit(1, 11, 12, "°"), edit(2, 23, 24, "°")]
+    run_, edits = checked.checked_run(), [edit(1, 11, 12, "°"), edit(2, 23, 24, "°")]
     good = corrected_docx(checked.data, edits)
     assert checklist_again(good, edits, run_.findings, run_.choices) == []
     [problem] = checklist_again(corrected_docx(checked.data, edits[:1]), edits, run_.findings, run_.choices)
