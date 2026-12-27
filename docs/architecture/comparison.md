@@ -138,7 +138,7 @@ For Options 1 and 2. The review code already reaches its data through two small 
 
 ### Long documents need testing
 
-Each AI check has at most 8 turns and reads up to 60 paragraphs at a time, so it can run out on documents of more than about 420 paragraphs. Text in tables, headers, footers and footnotes isn't checked today, and the report says so.
+Each AI check has at most 8 turns and reads up to 60 paragraphs at a time, so it cannot finish on documents of more than 420 paragraphs. The app leaves the AI checks out for those and says so. Text in tables, headers, footers and footnotes isn't checked today, and the report says so.
 
 The corrected copy is built and checked again for every result and download. That took 4.6 seconds for 400 paragraphs with 2,800 fixes ([decision 0004](../decisions/0004-change-text-in-place.md)), and the app accepts up to 2,000 paragraphs. A small container or function may be slower, and web requests have time limits: 30 seconds at API Gateway in Option 1, and 30 by default at CloudFront in Option 2. Measure it on AWS, then lower the paragraph limit if needed.
 

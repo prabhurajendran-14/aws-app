@@ -265,6 +265,23 @@ def test_report_names_each_ai_check_that_did_not_run(api):
         "because the AI service is not connected."]
 
 
+def test_a_document_too_long_for_the_ai_still_gets_the_other_checks(api, new_doc, tmp_path):
+    client, _ = api  # the fake AI has no replies, so a request would give another reason
+    for _ in range(421):
+        new_doc.add_paragraph("Payment is due within 30 days.")
+    path = tmp_path / "long.docx"
+    new_doc.save(path)
+    response = upload(client, path)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["not_checked"][3:] == [
+        "Defined terms, cross-references and party names were not checked, "
+        "because the document is too long for the AI checks."]
+    assert {f["skill"] for f in body["report"]} == {"non_breaking_spaces"}
+    assert body["partial"] and body["cost_usd"] == 0
+    assert client.get(f"/runs/{body['run_id']}/result").json()["result"] == "draft"  # never Ready
+
+
 def test_refused_file_says_nothing_was_checked(api, tmp_path):
     client, _ = api
     notes = tmp_path / "notes.txt"

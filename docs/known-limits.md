@@ -94,9 +94,9 @@ The three AI checks can miss a problem or report one that is not there. They do 
 
 ### Long documents
 
-A document can have 2,000 paragraphs, but above about 400 the AI checks may not finish. The page then says that they were not checked. Long documents with many fixes also take several seconds at each step.
+A document can have 2,000 paragraphs, but the three AI checks run only up to 420. For a longer one the page says that it is too long for the AI checks. Long documents with many fixes also take several seconds at each step.
 
-- **Why:** a limit on AI requests keeps the cost of one document low. With the text read in blocks of 60, all three AI checks finished at 420 paragraphs and none at 421 (tested with a fake AI).
+- **Why:** a limit on AI requests keeps the cost of one document low. With the text read in blocks of 60, all three AI checks can finish at 420 paragraphs and none at 421 (tested with a fake AI). A longer document is not sent to the AI at all, so it costs nothing. The AI checks also stop starting new requests after 5 minutes, and the page then says that they took too long.
 - **Next:** raise the limit after trying real long documents, and make reading the file faster.
 
 ### The page is not the exact layout

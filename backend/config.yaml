@@ -14,6 +14,7 @@ llm:
   api_retries: 3                 # retries after a timeout, rate limit or server error
   backoff_seconds: 1.0           # waits 1, 2, 4 seconds between those retries
   max_calls_per_document: 30     # cost cap: most model calls for one document
+  max_seconds_per_document: 300  # no new model call for a document after this time
   # USD per million tokens, used to log the cost of each run. Check current pricing.
   input_price_per_mtok: 0.10
   output_price_per_mtok: 0.50
