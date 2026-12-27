@@ -11,22 +11,24 @@ type Props = {
 export function Checklist({ checks, notChecked, selectedSkill, onPick }: Props) {
   const passed = checks.filter((check) => check.status === 'passed').map((check) => check.name)
   return (
-    <nav aria-label="Checklist" data-tour="checklist" className="[--tour-offset:-4px] flex flex-col gap-0.5 px-3.5 pt-6 pb-8">
+    <nav aria-label="Checklist" className="flex flex-col gap-0.5 px-3.5 pt-6 pb-8">
       <h2 className="mb-2 px-2.5 text-lg font-semibold">Checklist</h2>
-      {checks.filter((check) => check.total > 0).map(({ skill, name, status, left }) => (
-        <button
-          key={skill} type="button" aria-pressed={skill === selectedSkill} onClick={() => onPick(skill)}
-          className="flex min-h-11.5 w-full cursor-pointer items-center justify-between gap-2.5 rounded-md px-2.5 py-1.5 text-left text-[15px] hover:bg-panel-light aria-pressed:bg-desk aria-pressed:font-semibold"
-        >
-          <span>{name}</span>
-          <span
-            // Teal is only easy to read on white, and a chosen or hovered line is grey.
-            className={`flex-none text-sm font-semibold ${left === 0 ? 'rounded-[3px] bg-white px-1 text-done' : status === 'to_fix' ? 'text-primary' : 'text-flag'}`}
+      <div data-tour="checklist" className="flex flex-col gap-0.5">
+        {checks.filter((check) => check.total > 0).map(({ skill, name, status, left }) => (
+          <button
+            key={skill} type="button" aria-pressed={skill === selectedSkill} onClick={() => onPick(skill)}
+            className="flex min-h-11.5 w-full cursor-pointer items-center justify-between gap-2.5 rounded-md px-2.5 py-1.5 text-left text-[15px] hover:bg-panel-light aria-pressed:bg-desk aria-pressed:font-semibold"
           >
-            {left ? `${left} left` : 'Done'}
-          </span>
-        </button>
-      ))}
+            <span>{name}</span>
+            <span
+              // Teal is only easy to read on white, and a chosen or hovered line is grey.
+              className={`flex-none text-sm font-semibold ${left === 0 ? 'rounded-[3px] bg-white px-1 text-done' : status === 'to_fix' ? 'text-primary' : 'text-flag'}`}
+            >
+              {left ? `${left} left` : 'Done'}
+            </span>
+          </button>
+        ))}
+      </div>
       <div className="mx-2.5 mt-4 flex flex-col gap-1.5 border-t border-divider pt-3.5 text-sm/[1.55] text-ink-soft">
         <p><span className="rounded-[3px] bg-fix px-1.5 py-0.5 text-ink">Blue</span> we can fix it</p>
         <p><span className="rounded-[3px] bg-flag-pale px-1.5 py-0.5 text-ink">Red</span> you decide</p>

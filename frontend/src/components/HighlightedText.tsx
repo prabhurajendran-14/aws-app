@@ -70,7 +70,7 @@ export function HighlightedText({ text, fonts, findings, names, selectedId, onPi
     return (
       <span
         key={position} {...shared} role="button" tabIndex={0} aria-pressed={finding.id === selectedId}
-        aria-label={findingLabel(finding, names)}
+        aria-label={findingLabel(finding, names)} data-mark={finding.decision ? undefined : finding.kind}
         onKeyDown={(event: KeyboardEvent) => {
           if (event.key !== 'Enter' && event.key !== ' ') return
           event.preventDefault() // a space would scroll the page

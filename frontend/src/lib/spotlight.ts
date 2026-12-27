@@ -1,0 +1,160 @@
+/** Where the spotlight of the tour is, and where there is room for its card. All sizes are in pixels. */
+
+export type Box = { left: number; top: number; right: number; bottom: number }
+export type Side = 'right' | 'left' | 'bottom' | 'top'
+type Size = { width: number; height: number }
+
+export const AROUND = 8 // between a part and its ring
+export const BESIDE = 6 // between the ring and the arrow
+export const EDGE = 12 // between the card and the edge of the window
+export const ARROW = 10 // how far the arrow sticks out
+const CLEAR = 40 // above and below a part, so that the arrow beside it is not at a corner of the card
+const PHONE = 768 // below this width the card is never beside a part
+
+const windowSize = (): Size => ({ width: window.innerWidth, height: window.innerHeight })
+
+export const together = (boxes: Box[]): Box => ({
+  left: Math.min(...boxes.map((box) => box.left)), top: Math.min(...boxes.map((box) => box.top)),
+  right: Math.max(...boxes.map((box) => box.right)), bottom: Math.max(...boxes.map((box) => box.bottom)),
+})
+
+/** The part of a box inside another one. When it is outside, a line at the nearest edge. */
+export function within(box: Box, limit: Box): Box {
+  const x = (value: number) => Math.min(Math.max(value, limit.left), limit.right)
+  const y = (value: number) => Math.min(Math.max(value, limit.top), limit.bottom)
+  return { left: x(box.left), top: y(box.top), right: x(box.right), bottom: y(box.bottom) }
+}
+
+export function windowBox(): Box {
+  return { left: EDGE, top: EDGE, right: window.innerWidth - EDGE, bottom: window.innerHeight - EDGE }
+}
+
+export function between(from: Box, to: Box, progress: number): Box {
+  const at = (side: keyof Box) => from[side] + (to[side] - from[side]) * progress
+  return { left: at('left'), top: at('top'), right: at('right'), bottom: at('bottom') }
+}
+
+/** What is left over on each side of a part, after the card. Below zero: the card does not fit there. */
+function roomFor(part: Box, card: Size, { width, height }: Size): [Side, number][] {
+  const gap = BESIDE + ARROW + EDGE
+  const besides: [Side, number][] = [
+    ['right', width - part.right - gap - card.width], ['left', part.left - gap - card.width],
+  ]
+  const others: [Side, number][] = [
+    ['bottom', height - part.bottom - gap - card.height], ['top', part.top - gap - card.height],
+  ]
+  return width < PHONE ? others : [...besides, ...others]
+}
+
+/** The side with room for the card. It changes only when the present one is full. */
+export function sideFor(part: Box, card: Size, size: Size = windowSize(), now?: Side): Side {
+  const room = roomFor(part, card, size)
+  const fits = room.filter(([, left]) => left >= 0).map(([side]) => side)
+  if (now && fits.includes(now)) return now
+  return fits[0] ?? room.reduce((best, other) => (other[1] > best[1] ? other : best))[0]
+}
+
+/** What the card is placed against: clear of all parts, with the arrow at the nearest one. */
+export function anchorFor(boxes: Box[], side: Side): Box {
+  const all = together(boxes)
+  const nearest = boxes.find((box) => box[side] === all[side])!
+  return side === 'left' || side === 'right' ? { ...all, top: nearest.top, bottom: nearest.bottom }
+    : { ...all, left: nearest.left, right: nearest.right }
+}
+
+/** Whether any of a box can be seen in the window. */
+export const inWindow = ({ left, top, right, bottom }: Box) =>
+  right > left && bottom > top && right > 0 && bottom > 0 && left < window.innerWidth && top < window.innerHeight
+
+/** Whether a mark is on one line, without another mark right beside it. */
+const isAlone = (mark: Element) => mark.getClientRects().length < 2
+  && ![mark.previousSibling, mark.nextSibling].some((beside) => beside instanceof Element && beside.matches('[data-mark]'))
+
+/** The parts with this data-tour name. For "marks" it is an open blue and an open red mark in the text:
+ * rather two that are easy to see, and then the two nearest to each other. Never in the same paragraph,
+ * where their rings could touch. */
+export function partsOf(name: string): HTMLElement[] {
+  if (name !== 'marks') return [...document.querySelectorAll<HTMLElement>(`[data-tour="${name}"]`)].slice(0, 1)
+  const blue = [...document.querySelectorAll<HTMLElement>('[data-mark="fix"]')]
+  const red = [...document.querySelectorAll<HTMLElement>('[data-mark="flag"]')]
+  const paragraph = (mark: Element) => mark.closest('[data-paragraph]')
+  const cost = (pair: Element[]) => {
+    const { top, bottom } = together(pair.map((mark) => mark.getBoundingClientRect()))
+    return bottom - top + pair.filter((mark) => !isAlone(mark)).length * window.innerHeight
+  }
+  const pairs = blue.flatMap((one) => red.filter((other) => paragraph(one) !== paragraph(other))
+    .map((other) => ({ pair: [one, other], cost: cost([one, other]) })))
+  if (!pairs.length) return [...blue, ...red].slice(0, 1)
+  return pairs.reduce((best, other) => (other.cost < best.cost ? other : best)).pair
+}
+
+/** The panels with their own scroll bar that a part is in, from the inside out. */
+export function panelsOf(part: Element): Element[] {
+  const panels: Element[] = []
+  for (let box = part.parentElement; box && box !== document.body; box = box.parentElement) {
+    if (/auto|scroll/.test(getComputedStyle(box).overflowY)) panels.push(box)
+  }
+  return panels
+}
+
+/** What can be seen of the parts: one box for each, or one for each line of a mark. A part too tall to leave room for the card counts
+ * only from its start. One that is scrolled out of its panel is a line at the edge of that panel. */
+export function boxesOf(parts: Element[], card: Size): Box[] {
+  const size = windowSize()
+  const pieces = parts.flatMap((part) => {
+    const lines = part.matches('[data-mark]') ? [...part.getClientRects()] : []
+    return (lines.length > 1 ? lines : [part.getBoundingClientRect()]).map((box) => ({ part, box: box as Box }))
+  })
+  return pieces.map(({ part, box }) => {
+    const { top, bottom } = box
+    for (const panel of panelsOf(part)) box = within(box, panel.getBoundingClientRect())
+    if (box.top === box.bottom && top !== bottom) return box
+    const around = { left: box.left - AROUND, top: box.top - AROUND, right: box.right + AROUND, bottom: box.bottom + AROUND }
+    const beside = roomFor(around, card, size).some(([side, left]) => (side === 'left' || side === 'right') && left >= 0)
+    const most = size.height - (beside ? 2 * CLEAR : 2 * EDGE + card.height + BESIDE + ARROW)
+    return { ...around, bottom: Math.min(around.bottom, around.top + most) }
+  })
+}
+
+/** Rounded boxes as one SVG path. */
+export function outline(boxes: Box[]): string {
+  return boxes.map(({ left, top, right, bottom }) => {
+    const [width, height] = [right - left, bottom - top]
+    const r = Math.min(8, width / 2, height / 2)
+    const corner = (x: number, y: number) => `a${r} ${r} 0 0 1 ${x * r} ${y * r}`
+    return `M${left + r} ${top}h${width - 2 * r}${corner(1, 1)}v${height - 2 * r}${corner(-1, 1)}`
+      + `h${2 * r - width}${corner(-1, -1)}v${2 * r - height}${corner(1, -1)}z`
+  }).join('')
+}
+
+/** Scrolls so that the parts and the card fit, and says how far everything scrolled. It moves nothing
+ * that is in the right place already. selected: something in the text that is good to see too. */
+export function scrollTo(
+  parts: Element[], card: HTMLElement, selected?: Element | null,
+): { box: Element; from: number; to: number }[] {
+  const page = document.documentElement
+  const panels = panelsOf(parts[0])
+  const start = [...panels, page].map((box) => ({ box, from: box.scrollTop }))
+  const size = { width: card.offsetWidth, height: card.offsetHeight }
+  selected?.scrollIntoView({ block: 'nearest' })
+
+  for (const panel of panels) {
+    const [part, box] = [parts[0].getBoundingClientRect(), panel.getBoundingClientRect()]
+    if (part.top - AROUND >= box.top + EDGE && part.bottom + AROUND <= box.bottom - EDGE) continue
+    panel.scrollTop += part.top - box.top - Math.max(EDGE + AROUND, (box.height - part.height) / 2)
+  }
+
+  const all = together(boxesOf(parts, size))
+  const [top, bottom] = [all.top - EDGE, window.innerHeight - EDGE - all.bottom] // free above and below
+  const beside = ['left', 'right'].includes(sideFor(all, size))
+  const covered = parts.some((part) => {
+    const { left, right, bottom: end } = part.getBoundingClientRect()
+    const over = document.elementsFromPoint?.((left + right) / 2, end - 2).find((element) => !card.contains(element))
+    return over && !part.contains(over) && !over.contains(part) // such as the panel at the bottom of a phone
+  })
+  const extra = CLEAR - EDGE
+  if (beside && !covered) page.scrollTop += Math.min(top - extra, 0) || Math.max(extra - bottom, 0)
+  else if (covered || top < 0 || bottom < 0 || Math.max(top, bottom) < size.height + BESIDE + ARROW) page.scrollTop += top
+
+  return start.map(({ box, from }) => ({ box, from, to: box.scrollTop }))
+}

@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { checkDocument, type ApiError } from '../api/client'
 import { ExamplePage } from '../components/ExamplePage'
 import { HelpLink } from '../components/HelpLink'
@@ -54,7 +54,11 @@ function Choice({ name, value, chosen, onChoose, width, children }: ChoiceProps)
   )
 }
 
-export function UploadPage({ onTour }: { onTour: (runId: string) => void }) {
+type Props = { onTour: (runId: string) => void; finished: boolean } // finished: the tour, just now
+
+export function UploadPage({ onTour, finished }: Props) {
+  const title = useRef<HTMLHeadingElement>(null)
+  useEffect(() => { if (finished) title.current?.focus() }, [finished])
   const [checking, setChecking] = useState(false)
   const [problem, setProblem] = useState('')
   const [documentType, setDocumentType] = useState<DocumentType>()
@@ -92,15 +96,20 @@ export function UploadPage({ onTour }: { onTour: (runId: string) => void }) {
           <HelpLink className="text-primary hover:text-primary-hover" />
         </div>
         <div data-tour="purpose" className="flex flex-col gap-2.5">
-          <h1 tabIndex={-1} className="text-[40px]/[1.1] font-semibold outline-none tracking-tight text-balance">Check a Word document</h1>
+          <h1 ref={title} tabIndex={-1} aria-describedby={finished ? 'tour-finished' : undefined} className="text-[40px]/[1.1] font-semibold outline-none tracking-tight text-balance">Check a Word document</h1>
           <p className="max-w-[34em] text-[17px]/normal text-ink-soft">
             Choose how it should look, then review each suggestion. Your original file is never changed.
           </p>
         </div>
 
+        {finished && (
+          <p id="tour-finished" className="max-w-[520px] rounded-md bg-panel px-4 py-3 font-medium">
+            Tour finished. Now try your own document.
+          </p>
+        )}
         <TourButton onStart={onTour} />
 
-        <form data-tour="choices" onSubmit={send} className="flex flex-col gap-7">
+        <form onSubmit={send} className="flex flex-col gap-7">
           <div className="flex max-w-[520px] flex-col gap-2">
             <Label htmlFor="reviewer">Your name</Label>
             <Input
@@ -111,30 +120,32 @@ export function UploadPage({ onTour }: { onTour: (runId: string) => void }) {
             <p id="reviewer-hint" className="text-sm text-ink-soft">Saved with every change you approve.</p>
           </div>
 
-          <Choices legend="Document type">
-            {TYPES.map(({ value, name, rule }) => (
-              <Choice
-                key={value} name="document_type" value={value} width="flex-[1_1_220px]"
-                chosen={documentType} onChoose={() => setDocumentType(value)}
-              >
-                <span className="flex flex-col gap-0.5">
-                  <span className="font-medium">{name}</span>
-                  <span className="text-sm text-ink-soft">{rule}</span>
-                </span>
-              </Choice>
-            ))}
-          </Choices>
+          <div data-tour="choices" className="flex max-w-[520px] flex-col gap-7">
+            <Choices legend="Document type">
+              {TYPES.map(({ value, name, rule }) => (
+                <Choice
+                  key={value} name="document_type" value={value} width="flex-[1_1_220px]"
+                  chosen={documentType} onChoose={() => setDocumentType(value)}
+                >
+                  <span className="flex flex-col gap-0.5">
+                    <span className="font-medium">{name}</span>
+                    <span className="text-sm text-ink-soft">{rule}</span>
+                  </span>
+                </Choice>
+              ))}
+            </Choices>
 
-          <Choices legend="Body font">
-            {FONTS.map((choice) => (
-              <Choice
-                key={choice.value} name="font" value={choice.value} width="flex-[1_1_150px]"
-                chosen={font?.value} onChoose={() => setFont(choice)}
-              >
-                <span className={choice.face}>{choice.name}</span>
-              </Choice>
-            ))}
-          </Choices>
+            <Choices legend="Body font">
+              {FONTS.map((choice) => (
+                <Choice
+                  key={choice.value} name="font" value={choice.value} width="flex-[1_1_150px]"
+                  chosen={font?.value} onChoose={() => setFont(choice)}
+                >
+                  <span className={choice.face}>{choice.name}</span>
+                </Choice>
+              ))}
+            </Choices>
+          </div>
 
           <div className="flex max-w-[520px] flex-col gap-2">
             <Label htmlFor="file">Word document</Label>

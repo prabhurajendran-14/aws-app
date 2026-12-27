@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { decide, getReport, getReview, previewReplacement, type ApiError } from '../api/client'
 import { AllFixes, type Sent } from '../components/AllFixes'
 import { Checklist } from '../components/Checklist'
@@ -15,9 +15,11 @@ import { DOCUMENT_TYPES, FONTS } from '../lib/choices'
 import { focusTitle } from '../lib/focus'
 import { inOrder } from '../lib/findings'
 import { rememberReviewer, reviewerName } from '../lib/reviewer'
+import type { Wanted } from '../lib/tour'
 import type { Action, Report, Review, ReviewFinding } from '../types/api'
 
-export function ReviewPage({ runId }: { runId: string }) {
+/** wanted: the item that the tour talks about. */
+export function ReviewPage({ runId, wanted }: { runId: string; wanted?: Wanted }) {
   const [opened, setOpened] = useState<{ review: Review; report: Report }>()
   const [problem, setProblem] = useState('')
 
@@ -30,7 +32,7 @@ export function ReviewPage({ runId }: { runId: string }) {
     return () => { left = true }
   }, [runId])
 
-  if (opened) return <OpenReview first={opened.review} report={opened.report} />
+  if (opened) return <OpenReview first={opened.review} report={opened.report} wanted={wanted} />
   return <Opening page="Review" waiting="Opening your document…" problem={problem} />
 }
 
@@ -45,7 +47,7 @@ function nextOpen(findings: ReviewFinding[], id: number): ReviewFinding | undefi
 
 const firstOpen = (findings: ReviewFinding[]) => findings.find((finding) => !finding.decision) ?? findings[0]
 
-function OpenReview({ first, report }: { first: Review; report: Report }) {
+function OpenReview({ first, report, wanted }: { first: Review; report: Report; wanted?: Wanted }) {
   const [review, setReview] = useState(first)
   const [reviewer, setReviewer] = useState(reviewerName)
   const [saving, setSaving] = useState(false)
@@ -59,6 +61,21 @@ function OpenReview({ first, report }: { first: Review; report: Report }) {
   const itemTitle = useRef<HTMLHeadingElement>(null)
   const panel = useRef<HTMLElement>(null)
   useEffect(() => focusTitle(pageTitle.current), []) // the button that led here is gone
+
+  // The tour only selects. It neither decides nor takes the focus, and it scrolls the page itself.
+  const [shownFor, setShownFor] = useState<Wanted>()
+  if (wanted !== shownFor) {
+    setShownFor(wanted)
+    const fits = ({ decision, kind, skill }: ReviewFinding) =>
+      !decision && (wanted === 'fix' ? kind === 'fix' : skill === wanted)
+    const now = findings.find((finding) => finding.id === selectedId)
+    const next = now && fits(now) ? undefined : findings.find(fits)
+    if (next) {
+      setSelectedId(next.id)
+      setProblem('')
+    }
+  }
+  useLayoutEffect(() => { picked.current = selectedId }, [selectedId])
 
   const selected = findings.find((finding) => finding.id === selectedId)
   const names = Object.fromEntries(review.checks.map((check) => [check.skill, check.name]))
@@ -193,7 +210,7 @@ function OpenReview({ first, report }: { first: Review; report: Report }) {
           />
         </div>
         <main className="flex flex-col items-center bg-desk px-[clamp(14px,2vw,28px)] pt-7 pb-10">
-          <div data-tour="document" className="flex w-full max-w-4xl flex-col gap-3.5">
+          <div className="flex w-full max-w-4xl flex-col gap-3.5">
             <SampleNote review={review} />
             {report.partial && (
               <p className="rounded-md border-l-4 border-flag bg-white px-4 py-3 font-medium">

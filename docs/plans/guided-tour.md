@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task, in one session without subagents. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 Spec: the owner's request of 27 December 2026 is the spec, as the owner confirmed the same day. The app itself: [../specs/smart-checklist.md](../specs/smart-checklist.md).
-Status: Approved by the owner, 27 December 2026. Built, and waits for the owner to try it.
+Status: Approved by the owner, 27 December 2026. Built, and its content is approved. Task 4 changed how the tour looks and moves.
 
 **Goal:** someone who has never seen the app understands it in about two minutes, and finds the answer to any later question on one page.
 
@@ -183,20 +183,22 @@ TourButton({ onStart: (runId: string) => void })
 TourCard({ step, number, onMove: (steps: 1 | -1) => void, onEnd: () => void })
 ```
 
+**Task 4 replaced part of this:** the parts and texts of steps 2, 4, 5 and 6, the place of the card, Skip, and what Finish does. The table is up to date, the rules that changed are in Task 4.
+
 **The steps:**
 
 | # | Page | `data-tour` | Title | Text |
 |---|---|---|---|---|
 | 1 | Upload | `purpose`, the heading | Check before it goes out | This app finds style and consistency problems in a Word document and helps you correct them. Small mistakes are easy to miss when you check by hand. |
-| 2 | Upload | `choices`, the form | Your name and two choices | The document type sets the spacing rules and the font is what the text is checked against, here US and Arial 10. Enter your name to try the buttons, because it is saved with each decision. |
-| 3 | Review | `checklist` | What was checked | Each line is one check, with the number of items left to decide. Choose a line to go to its first open item, so that nothing is forgotten. |
-| 4 | Review | `document` | Blue and red | Blue is something the app can fix, with a blue line for a wrong font or size. Red needs your judgement, so spend your time there. |
-| 5 | Review | `decide` | Decide one at a time | Accept makes the change, Reject keeps the text, and Undo takes a decision back. Previous and Next go through every item, and nothing changes without your yes. |
-| 6 | Review | `decide` | Red items are yours | Choose Defined terms in the checklist, then type other words with Change text, or press Correct in Word or Not a problem. The app does not decide here, because only you know what is meant. |
+| 2 | Upload | `choices`, the document type and the font | Two choices, and your name | The document type sets the spacing rules and the font is what the text is checked against, here US and Arial 10. Enter your name above them to try the buttons, because it is saved with each decision. |
+| 3 | Review | `checklist`, its lines | What was checked | Each line is one check, with the number of items left to decide. Choose a line to go to its first open item, so that nothing is forgotten. |
+| 4 | Review | `marks`, one blue and one red mark in the text | Blue and red | Blue is something the app can fix, with a blue line for a wrong font or size. Red needs your judgement, so spend your time there. |
+| 5 | Review | `buttons`: Accept, Reject, Previous, Next | Decide one at a time | Accept makes the change, Reject keeps the text, and Undo takes a decision back. Previous and Next go through every item, and nothing changes without your yes. |
+| 6 | Review | `red-buttons`, of a selected Defined terms item | Red items are yours | This Defined terms item is selected for you, but not decided. Type other words with Change text, or press Correct in Word or Not a problem, because only you know what is meant. |
 | 7 | Review | `all-fixes` | Many fixes at once | Accept all fixes asks first and leaves the red items alone. Undo everything takes decisions back, so you can try it safely. |
 | 8 | Download | `safety` | The new copy is checked | Three safety checks compare the new copy with your original and run the rule checks again. They catch a change that nobody approved. |
-| 9 | Download | `result` | Ready, Draft or Blocked | Ready means that everything is decided, Draft that something is open or was not checked, and Blocked that a safety check failed and there is no download. You cannot see Blocked in this sample, because nothing in it fails. |
-| 10 | Download | `download` | Your copy and its report | You download a new Word file, and your original is never changed. Change report opens a list of every decision, to keep with the file. |
+| 9 | Download | `result`, the word and its sentence | Ready, Draft or Blocked | Ready means that everything is decided, Draft that something is open or was not checked, and Blocked that a safety check failed and there is no download. You cannot see Blocked in this sample, because nothing in it fails. |
+| 10 | Download | `download`, the button and Change report | Your copy and its report | You download a new Word file, and your original is never changed. Change report opens a list of every decision, to keep with the file. |
 | 11 | Report | `decisions` | Who decided what | The report shows the text before and after, with the person and the time. Print it or save it as a PDF, for when someone asks what was changed. |
 | 12 | Report | `not-checked` | What the app does not do | Tables, headers, footers and footnotes are not checked, so read those yourself. The Help page lists every other limit. |
 
@@ -230,6 +232,31 @@ TourCard({ step, number, onMove: (steps: 1 | -1) => void, onEnd: () => void })
 - [x] **3. Try it for real** as in "Try it". jsdom draws nothing, so only this shows whether the card covers its target. Write down what was awkward and the time it took.
 - [x] **4. Update `README.md` and the files table of `react-frontend.md`, run the checks in both folders and commit:** `feat: a guided tour with the sample document`
 
+### Task 4: How the tour looks and moves
+
+Asked for by the owner on 27 December 2026, after trying Task 3. One commit, tests first, no new library.
+
+**Files:** create `src/lib/spotlight.ts` (where the ring and the card go), `src/lib/useSpotlight.ts` (follows the part, frame by frame), `src/components/Spotlight.tsx` (the dimmed page with the ring); modify `TourCard`, `App`, the pages and components with a `data-tour` name, `index.css`, `test-setup.ts`.
+
+**Rules:**
+
+- The page is dimmed softly, except for the part and 8 pixels around it, with a blue ring. A thin white edge keeps the ring clear on the dark header. It takes no clicks, so the real buttons work.
+- The card is a Popover of `radix-ui`, with an arrow. It is on the right, left, below or above, the first of these with room. Below 768 pixels it is only below or above. It keeps its side while there is room.
+- The card never covers the part. When a part is too tall to leave room for the card, such as a long list of decisions, only its start is highlighted.
+- Step 4 takes the blue and the red mark that are nearest to each other, and rather two that are alone on one line. A mark over two lines gets a ring for each line.
+- Step 6 selects the first open Defined terms item, and step 5 the first open blue one, unless such an item is selected already. The tour never decides, and the focus stays in the card.
+- The ring, the card and the page move together in 250 ms. The page scrolls only when it must. With "reduce motion" all three are there at once.
+- When the user scrolls the part out of sight, the dimming is lifted until it is back. When the part does not exist, the card stays where it is, without an arrow, and after 0.4 seconds it says "You cannot see this part right now."
+- Escape and the X close the tour, and the page stays where it is. Escape works on the whole page, but first closes an open question of "Accept all fixes".
+- The left and right arrow keys go back and forward on the whole page, except in a field or a choice, or together with Alt, Ctrl, Shift or Cmd. The right arrow does not finish the tour.
+- Finish goes to the Upload page with "Tour finished. Now try your own document." and the focus on its title. The message is read with the title, and is gone after leaving the page.
+- A Popover keeps Tab inside. The card does not, because the page must stay within reach.
+
+- [x] **1. Test, then write `spotlight.ts`:** the side with room, the arrow, which marks, the rings, the glide of the page.
+- [x] **2. Test, then change the card and the pages:** what each step points at, step 6 and Back, arrow keys, Tab, Escape, the X, Finish, with and without movement.
+- [x] **3. Measure in a real browser** at 1440 x 900, 1280 x 720 and 390 x 844, all 12 steps, with nothing decided and with all fixes accepted.
+- [x] **4. Update this plan, run the checks and commit:** `feat: a spotlight and a card beside each part of the tour`
+
 ---
 
 ## Coverage
@@ -259,7 +286,7 @@ Every button, check, colour, mark, result, message and page, found by reading th
 | Word document, choose or drop a file | `UploadPage` | Help: H6 |
 | Check document | `UploadPage` | Help: H3 |
 | "What we fix" example: Before, After, Fix, Flag | `ExamplePage` | Help: H4 |
-| Take the tour; Next, Back, Skip, Finish | new | Help: H1. The card explains itself |
+| Take the tour; Next, Back, the X, Finish | `TourButton`, `TourCard` | Help: H1. The card explains itself |
 | A line of the checklist | `Checklist` | Both: T3, H3 |
 | A highlight or blue line in the text, to select an item | `HighlightedText`, `FindingsInText` | Both: T4, H3 |
 | Accept, Reject | `SelectedItem` | Both: T5, H3 |
@@ -305,7 +332,7 @@ Every button, check, colour, mark, result, message and page, found by reading th
 | Progress bar, "5 of 23 decided" | `ReviewPage` | Help: H4 |
 | Teal, dark grey and red page header: Ready, Draft and Blocked | `DownloadPage` | Both: T9, H5 |
 | Paler buttons: something is being saved, or nothing is ticked | `button` | Help: H4 |
-| Outline around a part during the tour | new | Tour: it shows itself |
+| Dimmed page and ring during the tour | `Spotlight` | Tour: it shows itself |
 
 ### Results and safety checks
 
@@ -379,3 +406,10 @@ The owner also asked for these:
 - The sample opens in under half a second.
 - The full test suites are too much for this computer all at once: seven parts side by side made tests run into their time limits. Three backend parts, then the page, take one to two minutes.
 - **Not tried:** a real phone, a screen reader, and other browsers.
+
+The points above are about Task 3. In Task 4:
+
+- **Measured in headless Chrome:** in all 72 views (12 steps, three sizes, two states) the card covered nothing and was fully in the window with its arrow, as long as the part was in sight. The ring, the card and the page each took between 0.2 and 0.25 seconds with places in between, and none with "reduce motion". While scrolling, the ring was never off by a pixel.
+- **What only the browser showed:** a ring around a wrapped mark also held words that are not marked; the arrow pointed between the two marks; the page jumped from step 4 to 5 instead of gliding; and after "Accept all fixes" the whole page stayed dimmed, because the panel had moved to the next item. All four are fixed.
+- **On a phone, after deciding the item of step 6,** the card stays where it was and covers the start of the next item until Next is pressed or the tour is closed.
+- **The Popover adds an empty Tab stop** at the start and the end of the page while the tour is open. It comes with the library.

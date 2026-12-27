@@ -179,7 +179,7 @@ function OpenResult({ first }: { first: Opened }) {
   return (
     <div className="flex min-h-screen flex-col">
       <title>{`${name}: ${review.document} - AI Document QA`}</title>
-      <header data-tour="result" className={`[--tour-line:white] [--tour-offset:-6px] flex flex-col gap-2.5 px-[clamp(20px,2.5vw,32px)] pt-4.5 pb-7 text-white ${band}`}>
+      <header className={`flex flex-col gap-2.5 px-[clamp(20px,2.5vw,32px)] pt-4.5 pb-7 text-white ${band}`}>
         <div className="flex flex-wrap justify-between gap-x-8">
           <a href={reviewAddress(review.run_id)} className={link}>Back to review</a>
           <div className="flex flex-wrap gap-x-8">
@@ -189,13 +189,15 @@ function OpenResult({ first }: { first: Opened }) {
         </div>
         <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-5">
           <div className="flex min-w-0 flex-[1_1_440px] flex-col gap-2">
-            <h1 ref={title} tabIndex={-1} aria-describedby="summary" className="text-[44px]/[1.05] font-semibold tracking-tight outline-none">
-              {name}
-            </h1>
-            <p id="summary" className="max-w-[36em] text-lg">{summary(result, { fixes, typed })}</p>
+            <div data-tour="result" className="flex w-fit flex-col gap-2">
+              <h1 ref={title} tabIndex={-1} aria-describedby="summary" className="text-[44px]/[1.05] font-semibold tracking-tight outline-none">
+                {name}
+              </h1>
+              <p id="summary" className="max-w-[36em] text-lg">{summary(result, { fixes, typed })}</p>
+            </div>
             <p className="text-[15px] wrap-anywhere">{review.document}</p>
           </div>
-          <div data-tour="download" className="[--tour-offset:6px] flex flex-wrap items-center gap-x-6 gap-y-2.5">
+          <div data-tour="download" className="flex flex-wrap items-center gap-x-6 gap-y-2.5">
             <a href={reportAddress(review.run_id)} className={link}>Change report</a>
             {!blocked && (
               <Button asChild variant="light" size="lg">
