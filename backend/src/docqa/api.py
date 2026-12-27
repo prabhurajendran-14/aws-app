@@ -12,8 +12,6 @@ Endpoints:
     POST /sample                    check the sample document of the tour, with saved AI answers
     GET  /runs                      recent runs
     GET  /runs/{run_id}             one run's report as it stands now
-    GET  /review-queue              findings waiting for a person
-    POST /findings/{id}/review      accept or reject a queued finding
 
 Reviewing a checked document:
     GET  /runs/{run_id}/review      the document's text, with every finding and its place
@@ -42,13 +40,12 @@ from urllib.parse import quote
 
 from fastapi import Depends, FastAPI, Form, HTTPException, UploadFile
 from fastapi.responses import JSONResponse, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from docqa import sample, storage, tracing
 from docqa.api_errors import ErrorMessage, add_error_handlers, blocked_download
 from docqa.api_frontend import frontend_folder, serve_frontend
 from docqa.api_positions import (
-    finding_for_javascript,
     report_for_javascript,
     result_for_javascript,
     review_for_javascript,
@@ -119,16 +116,6 @@ def get_review_service(conn: sqlite3.Connection = Depends(get_db),
 
 
 # --- Request and response shapes (they also document the API at /docs) ---------
-
-class Decision(BaseModel):
-    accepted: bool
-    reviewer: str = Field(min_length=1, max_length=100)
-
-
-class DecisionResult(BaseModel):
-    finding_id: int
-    run_status: str
-
 
 class SampleOpened(BaseModel):
     run_id: str
@@ -229,22 +216,6 @@ def run(run_id: str, conn: sqlite3.Connection = Depends(get_db)) -> dict:
     if result is None:
         raise HTTPException(status_code=404, detail="Run not found.")
     return report_for_javascript(result)
-
-
-@app.get("/review-queue")
-def queue(conn: sqlite3.Connection = Depends(get_db)) -> list[dict]:
-    return [finding_for_javascript(finding) for finding in storage.review_queue(conn)]
-
-
-@app.post("/findings/{finding_id}/review")
-def review(finding_id: int, decision: Decision,
-           conn: sqlite3.Connection = Depends(get_db)) -> DecisionResult:
-    try:
-        status = storage.record_decision(conn, finding_id, decision.accepted, decision.reviewer)
-    except storage.ReviewError as error:
-        code = 404 if "does not exist" in str(error) else 409
-        raise HTTPException(status_code=code, detail=str(error)) from error
-    return DecisionResult(finding_id=finding_id, run_status=status)
 
 
 # --- Reviewing a checked document --------------------------------------------------

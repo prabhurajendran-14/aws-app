@@ -9,6 +9,7 @@ from docqa import storage
 from docqa.api import app, get_client, get_settings
 from docqa.config import Settings, Storage
 from docqa.models import CheckChoices
+from docqa.review.models import HistoryEntry
 from docqa.run_logging import check_and_log
 
 US = CheckChoices(document_type="us", font="calibri_11")
@@ -113,8 +114,11 @@ def test_database_from_before_positions_still_works(settings, old_database, save
     old = storage.run_report(conn, "old-run")
     assert [f["quote"] for f in old["report"]] == ["Section 4"]
     assert positions(old["report"]) == [(None, None, None)]
-    [queued] = storage.review_queue(conn)
-    assert storage.record_decision(conn, queued["id"], True, "Prabhu") == "final"
+    [queued] = old["pending_review"]
+    storage.add_history(conn, "old-run", HistoryEntry(
+        number=1, action="correct_in_word", finding_ids=[queued["id"]], reviewer="Sam Example",
+        at="2026-12-26T10:00:00+00:00"))
+    assert storage.run_report(conn, "old-run")["status"] == "final"
     conn.close()
 
     _, log = check_and_log(save("See Section 4."), settings, client=None, choices=US)

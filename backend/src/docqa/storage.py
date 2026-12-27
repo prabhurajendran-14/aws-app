@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -85,10 +84,6 @@ CREATE INDEX IF NOT EXISTS findings_by_run ON findings(run_id);
 
 # Columns added after the first version. NULL in rows saved before they existed.
 ADDED_FINDING_COLUMNS = {"start_position": "INTEGER", "end_position": "INTEGER", "replacement": "TEXT"}
-
-
-class ReviewError(Exception):
-    """A review decision that cannot be recorded (unknown, not queued, or already decided)."""
 
 
 def connect(db_path: str | Path) -> sqlite3.Connection:
@@ -211,48 +206,7 @@ def run_report(conn: sqlite3.Connection, run_id: str) -> dict | None:
     }
 
 
-def review_queue(conn: sqlite3.Connection) -> list[dict]:
-    """Every queued finding still waiting for a decision, oldest run first."""
-    rows = conn.execute(
-        f"""SELECT {FINDING_COLUMNS}, runs.document, runs.timestamp
-            FROM findings f
-            JOIN runs ON runs.run_id = f.run_id
-            LEFT JOIN reviews r ON r.finding_id = f.id
-            WHERE f.route = 'queued' AND r.finding_id IS NULL
-            ORDER BY runs.timestamp, f.id""").fetchall()
-    return [dict(row) for row in rows]
-
-
 # --- Human review -------------------------------------------------------------
-
-def record_decision(conn: sqlite3.Connection, finding_id: int, accepted: bool,
-                    reviewer: str) -> str:
-    """Save a decision and return the run's status afterwards.
-
-    The run becomes final when none of its queued findings is still undecided.
-    """
-    row = conn.execute(
-        """SELECT f.run_id, f.route, r.finding_id AS decided
-           FROM findings f LEFT JOIN reviews r ON r.finding_id = f.id WHERE f.id = ?""",
-        (finding_id,)).fetchone()
-    if row is None:
-        raise ReviewError(f"Finding {finding_id} does not exist.")
-    if row["route"] != "queued":
-        raise ReviewError(f"Finding {finding_id} is not in the review queue.")
-    if row["decided"] is not None:
-        raise ReviewError(f"Finding {finding_id} has already been reviewed.")
-
-    run_id = row["run_id"]
-    entry = HistoryEntry(number=len(get_history(conn, run_id)) + 1,
-                         action="correct_in_word" if accepted else "not_a_problem",
-                         finding_ids=[finding_id], reviewer=reviewer,
-                         at=datetime.now(UTC).isoformat(timespec="seconds"))
-    try:
-        add_history(conn, run_id, entry)
-    except sqlite3.IntegrityError as error:
-        raise ReviewError("Someone else changed this document at the same moment. Try again.") from error
-    return conn.execute("SELECT status FROM runs WHERE run_id = ?", (run_id,)).fetchone()["status"]
-
 
 def get_history(conn: sqlite3.Connection, run_id: str) -> list[HistoryEntry]:
     rows = conn.execute("SELECT * FROM history WHERE run_id = ? ORDER BY number", (run_id,)).fetchall()
@@ -260,7 +214,7 @@ def get_history(conn: sqlite3.Connection, run_id: str) -> list[HistoryEntry]:
 
 
 def add_history(conn: sqlite3.Connection, run_id: str, entry: HistoryEntry) -> None:
-    """Save one decision, and bring the review queue and the run's status in line with it.
+    """Save one decision, and bring the table reviews and the run's status in line with it.
 
     Raises sqlite3.IntegrityError, with nothing saved, if the number is already taken.
     """
