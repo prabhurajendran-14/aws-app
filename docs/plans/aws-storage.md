@@ -506,4 +506,6 @@ What is most likely to go wrong for a user, and the test that covers it:
 
 ## Problems we hit
 
-None yet.
+- **The page tests sometimes failed on a busy computer** (27 December 2026). Two causes:
+  - The longest tour tests take 2 seconds, and more than the limit of 5 on a busy computer. On one shared processor core, two of them stopped at 5 seconds, although nothing was wrong. A test now has 30 seconds, `findBy` and `waitFor` look for 5 seconds instead of 1, and two test files run at once instead of three.
+  - "the spotlight glides to the next part" was really unsteady. It counted how many outlines were drawn in half a second, and a busy computer draws fewer. Its clock now moves with each frame, and it also passes when a frame takes 150 ms.
