@@ -30,6 +30,10 @@ class CallBudgetExceeded(Exception):
     """The per-document cap on model calls was reached (the cost cap)."""
 
 
+class CheckTimeExceeded(CallBudgetExceeded):
+    """The AI checks of one document have used up their time."""
+
+
 @dataclass
 class ToolCall:
     id: str
@@ -147,6 +151,8 @@ class LLMClient:
     errors: list[ErrorRecord] = field(default_factory=list)
     attempts: int = 0  # every request sent, including failed ones; the cost cap counts these
     sleep: Callable[[float], None] = time.sleep  # tests pass a fake so they never wait
+    clock: Callable[[], float] = time.monotonic
+    started: float | None = None  # when the first request was sent
 
     @classmethod
     def from_settings(cls, settings: LLMSettings) -> LLMClient:
@@ -159,7 +165,12 @@ class LLMClient:
 
     def call(self, skill: str, *, system: str, messages: list[dict], tools: list[dict]) -> LLMResponse:
         retries = self.settings.api_retries
+        if self.started is None:
+            self.started = self.clock()
         for attempt in range(retries + 1):
+            if self.clock() - self.started >= self.settings.max_seconds_per_document:
+                raise CheckTimeExceeded(
+                    f"out of time: the AI checks may take {self.settings.max_seconds_per_document:g} seconds")
             if self.attempts >= self.settings.max_calls_per_document:
                 raise CallBudgetExceeded(
                     f"reached the cap of {self.settings.max_calls_per_document} calls for this document")

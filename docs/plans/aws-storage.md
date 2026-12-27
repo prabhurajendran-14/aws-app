@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task, in one session without subagents. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 Spec: [../architecture/02-ecs-fargate.md](../architecture/02-ecs-fargate.md), the code changes in [../architecture/comparison.md](../architecture/comparison.md#code-changes-every-option-needs), and the owner's requests of 27 December 2026. The owner confirmed the same day that these are the spec. Screens: [Upload](../design/screens/Main.dc.html) and [Download](../design/screens/Download.dc.html).
-Status: The owner's answers are worked in, 27 December 2026. Building waits for the owner's go-ahead.
+Status: Approved by the owner, 27 December 2026. Task 1 is built, on `feature/aws-storage`. The other tasks wait for the owner's go-ahead.
 
 **Goal:** the app can keep its data on AWS, delete it on time, check long documents without a long web request, and let in only people with the access code.
 
@@ -13,7 +13,7 @@ Status: The owner's answers are worked in, 27 December 2026. Building waits for 
 
 ## Global constraints
 
-- Five tasks, five pull requests into `develop`, in this order. The owner merges them. This file is committed on `feature/aws-storage`. The branch of Task 1 starts there, so the plan goes in with the first pull request.
+- Five tasks, five pull requests into `develop`, in this order. The owner merges them. This file and Task 1 are on `feature/aws-storage`, so they go in with the first pull request.
 - Tests first. Each test is seen to fail before the code is written.
 - Tests never reach AWS and never use a real AWS login. They use `moto` with made-up keys.
 - `DOCQA_STORAGE` is `local` (the default) or `aws`. With `aws`, `DOCQA_BUCKET` and `DOCQA_TABLE` name the bucket and the table. **"Online" in this plan means `aws`.**
@@ -86,7 +86,7 @@ One more partition, `run_id = "TO-DELETE"`, has one record per document that sti
 
 ### Task 1: Limits on the AI checks
 
-Branch `feature/ai-limits`. First request, item 5, plus the total time limit that Task 3 relies on.
+Branch `feature/aws-storage`, as the owner decided. First request, item 5, plus the total time limit that Task 3 relies on.
 
 **Files:** `config.py`, `config.yaml`, `llm_client.py`, `pipeline.py`, `display.py`, `review/help.py`, `docs/known-limits.md`, `frontend/src/lib/help.ts`. Tests: `test_llm_skills.py`, `test_display.py`, `test_api.py`.
 
@@ -95,7 +95,7 @@ Branch `feature/ai-limits`. First request, item 5, plus the total time limit tha
 - `LLMSettings.max_seconds_per_document: float = 300`
 - `CheckTimeExceeded(CallBudgetExceeded)`, raised by `LLMClient.call` before a request that would start too late. `LLMClient` gets `clock: Callable[[], float] = time.monotonic`
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```python
 def test_a_document_that_is_too_long_never_reaches_the_ai():
@@ -119,17 +119,17 @@ def test_a_slow_check_stops_and_gives_what_it_has():
     assert set(failed) == {"cross_references", "party_names"}
 ```
 
-- [ ] **Step 2:** Run `pytest -q tests/test_llm_skills.py tests/test_display.py`. The new tests fail.
-- [ ] **Step 3:** Build it. The length is checked in `run_llm_skills`, after the "no client" case. New lines in `PLAIN_REASONS`: `("too long", "the document is too long for the AI checks")` and `("out of time", "the AI checks took too long")`. The rule checks still run and the result stays Draft, as for any check that did not run.
-- [ ] **Step 4:** Add an API test: an upload of 421 paragraphs answers 200 with the sentence above in `not_checked`.
-- [ ] **Step 5:** New text for the known limit "Long documents": "A document can have 2,000 paragraphs, but the three AI checks run only up to 420. For a longer one the page says that it is too long for the AI checks. Long documents with many fixes also take several seconds at each step." Add the same advice (split the document) to the messages in `help.ts`.
-- [ ] **Step 6:** Run all checks and commit: `feat: say when a document is too long for the AI checks`.
+- [x] **Step 2:** Run `pytest -q tests/test_llm_skills.py tests/test_display.py`. The new tests fail.
+- [x] **Step 3:** Build it. The length is checked in `run_llm_skills`, after the "no client" case. New lines in `PLAIN_REASONS`: `("too long", "the document is too long for the AI checks")` and `("out of time", "the AI checks took too long")`. The rule checks still run and the result stays Draft, as for any check that did not run.
+- [x] **Step 4:** Add an API test: an upload of 421 paragraphs answers 200 with the sentence above in `not_checked`.
+- [x] **Step 5:** New text for the known limit "Long documents": "A document can have 2,000 paragraphs, but the three AI checks run only up to 420. For a longer one the page says that it is too long for the AI checks. Long documents with many fixes also take several seconds at each step." Add the same advice (split the document) to the messages in `help.ts`.
+- [x] **Step 6:** Run all checks and commit: `feat: say when a document is too long for the AI checks`.
 
 ---
 
 ### Task 2: One storage interface, with S3 and DynamoDB
 
-Branch `feature/aws-storage`. First request, item 1. The page does not change, and `/check` still waits.
+Branch `feature/storage-on-aws`. First request, item 1. The page does not change, and `/check` still waits.
 
 **Files:** `review/stores.py`, `review/aws_stores.py`, `review/report.py`, `review/models.py`, `review/service.py`, `storage.py`, `run_logging.py`, `sample.py`, `api.py`, `config.py`, `requirements.txt`, `scripts/correct_one.py`. Tests: `conftest.py`, `test_stores.py`, `test_api.py`, `test_review_api.py`, `test_sample.py`, `test_frontend.py`. Docs: `README.md`, `docs/decisions/0009-keep-document-text-apart.md`.
 
@@ -382,7 +382,9 @@ Branch `feature/access-code`. First request, item 4, with answers 3 and 4 of the
 
 **The limit.** Ten wrong tries in 10 minutes from one visitor stop that visitor for the rest of the 10 minutes. Others notice nothing.
 
-- **A wrong cookie counts as a wrong try too.** The key comes from the code, so someone could otherwise guess codes by sending made-up cookies. The same wrong value counts once, so a browser with an old cookie is not stopped. A real cookie that has ended does not count.
+- **A cookie with a wrong signature counts as one wrong try.** The key comes from the code, so someone could otherwise guess codes by sending made-up cookies. A browser sends its cookie with every request, so the same wrong cookie counts only once per visitor, however often it comes. This is what every browser has after the code was changed.
+- **An expired cookie with a correct signature never counts.** It proves that the visitor had the right code.
+- In both cases the 401 answer also tells the browser to delete the cookie, with the same name, path and settings that it was set with.
 - A stopped visitor is also refused with the right code or a new right cookie, or guessing could go on. A cookie that this server has already accepted keeps working, so one person's mistakes do not throw out colleagues who share an address.
 - **Online the visitor is the address in `CloudFront-Viewer-Address`**, without the port. The app never reads `X-Forwarded-For`, to which a visitor can add. If the header is missing, there twice or not an address, the request is refused and the log says that the setting is wrong. The app does not fall back to another address.
 - **On a laptop it is the direct address of the connection.** The commands in `README.md` get `--no-proxy-headers`.
@@ -414,7 +416,19 @@ def test_one_visitor_cannot_lock_out_another(online):
     assert enter(online, "192.0.2.1", CODE) == 200
 
 def test_made_up_cookies_count_as_wrong_codes(online): ... # ten different ones, then 429, also with the right code
-def test_an_old_cookie_does_not_stop_a_visitor(online): ... # the same one 50 times, then the new code works
+def test_an_expired_cookie_never_counts(online):
+    # nine wrong codes, then 20 different expired cookies with a correct signature, 50 requests each
+    assert statuses == {401} and enter(online, VISITOR, CODE) == 200
+
+def test_a_cookie_with_a_wrong_signature_counts_once(online):
+    # after the code was changed: the old cookie 50 times, then nine wrong codes: 401 each time
+    assert enter(online, VISITOR, NEW_CODE) == 429         # one cookie and nine codes make ten
+    # and with eight wrong codes instead of nine, the new code gives 200
+
+@pytest.mark.parametrize("cookie", ["expired", "wrong signature", "nonsense"])
+def test_the_browser_is_told_to_delete_a_bad_cookie(online, cookie): ...
+    # 401 with Set-Cookie: empty, Max-Age=0, Path=/, and Secure online. The next request has no cookie
+def test_no_cookie_is_not_a_wrong_try(online): ...         # 50 requests without one, then the code works
 def test_a_colleague_who_is_in_stays_in(online): ...       # same address, cookie accepted before the stop
 
 def test_x_forwarded_for_changes_nothing(online, laptop): ... # a new value for each try, and still 429
@@ -434,7 +448,7 @@ def test_off_by_default(laptop): ...                       # needed is false and
 def test_online_needs_a_proper_code(code, starts): ...
 ```
 
-- [ ] **Step 2:** Run them, see them fail, then build it as a small ASGI class. Compare with `hmac.compare_digest`. Wrong tries are kept in memory as hashes and dropped after 10 minutes.
+- [ ] **Step 2:** Run them, see them fail, then build it as a small ASGI class. Compare with `hmac.compare_digest`, and check the signature before the time, because only a correct signature makes an expired cookie harmless. Wrong tries are kept in memory as hashes and dropped after 10 minutes.
 - [ ] **Step 3: Write the failing page tests.**
   - When a code is needed, the Upload page shows **Access code** above **Your name**, as a password field with the hint "The code you were given". When it is not needed, the field is not there.
   - "Check document" and "Take the tour" both send the code first. A wrong one shows the server's message at the field, and nothing is uploaded.
@@ -487,7 +501,7 @@ What is most likely to go wrong for a user, and the test that covers it:
 1. The approved architecture and the owner's requests are the spec.
 2. `GET /runs`, the list of all runs, is removed.
 3. Wrong codes are limited per visitor, by the address that CloudFront sets. On a laptop by the direct address. Online the code has at least 16 characters.
-4. The cookie's key comes from the access code, so a restart does not ask again and a new code signs everyone out. It lasts 12 hours, scripts cannot read it, and online it is sent only over HTTPS.
+4. The cookie's key comes from the access code, so a restart does not ask again and a new code signs everyone out. It lasts 12 hours, scripts cannot read it, and online it is sent only over HTTPS. An expired cookie never counts as a wrong try. One with a wrong signature counts once, and the server tells the browser to delete it.
 5. The first start after Task 4 may delete the old local documents. It first prints once how many.
 
 ## Problems we hit

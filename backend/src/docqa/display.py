@@ -10,6 +10,8 @@ PLAIN_REASONS = [
     ("unavailable", "the AI service did not answer"),
     ("AuthenticationError", "the AI service did not accept the API key"),
     ("PermissionDeniedError", "the AI service did not accept the API key"),
+    ("too long", "the document is too long for the AI checks"),
+    ("out of time", "the AI checks took too long"),
     ("reached the cap", "this document needs more AI requests than the limit allows"),
     ("without calling a tool", "the AI's answer could not be used"),
     ("not in the right form", "the AI's answer could not be used"),

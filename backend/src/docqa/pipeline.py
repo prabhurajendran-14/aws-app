@@ -32,6 +32,9 @@ def run_llm_skills(doc: Document, client: LLMClient | None,
     failed: dict[str, str] = {}
     if client is None:
         return [], {skill: "LLM not configured; rules-only report" for skill in LLM_SKILLS}
+    longest = settings.llm.longest_document
+    if len(doc.paragraphs) > longest:  # it would run out of turns, after paying for all of them
+        return [], dict.fromkeys(LLM_SKILLS, f"too long: {len(doc.paragraphs)} paragraphs, limit {longest}")
 
     for skill, check in LLM_SKILLS.items():
         if failed and any("unavailable" in reason for reason in failed.values()):

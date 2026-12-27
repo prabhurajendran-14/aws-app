@@ -127,6 +127,8 @@ export const MESSAGES: { title: string; entries: Entry[] }[] = [
     { term: 'No problems found', text: 'The checks that ran found nothing. Read what was not checked as well.' },
     { term: 'Some checks did not run', text: 'There may be more problems. The checklist names the checks and the reason, and the result stays Draft.' },
     { term: 'The AI checks were not checked, because …', text: 'The AI service is not connected, did not answer, did not accept the key or gave an answer that could not be used, or the document needs more AI requests than the limit allows. The other checks still ran.' },
+    { term: '… because the document is too long for the AI checks.', text: 'The other checks still ran. To get the AI checks too, split the document and check each part. What is not checked, on this page, says how long a document can be for them.' },
+    { term: '… because the AI checks took too long.', text: 'The AI service was slow, so the app stopped waiting. The other checks still ran. Upload the document again later.' },
     { term: 'Blue fixes are left in the document', text: 'So many fixes still need a decision.' },
     { term: 'Every blue fix has a decision.', text: 'Only red items are left.' },
     { term: 'The blue fixes that are left overlap a change you accepted.', text: 'Reject them, or undo the change that they overlap.' },

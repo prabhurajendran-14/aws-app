@@ -26,6 +26,8 @@ def test_nothing_is_said_when_every_check_ran():
     ("party_names: the model replied without calling a tool", "the AI's answer could not be used."),
     ("party_names: no report after 8 turns", "the AI's answer could not be used."),
     ("unexpected error: BadRequestError", "of an unexpected error."),
+    ("too long: 421 paragraphs, limit 420", "the document is too long for the AI checks."),
+    ("out of time: the AI checks may take 300 seconds", "the AI checks took too long."),
     ("something new", "of an unexpected error."),
 ])
 def test_each_reason_is_in_plain_words(reason, words):

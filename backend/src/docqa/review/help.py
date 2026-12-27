@@ -155,9 +155,9 @@ KNOWN_LIMITS = [
     ),
     KnownLimit(
         title="Long documents",
-        text="A document can have 2,000 paragraphs, but above about 400 the AI checks may not finish. The "
-             "page then says that they were not checked. Long documents with many fixes also take several "
-             "seconds at each step.",
+        text="A document can have 2,000 paragraphs, but the three AI checks run only up to 420. For a "
+             "longer one the page says that it is too long for the AI checks. Long documents with many "
+             "fixes also take several seconds at each step.",
     ),
     KnownLimit(
         title="The page is not the exact layout",

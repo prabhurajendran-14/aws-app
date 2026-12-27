@@ -29,8 +29,14 @@ class LLMSettings(BaseModel):
     api_retries: int = 3
     backoff_seconds: float = 1.0
     max_calls_per_document: int = 30
+    max_seconds_per_document: float = 300
     input_price_per_mtok: float = 0.10
     output_price_per_mtok: float = 0.50
+
+    @property
+    def longest_document(self) -> int:
+        """Most paragraphs one AI check can read. Its last turn is for the report."""
+        return self.max_paragraphs_per_fetch * (self.max_tool_turns - 1)
 
 
 class Limits(BaseModel):

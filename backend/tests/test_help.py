@@ -4,7 +4,7 @@ from docx import Document as new_document
 from fastapi.testclient import TestClient
 
 from docqa.api import app, get_settings
-from docqa.config import REPO_ROOT, Limits, Settings
+from docqa.config import REPO_ROOT, Limits, Settings, load_settings
 from docqa.models import HouseStyle
 from docqa.parser import read_document
 from docqa.review.checklist import CHECKS
@@ -66,6 +66,13 @@ def test_known_limits_are_the_written_ones():
     part = text.split("## For people who check documents\n")[1].split("\n## For people who run the app\n")[0]
     written = [section.strip().split("\n\n") for section in part.split("### ")[1:]]
     assert [(limit.title, limit.text) for limit in KNOWN_LIMITS] == [(title, first) for title, first, *_ in written]
+
+
+def test_long_documents_names_the_real_limits():
+    settings = load_settings()
+    [limit] = [limit for limit in KNOWN_LIMITS if limit.title == "Long documents"]
+    assert f"{settings.limits.max_paragraphs:,} paragraphs" in limit.text
+    assert f"only up to {settings.llm.longest_document}." in limit.text
 
 
 def test_help_through_the_api():

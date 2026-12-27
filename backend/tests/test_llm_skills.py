@@ -1,8 +1,18 @@
 """LLM skill tests. Every test uses FakeBackend: no API key, no network, no cost."""
 import pytest
 
-from docqa.config import PROMPTS_DIR, LLMSettings, load_prompt, load_settings
-from docqa.llm_client import AnthropicBackend, FakeBackend, LLMClient, LLMResponse, TextBlock, ToolCall
+from docqa.config import PROMPTS_DIR, LLMSettings, Settings, load_prompt, load_settings
+from docqa.llm_client import (
+    AnthropicBackend,
+    FakeBackend,
+    LLMClient,
+    LLMResponse,
+    TextBlock,
+    ToolCall,
+    TransientLLMError,
+)
+from docqa.models import Document, DocumentMeta, Paragraph
+from docqa.pipeline import run_llm_skills
 from docqa.skills.llm import LLM_SKILLS, defined_terms
 from docqa.skills.llm.base import LLMSkillError, get_paragraphs, tool_definitions
 
@@ -178,3 +188,80 @@ def test_replay_of_an_unknown_document_falls_back_to_rules(new_doc, parse, tmp_p
     report = check_document(str(path), Settings(), ReplayClient({}, Settings().llm))
     assert report.partial and "no recorded run" in report.failed_skills["defined_terms"]
     assert [f.skill for f in report.findings] == ["placeholders"]
+
+
+# --- Limits on the AI checks: the length of the document, and the time ----------------------
+
+EMPTY_REPORT = reply(("report_findings", {"findings": []}))
+
+
+def document_of(count):
+    paragraphs = [Paragraph(index=i, text=f"Made-up paragraph {i}.", style="Normal", heading_level=None, runs=[])
+                  for i in range(count)]
+    return Document(name="made-up.docx", paragraphs=paragraphs, tables=[],
+                    meta=DocumentMeta(title=None, author=None, paragraph_count=count, table_count=0, word_count=0))
+
+
+def reading_all(count):
+    """The replies of an AI that reads the whole document in the largest blocks, then reports."""
+    blocks = [reply(("get_paragraphs", {"start": start, "end": start + 59})) for start in range(0, count, 60)]
+    return [*blocks, EMPTY_REPORT]
+
+
+def test_the_longest_document_can_be_read_to_the_end():
+    settings = load_settings()
+    assert settings.llm.longest_document == 420
+    backend = FakeBackend(reading_all(420) * 3)
+    found, failed = run_llm_skills(document_of(420), LLMClient(backend=backend, settings=settings.llm), settings)
+    assert (found, failed, backend.responses) == ([], {}, [])
+    last_block = backend.requests[-1]["messages"][-1]["content"][0]["content"]
+    assert "Made-up paragraph 419." in last_block
+
+
+def test_a_document_that_is_too_long_never_reaches_the_ai():
+    backend = FakeBackend(reading_all(421) * 3)
+    found, failed = run_llm_skills(document_of(421), LLMClient(backend=backend, settings=LLMSettings()), Settings())
+    assert found == [] and backend.requests == []  # so it costs nothing
+    assert failed == dict.fromkeys(LLM_SKILLS, "too long: 421 paragraphs, limit 420")
+
+
+class Clock:
+    def __init__(self):
+        self.seconds = 1000.0
+
+    def __call__(self):
+        return self.seconds
+
+
+class SlowBackend(FakeBackend):
+    """Each request takes this many seconds."""
+
+    def __init__(self, responses, clock, seconds):
+        super().__init__(responses)
+        self.clock, self.seconds = clock, seconds
+
+    def create(self, **request):
+        self.clock.seconds += self.seconds
+        return super().create(**request)
+
+
+@pytest.mark.parametrize("seconds, not_run", [
+    (299, {"party_names"}),  # the second check may still start, the third may not
+    (300, {"cross_references", "party_names"}),
+])
+def test_a_slow_check_stops_and_keeps_what_it_has(seconds, not_run):
+    clock = Clock()
+    backend = SlowBackend([reply(("report_findings", {"findings": [GOOD_FINDING]}))] * 3, clock, seconds)
+    client = LLMClient(backend=backend, settings=LLMSettings(), clock=clock)
+    found, failed = run_llm_skills(document_of(3), client, Settings())
+    assert found[0].skill == "defined_terms"
+    assert set(failed) == not_run and all("out of time" in reason for reason in failed.values())
+    assert len(backend.requests) == 3 - len(not_run)
+
+
+def test_retries_stop_when_the_time_is_over():
+    clock = Clock()
+    backend = SlowBackend([TransientLLMError("busy")] * 4, clock, 300)
+    client = LLMClient(backend=backend, settings=LLMSettings(), clock=clock, sleep=lambda s: None)
+    _, failed = run_llm_skills(document_of(3), client, Settings())
+    assert len(backend.requests) == 1 and all("out of time" in reason for reason in failed.values())
