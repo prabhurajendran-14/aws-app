@@ -36,7 +36,7 @@ def nothing_of_this_computer(monkeypatch, tmp_path_factory):
     folder = tmp_path_factory.mktemp("app")
     monkeypatch.setattr(config, "REPO_ROOT", folder)
     monkeypatch.setattr("tempfile.tempdir", str(tmp_path_factory.mktemp("tmp")))
-    for name in ("DOCQA_DB_PATH", "DOCQA_LOG_DIR", "DOCQA_ACCESS_CODE"):
+    for name in ("DOCQA_DB_PATH", "DOCQA_LOG_DIR", "DOCQA_ACCESS_CODE", "DOCQA_VERSION"):
         monkeypatch.delenv(name, raising=False)
     use_access_code(app, config.Settings())  # the start of the app does this, and most tests do not start it
     get_settings.cache_clear()

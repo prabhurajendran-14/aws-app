@@ -104,6 +104,14 @@ def open_runs(settings: Settings) -> Iterator[RunStore]:
         conn.close()
 
 
+def storage_problems(settings: Settings) -> list[str]:
+    """What of the storage cannot be used, in words that are safe to log. A laptop makes its own when it needs it."""
+    if settings.storage.kind == "aws":
+        from docqa.review import aws_stores
+        return aws_stores.storage_problems(settings.storage.bucket, settings.storage.table)
+    return []
+
+
 def is_run_id(run_id: str) -> bool:
     """Run IDs are UUIDs. Anything else could be a path that leads out of the folder."""
     try:

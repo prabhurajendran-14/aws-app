@@ -22,6 +22,8 @@ from __future__ import annotations
 import gzip
 import json
 import logging
+import uuid
+from collections.abc import Callable
 from datetime import datetime
 from functools import lru_cache
 from time import sleep
@@ -30,7 +32,7 @@ from typing import TYPE_CHECKING, Any
 import boto3
 from boto3.dynamodb.types import TypeDeserializer, TypeSerializer
 from botocore.config import Config
-from botocore.exceptions import ClientError
+from botocore.exceptions import BotoCoreError, ClientError
 
 from docqa.models import CheckChoices, RunLog
 from docqa.review.models import HistoryEntry, RunRecord, StoredFinding
@@ -57,6 +59,27 @@ def aws_client(service: str) -> Any:
     # At level DEBUG, botocore logs whole requests and answers, so also document text.
     logging.getLogger("botocore").setLevel(logging.INFO)
     return boto3.Session().client(service, config=LIMITS)
+
+
+def storage_problems(bucket: str, table: str) -> list[str]:
+    """Looks for a file and a record that do not exist, which changes nothing. This finds a wrong name, wrong keys,
+    no network and a role that may not read. It does not find a role that may not write."""
+    nobody = str(uuid.uuid4())
+    looks = {
+        "the table in DOCQA_TABLE": lambda: DynamoRunStore(aws_client("dynamodb"), table).run(nobody),
+        "the bucket in DOCQA_BUCKET": lambda: S3OriginalStore(aws_client("s3"), bucket).read(nobody)}
+    return [f"{name} cannot be used ({reason})" for name, look in looks.items() if (reason := why_not(look))]
+
+
+def why_not(look: Callable[[], Any]) -> str | None:
+    """Only the kind of error. The words of AWS can hold the number of the account."""
+    try:
+        look()
+    except ClientError as error:
+        return error.response["Error"]["Code"]
+    except BotoCoreError as error:  # no answer, no sign-in or no region
+        return type(error).__name__
+    return None
 
 
 class S3OriginalStore:
@@ -99,10 +122,10 @@ class DynamoRunStore:
             self.to_delete(run_id, due_at(now))])
 
     def finish(self, run_id: str, started: str, log: RunLog, report: Report) -> bool:
-        run = self.client.get_item(TableName=self.table, Key=self.key(run_id, "RUN"), ConsistentRead=True).get("Item")
+        run = self.run(run_id)
         if run is None:
             return False
-        uploaded_at = plain(run)["uploaded_at"]
+        uploaded_at = run["uploaded_at"]
         findings = [finding.model_dump() for finding in stored_findings(report)]
         facts = [{name: value for name, value in f.items() if name in FACTS} for f in findings]
         text = [{name: value for name, value in f.items() if name == "id" or name not in FACTS} for f in findings]
@@ -201,11 +224,10 @@ class DynamoRunStore:
 
     def mark_deleted(self, run_id: str, now: datetime) -> None:
         for tries_left in reversed(range(MARK_TRIES)):
-            run = self.client.get_item(
-                TableName=self.table, Key=self.key(run_id, "RUN"), ConsistentRead=True).get("Item")
+            run = self.run(run_id)
             steps = [self.to_delete(run_id, now)]
             if run is not None:
-                status = plain(run)["status"]
+                status = run["status"]
                 steps.append({"Update": {
                     "TableName": self.table, "Key": self.key(run_id, "RUN"),
                     "UpdateExpression": "SET has_text = :no, #status = :new", "ConditionExpression": "#status = :old",
@@ -235,6 +257,11 @@ class DynamoRunStore:
         """DynamoDB does this by itself."""
 
     # --- Records --------------------------------------------------------------------------
+
+    def run(self, run_id: str) -> dict[str, Any] | None:
+        """The record RUN."""
+        answer = self.client.get_item(TableName=self.table, Key=self.key(run_id, "RUN"), ConsistentRead=True)
+        return plain(answer["Item"]) if "Item" in answer else None
 
     def key(self, run_id: str, part: str) -> dict:
         return typed({"run_id": run_id, "part": part})

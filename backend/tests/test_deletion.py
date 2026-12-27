@@ -650,6 +650,7 @@ def wait_until(condition):
 def test_the_running_app_deletes_what_is_due(api, monkeypatch):
     """At the start, and then again and again, also after a round that failed."""
     reviewed(api)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "made-up")  # with aws the app does not start without one
     monkeypatch.setattr("docqa.api.get_settings", lambda: api.settings)
     monkeypatch.setattr(deletion, "EVERY", timedelta(seconds=0.05))
     rounds, real = [], deletion.delete_due
@@ -673,6 +674,7 @@ def test_a_failed_delete_survives_a_restart(api, monkeypatch):
     reviewed(api)
     fails_once(monkeypatch, api, "delete")
     assert api.http.delete(api.run).json() == {"state": "deleting"}
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "made-up")  # with aws the app does not start without one
     monkeypatch.setattr("docqa.api.get_settings", lambda: api.settings)
     with TestClient(app):  # a new start of the app
         wait_until(lambda: saved_files(api.storage) == {} and nothing_to_do(api))

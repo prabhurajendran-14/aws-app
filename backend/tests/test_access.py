@@ -359,7 +359,8 @@ def get():
 def aws(monkeypatch):
     for name, value in {"DOCQA_STORAGE": "aws", "DOCQA_BUCKET": "made-up", "DOCQA_TABLE": "made-up"}.items():
         monkeypatch.setenv(name, value)
-    monkeypatch.setattr("docqa.api.prepare", lambda settings, now: None)  # there is no table
+    monkeypatch.setattr("docqa.api.stop_if_not_ready", lambda settings: None)  # there is no table
+    monkeypatch.setattr("docqa.api.prepare", lambda settings, now: None)
 
     async def nothing(settings):
         pass
