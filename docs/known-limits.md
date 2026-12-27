@@ -12,8 +12,8 @@ The first part is for people who check documents. The Help page shows the same t
 
 Tables, headers, footers and footnotes are not checked. An automatic table of contents and the text in some Word form fields, called content controls, are not read either. The page shows "Part of the document: not shown" in their place, and "Not checked" names the table of contents and says how many form fields there are.
 
-- **Why:** the checks were built for body paragraphs, and the owner accepted a clear "not checked" note for a proof of concept. Only a form field around whole paragraphs is left out and counted, and one with others inside it counts once. A form field inside a paragraph is read like other text (tested). The table of contents is recognised by the mark Word gives the ones from its gallery, not by its text.
-- **Next:** tables, the most useful part to add.
+- **Why:** the checks were built for body paragraphs, and the owner accepted a clear "not checked" note for a proof of concept. Only a form field around whole paragraphs is left out and counted, and one with others inside it counts once. A form field inside a paragraph is read like other text (tested). The table of contents is recognised by the mark Word gives the ones from its gallery, not by its text. One without that mark is read and checked like normal text, so its lines can get font flags (seen in a real Word file).
+- **Next:** tables, the most useful part to add. Then recognise a table of contents by its field and styles.
 
 ### Headings get fewer checks
 
@@ -82,7 +82,7 @@ You can type new words for defined terms, cross-references and party names, and 
 
 Text that was inserted, deleted, moved or reformatted with tracked changes is reported, but you accept or reject the changes in Word. Tracked changes in tables and to the page setup are not reported.
 
-- **Why:** † accepting or rejecting a change is a decision about the text, and Word already does it well. Tables are not read, and a change to the page setup is not in any text (tested).
+- **Why:** † accepting or rejecting a change is a decision about the text, and Word already does it well. Tables are not read, and a change to the page setup is not in any text (tested). Word sometimes marks a moved sentence only at its old place, so only that place is flagged (seen in a real Word file).
 - **Next:** † nothing planned.
 
 ### The AI can be wrong
@@ -147,7 +147,7 @@ The tour's sample document shows AI results from an earlier check. The rest of i
 |---|---|---|
 | **Do not put it online.** There is no access control, and files are never deleted | † It was built to run locally first | Both, before the first release on AWS |
 | No evaluation score covers the two checks on spaces, only tests with made-up text | The labels of the samples do not include them ([0003](decisions/0003-new-checks-stay-out-of-the-evaluation.md)) | † Label the samples again if the checks change much |
-| Streamlit and `check_one.py` ask for no choices, so they leave those two checks out | They came with the original project | Remove Streamlit |
+| `check_one.py` asks for no choices, so it leaves those two checks out | It came with the original project | † Let it take the two choices |
 | A fix to a check may be needed in two repositories | The original stays as it was shown ([0002](decisions/0002-separate-repository-for-aws.md)) | † Stop maintaining the original |
 | The database and files are on the local disk | † Simple, and enough for one computer | DynamoDB and S3. A container's disk is erased with it |
 | No limit on how many checks run at once | † One person uses it today | † Set one with the hosting work |

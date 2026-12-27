@@ -1,5 +1,6 @@
 """API tests with FastAPI's TestClient: real HTTP requests to the app, in memory.
 The settings point at a temp database and the LLM is faked, so nothing costs money."""
+import sqlite3
 from pathlib import Path
 
 import pytest
@@ -73,35 +74,50 @@ def test_check_returns_report_and_queue(api):
 def test_review_flow_finalises_the_run(api):
     client, scripted = api
     scripted += [report(finding(13, "section 3", 0.5)), report(finding(4, "section 5", 0.4)), report()]
-    run_id = upload(client).json()["run_id"]
+    body = upload(client).json()
+    address = f"/runs/{body['run_id']}"
+    ids = {f["quote"]: f["id"] for f in body["pending_review"]}
+    assert set(ids) == {"section 3", "section 5"}
 
-    queue = client.get("/review-queue").json()
-    assert len(queue) == 2 and queue[0]["document"] == DOC.name
-    first, second = queue[0]["id"], queue[1]["id"]
+    def decide(action, quote):
+        answer = client.post(f"{address}/decisions", json={
+            "action": action, "finding_ids": [ids[quote]], "reviewer": "Sam Example"})
+        assert answer.status_code == 200
+        return client.get(address).json()
 
-    r = client.post(f"/findings/{first}/review", json={"accepted": True, "reviewer": "Prabhu"})
-    assert r.json() == {"finding_id": first, "run_status": "needs_review"}
-    r = client.post(f"/findings/{second}/review", json={"accepted": False, "reviewer": "Prabhu"})
-    assert r.json()["run_status"] == "final"
-
-    run = client.get(f"/runs/{run_id}").json()
+    assert decide("correct_in_word", "section 3")["status"] == "needs_review"
+    run = decide("not_a_problem", "section 5")
     assert run["status"] == "final" and run["pending_review"] == []
-    assert "section 3" in {f["quote"] for f in run["report"]}            # accepted -> report
+    assert "section 3" in {f["quote"] for f in run["report"]}            # a real problem -> report
     assert [f["quote"] for f in run["rejected_by_reviewer"]] == ["section 5"]
-    assert client.get("/review-queue").json() == []
 
 
-def test_review_errors(api):
+def test_decisions_saved_by_an_earlier_version_still_show(api, tmp_path):
+    """An earlier version also saved decisions one at a time. These are the rows it wrote."""
     client, scripted = api
-    scripted += [report(finding(4, "section 5", 0.4)), report(), report()]
-    upload(client)
-    queued = client.get("/review-queue").json()[0]["id"]
-    decision = {"accepted": True, "reviewer": "Prabhu"}
+    scripted += [report(finding(13, "section 3", 0.5)), report(finding(4, "section 5", 0.4)), report()]
+    body = upload(client).json()
+    run_id, at = body["run_id"], "2026-12-26T18:00:00+00:00"
+    ids = {f["quote"]: f["id"] for f in body["pending_review"]}
+    saved = [("section 3", "correct_in_word", 1), ("section 5", "not_a_problem", 0)]
+    conn = sqlite3.connect(tmp_path / "api.db")
+    with conn:
+        for number, (quote, action, accepted) in enumerate(saved, start=1):
+            conn.execute("INSERT INTO history VALUES (?, ?, ?, ?, NULL, ?, ?)",
+                         (run_id, number, action, f"[{ids[quote]}]", "Alex Example", at))
+            conn.execute("INSERT INTO reviews VALUES (?, ?, ?, ?)", (ids[quote], accepted, "Alex Example", at))
+        conn.execute("UPDATE runs SET status = 'final' WHERE run_id = ?", (run_id,))
+    conn.close()
 
-    assert client.post(f"/findings/{queued}/review", json=decision).status_code == 200
-    assert client.post(f"/findings/{queued}/review", json=decision).status_code == 409  # twice
-    assert client.post("/findings/99999/review", json=decision).status_code == 404
-    assert client.post(f"/findings/{queued}/review", json={"accepted": True}).status_code == 422
+    history = client.get(f"/runs/{run_id}/history").json()
+    assert [(e["number"], e["action"], e["finding_ids"], e["reviewer"], e["at"]) for e in history] == [
+        (1, "correct_in_word", [ids["section 3"]], "Alex Example", at),
+        (2, "not_a_problem", [ids["section 5"]], "Alex Example", at)]
+    # The change report takes the decision of each finding from the review.
+    decisions = {f["quote"]: f["decision"] for f in client.get(f"/runs/{run_id}/review").json()["findings"]}
+    for quote, action, _ in saved:
+        assert decisions[quote] == {"action": action, "text": None, "reviewer": "Alex Example", "at": at}
+    assert ids["section 3"] in client.get(f"/runs/{run_id}/result").json()["correct_in_word"]
 
 
 def test_bad_upload_is_rejected_and_logged(api, tmp_path):

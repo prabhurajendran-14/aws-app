@@ -153,7 +153,7 @@ def test_every_prompt_version_is_complete():
 
 
 def test_replay_reproduces_a_recorded_run():
-    """Replay mode serves the LLM findings recorded in run E, with no API calls."""
+    """ReplayClient serves the LLM findings recorded in run E, with no API calls."""
     from docqa.config import Settings
     from docqa.llm_client import ReplayClient
     from docqa.workflow import check_document

@@ -4,7 +4,7 @@ Usage:
     python scripts/build_showcase.py
 
 Every one of the 40 synthetic documents is parsed with the project's own parser and checked by
-the real pipeline, with the LLM skills in replay mode (real model output recorded in evaluation
+the real pipeline, with saved answers for the LLM skills (real model output recorded in evaluation
 run E), so the pages show exactly what the checker produced. Cost and time are the values
 recorded on that real run.
 

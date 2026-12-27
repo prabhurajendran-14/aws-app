@@ -101,11 +101,11 @@ In every option the application's logs go to CloudWatch. They hold the run ID, s
 
 Based on `backend/` at commit `464524f`. FastAPI, LangGraph, the seven rule checks, the three AI checks, the prompts and the guardrails are kept. Hosting adds no new checks.
 
-**Already built**, in `backend/src/docqa/review/` and the API: accepting and rejecting fixes, typed replacements, undo, the history, the safety checks and the corrected `.docx`. Only the React page for them is missing.
+**Already built**, in `backend/src/docqa/review/` and the API: accepting and rejecting fixes, typed replacements, undo, the history, the safety checks and the corrected `.docx`. The React page for them is built too.
 
 | Today | Problem | Change |
 |---|---|---|
-| Streamlit screen (`app/review_app.py`) | Being replaced | New React and TypeScript page: the two choices, upload, progress, review screen, undo, download and "Delete now" |
+| The React page does not show how far a check is, and has no "Delete now" | Both need the changes below | Add them. The rest of the page is built, and Streamlit is removed |
 | `POST /check` waits for the whole check | A long check outlasts the web request | Answer at once with a run ID, check in the background, let the page ask for the result |
 | A run is saved only when it finishes | The page can't show progress | Add `checking` and `failed` states, plus `waiting` in Option 1. Mark a run stuck for ten minutes as `failed`, so the user can try again. Until a check finishes, the review endpoints must say so |
 | The original is saved only after the check | A crash loses it, so the user must upload again | Save it first, and delete it if the document is refused |
@@ -120,14 +120,14 @@ Based on `backend/` at commit `464524f`. FastAPI, LangGraph, the seven rule chec
 | The size limit covers only the zipped file | A small `.docx` can unpack to something huge | Limit the unpacked size too |
 | Anyone can use the API | Strangers could spend the API credit | Add the shared access code described below |
 | Settings and prompts are found relative to the source folder | Breaks if installed as a package | Copy the project folder into the image with the same layout |
-| One requirements file, with Streamlit and test tools | Large image | Drop Streamlit, separate the development tools |
+| One requirements file, with the test tools | Larger image | Separate the development tools |
 | No Dockerfile | Needed for ECR | One image: build React with Node, then copy it into the Python image. Option 1 also uploads the built page to S3 |
 
 The deletion rows are planned as [their own pull request](../specs/smart-checklist.md#build-order), for the folder and SQLite. Options 1 and 2 then need the same for S3 and DynamoDB.
 
 ### Storage in S3 and DynamoDB
 
-For Options 1 and 2. The review code already reaches its data through two small interfaces in `review/stores.py`: `OriginalStore` for files, and `RunStore` for runs and decisions. Today a folder and SQLite sit behind them. **Not everything goes through them yet.** Saving a run, the run list, the report and the older review queue still call SQLite directly, from `api.py` and `run_logging.py`.
+For Options 1 and 2. The review code already reaches its data through two small interfaces in `review/stores.py`: `OriginalStore` for files, and `RunStore` for runs and decisions. Today a folder and SQLite sit behind them. **Not everything goes through them yet.** Saving a run, the run list and the report still call SQLite directly, from `api.py` and `run_logging.py`.
 
 | Part | Change | Size |
 |---|---|---|
@@ -135,7 +135,6 @@ For Options 1 and 2. The review code already reaches its data through two small 
 | `RunStore` | DynamoDB version: load a run, read its history, add a decision. A conditional write refuses a decision number that is already taken | Medium |
 | The direct SQLite calls | Move them behind an interface too, with a DynamoDB version | Medium |
 | Finding numbers | SQLite counts them across all runs, which DynamoDB can't do. Count within each run | Small |
-| `POST /findings/{id}/review` | It doesn't say which run it means. Drop it: `POST /runs/{run_id}/decisions` does the same job | Small |
 
 ### Long documents need testing
 

@@ -208,22 +208,18 @@ class LLMClient:
 class ReplayClient(LLMClient):
     """Returns the LLM findings recorded in earlier real runs instead of calling the API.
 
-    Used for demos: visitors see genuine model output for the sample documents, nobody can
-    spend the API budget, and no key needs to be on a public server. Rules, guardrails and
-    routing still run for real; only the model's answers are replayed.
+    Used by the tour's sample and by scripts/build_showcase.py: real model output, no cost and
+    no key. Rules, guardrails and routing still run for real; only the model's answers are saved.
     """
 
-    def __init__(self, recordings: dict, settings: LLMSettings, delay_seconds: float | None = 0.0):
-        """delay_seconds: pause per skill; None reproduces each document's recorded run time."""
+    def __init__(self, recordings: dict, settings: LLMSettings):
         super().__init__(backend=FakeBackend([]), settings=settings)
         self.recordings = recordings
-        self.delay_seconds = delay_seconds
 
     @classmethod
-    def from_file(cls, path: str | Path, settings: LLMSettings,
-                  delay_seconds: float | None = 0.0) -> ReplayClient:
+    def from_file(cls, path: str | Path, settings: LLMSettings) -> ReplayClient:
         with open(path, encoding="utf-8") as f:
-            return cls(json.load(f)["documents"], settings, delay_seconds)
+            return cls(json.load(f)["documents"], settings)
 
     def call(self, skill: str, *, system: str, messages: list[dict], tools: list[dict]) -> LLMResponse:
         match = re.search(r"Document: (.+)", str(messages[0]["content"]))
@@ -231,10 +227,6 @@ class ReplayClient(LLMClient):
         recorded = self.recordings.get(document)
         if recorded is None:
             raise LLMUnavailableError(f"replay mode has no recorded run for {document}")
-        delay = (recorded.get("seconds", 0) / 3 if self.delay_seconds is None
-                 else self.delay_seconds)
-        if delay:
-            self.sleep(delay)
         findings = recorded["skills"].get(skill, [])
         # Spread the run's recorded cost over its three skills, as tokens at the configured prices.
         cost = recorded["cost_usd"] / 3
@@ -245,6 +237,6 @@ class ReplayClient(LLMClient):
             blocks=[ToolCall(id=f"replay-{skill}", name="report_findings", input={"findings": findings})],
             stop_reason="tool_use", input_tokens=input_tokens, output_tokens=output_tokens)
         self.attempts += 1
-        self.record(skill, response, delay)
+        self.record(skill, response, 0.0)
         return response
 

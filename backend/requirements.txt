@@ -13,9 +13,6 @@ fastapi==0.168.3
 uvicorn[standard]==0.58.0
 python-multipart==0.0.37
 
-# Human review app
-streamlit==1.68.0
-
 # Tracing (optional at runtime: off unless Langfuse keys are set)
 langfuse==5.3.0
 

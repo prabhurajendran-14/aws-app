@@ -2,7 +2,7 @@
 
 Every run is written twice:
   logs/runs.jsonl  one JSON object per line: easy to grep, tail or load into pandas
-  SQLite runs      queryable, and what the metrics page charts
+  SQLite runs      queryable, and what the API reads
 
 Plain JSON lines rather than free-text log messages, so every field can be
 counted and charted later. That is what makes it observability, not just logging.
@@ -99,7 +99,7 @@ def check_and_log(path: str | Path, settings: Settings, client: LLMClient | None
     """Check a document, time it, and record the run in the JSON log and SQLite.
 
     With tracing on, the whole run is one trace; its ID and URL go into the run log so the
-    API, the review app and the database all link to it.
+    API and the database both link to it.
     """
     run_id = str(uuid.uuid4())
     tracer = tracing.current()

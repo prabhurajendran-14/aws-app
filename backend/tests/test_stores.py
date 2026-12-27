@@ -62,6 +62,11 @@ def run_id(settings, new_doc, tmp_path):
     return check_and_log(path, settings, client, choices=choices)[1].run_id
 
 
+def waiting(conn, run_id):
+    """The uncertain findings that nobody has decided on, as the report gives them."""
+    return storage.run_report(conn, run_id)["pending_review"]
+
+
 def entry(number, action, *finding_ids, text=None):
     return HistoryEntry(number=number, action=action, finding_ids=list(finding_ids), text=text,
                         reviewer="Sam Example", at="2026-12-26T10:00:00+00:00")
@@ -129,10 +134,10 @@ def test_two_people_at_the_same_moment(connect, run_id):
     with pytest.raises(HistoryChanged):
         second.add(run_id, entry(1, "not_a_problem", 3))
     assert second.history(run_id) == [entry(1, "accept", 1)]
-    assert [f["quote"] for f in storage.review_queue(connect())] == ["Purchaser", "Section 4"]  # nothing half saved
+    assert [f["quote"] for f in waiting(connect(), run_id)] == ["Purchaser", "Section 4"]  # nothing half saved
 
 
-# --- Uncertain findings are also in the older review queue ------------------------------
+# --- Uncertain findings also have their decision in the table reviews --------------------
 
 @pytest.mark.parametrize("action, accepted", [("correct_in_word", 1), ("replace", 1), ("not_a_problem", 0)])
 def test_queued_finding_agrees_in_both_places(connect, run_id, action, accepted):
@@ -147,22 +152,14 @@ def test_queued_finding_agrees_in_both_places(connect, run_id, action, accepted)
     assert store.load(run_id).status == "final"
     store.add(run_id, entry(3, "undo", 3, 4))
     assert store.load(run_id).status == "needs_review"
-    assert [f["id"] for f in storage.review_queue(conn)] == [3, 4]
+    assert [f["id"] for f in waiting(conn, run_id)] == [3, 4]
 
 
 def test_decision_on_a_reported_finding_leaves_the_queue_alone(connect, run_id):
     conn = connect()
     SqliteRunStore(conn).add(run_id, entry(1, "accept", 1))
-    assert len(storage.review_queue(conn)) == 2
+    assert len(waiting(conn, run_id)) == 2
     assert conn.execute("SELECT COUNT(*) FROM reviews").fetchone()[0] == 0
-
-
-def test_older_review_is_in_the_history(connect, run_id):
-    conn = connect()
-    assert storage.record_decision(conn, 3, True, "Alex") == "needs_review"
-    assert storage.record_decision(conn, 4, False, "Alex") == "final"
-    assert [(e.number, e.action, e.finding_ids, e.reviewer) for e in SqliteRunStore(conn).history(run_id)] == [
-        (1, "correct_in_word", [3], "Alex"), (2, "not_a_problem", [4], "Alex")]
 
 
 def test_older_database_still_opens(settings, connect):
@@ -172,6 +169,8 @@ def test_older_database_still_opens(settings, connect):
     store = SqliteRunStore(connect())
     assert store.load("old-run").choices is None
     assert store.history("old-run") == []
-    [queued] = storage.review_queue(connect())
-    storage.record_decision(connect(), queued["id"], True, "Alex")
-    assert len(store.history("old-run")) == 1
+    [queued] = waiting(connect(), "old-run")
+    decision = entry(1, "correct_in_word", queued["id"])
+    store.add("old-run", decision)
+    assert store.history("old-run") == [decision]
+    assert store.load("old-run").status == "final"

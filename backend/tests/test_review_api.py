@@ -260,12 +260,11 @@ def test_request_that_is_not_json(api):
                        headers={"content-type": "application/json"}), 422, "The request could not be read.")
 
 
-def test_badly_formed_upload_and_older_review(api):
+def test_badly_formed_upload(api):
     data = docx_with(paragraph(run(SECRET)))
     says(api.upload(data, document_type=SECRET), 422, "Choose a document type")
     says(api.upload(data, font=SECRET), 422, "Choose a font")
     says(api.http.post("/check", data=CHOICES), 422, "Choose a Word document")
-    says(api.http.post("/findings/1/review", json={"accepted": SECRET, "reviewer": "Sam"}), 422, "accepted")
 
 
 def test_refused_upload_is_not_kept_and_shows_no_path(api):
