@@ -3,16 +3,16 @@ import pytest
 from fastapi.testclient import TestClient
 
 from docqa.api import app, get_settings
-from docqa.config import load_settings
+from docqa.config import CONFIG_PATH, Settings, load_settings
 from docqa.review.stores import FolderOriginalStore, open_originals
 
 
-@pytest.fixture
-def fresh_settings():
-    """The app keeps its settings, so they are read again before and after the test."""
-    get_settings.cache_clear()
-    yield
-    get_settings.cache_clear()
+def test_no_test_can_reach_the_real_documents(nothing_of_this_computer):
+    real = CONFIG_PATH.parent
+    for settings in (Settings(), load_settings(), get_settings()):
+        kept = settings.storage
+        for path in (kept.database(), kept.uploads(), kept.working(), kept.log_path()):
+            assert path.is_relative_to(nothing_of_this_computer) and not path.is_relative_to(real)
 
 
 def test_a_laptop_needs_no_setting():
@@ -35,7 +35,7 @@ def test_aws_with_both_names(monkeypatch):
     ({"DOCQA_STORAGE": "aws"}, "DOCQA_BUCKET and DOCQA_TABLE are not set"),
     ({"DOCQA_STORAGE": "s3"}, "'local' or 'aws'"),
 ], ids=["no bucket", "empty table", "neither", "unknown"])
-def test_the_app_does_not_start_with_a_wrong_setting(monkeypatch, fresh_settings, values, message):
+def test_the_app_does_not_start_with_a_wrong_setting(monkeypatch, values, message):
     for name, value in values.items():
         monkeypatch.setenv(name, value)
     with pytest.raises(ValueError, match=message), TestClient(app):

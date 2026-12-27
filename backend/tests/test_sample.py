@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 from review_setup import Checked
-from stored import saved_files, saved_runs
+from stored import everything_stored, saved_files, saved_runs
 
 from docqa import sample, storage
 from docqa.api import app, get_client, get_settings
@@ -85,9 +85,11 @@ def test_every_start_is_a_new_document_with_the_same_findings(http):
     assert review(http, second) == before
 
 
-def test_sample_costs_nothing_in_the_log(http, settings):
+def test_sample_costs_nothing_in_the_log(http, settings, capsys):
     open_sample(http)
-    [log] = [json.loads(line) for line in settings.storage.log_path().read_text().splitlines()]
+    local = settings.storage.kind == "local"  # online the log is the standard output
+    lines = settings.storage.log_path().read_text() if local else capsys.readouterr().out
+    [log] = [json.loads(line) for line in lines.splitlines()]
     totals = log["totals"]
     assert (totals["calls"], totals["input_tokens"], totals["output_tokens"], totals["cost_usd"]) == (0, 0, 0, 0)
     assert log["saved_ai_answers"] is True
@@ -169,6 +171,19 @@ def test_sample_can_be_reviewed_to_the_end(http):
     assert (result["result"], result["problems"]) == ("ready", [])
     assert http.get(f"/runs/{run_id}/corrected").status_code == 200
     assert [file.read_bytes() for file in files] == before
+
+
+def test_the_sample_is_deleted_by_the_same_rules(http, settings, tmp_path):
+    run_id = open_sample(http)
+    decide(http, run_id, "accept", [f["id"] for f in review(http, run_id)["findings"] if "accept" in f["actions"]])
+    stored = everything_stored(tmp_path, settings.storage)
+    texts = (NAME, "The Customer")
+    assert all(text in stored for text in texts)
+    assert http.delete(f"/runs/{run_id}").json() == {"state": "gone"}
+    stored = everything_stored(tmp_path, settings.storage)
+    assert not any(text in stored for text in texts)
+    assert http.get(f"/runs/{run_id}/review").status_code == 410
+    assert sample.DOCUMENT.exists() and review(http, open_sample(http))["document"] == NAME  # the tour goes on
 
 
 @pytest.mark.parametrize("missing", ["DOCUMENT", "SAVED_ANSWERS"])

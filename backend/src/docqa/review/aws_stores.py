@@ -10,6 +10,11 @@ The table has the partition key run_id and the sort key part. Each record of a r
   TEXT#DECISION#00001...  the typed text of one decision
 
 Everything that holds document text begins with TEXT# and is kept for a day, the rest for 30 days.
+The app deletes the text itself (review/deletion.py). expires_at is for AWS's own deletion, which can be days late.
+
+One more partition, TO-DELETE, has a record for each run that still has text: part is the run ID, and due the time to
+delete it. It never expires, because AWS would then forget a file that could not be deleted.
+
 Findings are compressed and cut into pieces, because one record holds at most 400 KB.
 """
 from __future__ import annotations
@@ -17,8 +22,9 @@ from __future__ import annotations
 import gzip
 import json
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime
 from functools import lru_cache
+from time import sleep
 from typing import TYPE_CHECKING, Any
 
 import boto3
@@ -29,12 +35,14 @@ from botocore.exceptions import ClientError
 from docqa.models import CheckChoices, RunLog
 from docqa.review.models import HistoryEntry, RunRecord, StoredFinding
 from docqa.review.report import in_document_order, refused_log, status_after, stored_findings
+from docqa.review.state import RUN_KEPT, TEXT_KEPT, DocumentDeleted, due_at, moment
 from docqa.review.stores import HistoryChanged, file_name, is_run_id
 
 if TYPE_CHECKING:
     from docqa.workflow import Report
 
-TEXT_KEPT, RUN_KEPT = timedelta(hours=24), timedelta(days=30)
+TO_DELETE = "TO-DELETE"
+MARK_TRIES = 5  # when something else changes the run at the same moment
 PIECE = 300_000  # bytes
 # One transaction holds at most 4 MB and 100 steps. The margin is for what AWS counts and we cannot see.
 MOST_BYTES, MOST_STEPS = 3_500_000, 100
@@ -87,7 +95,8 @@ class DynamoRunStore:
         run = {"status": "checking", "uploaded_at": now, "check_started_at": now, "has_text": True,
                "choices": choices.model_dump_json() if choices else None}
         self.client.transact_write_items(TransactItems=[
-            self.new(run_id, "RUN", now, **run), self.new(run_id, "TEXT#NAME", now, document=document)])
+            self.new(run_id, "RUN", now, **run), self.new(run_id, "TEXT#NAME", now, document=document),
+            self.to_delete(run_id, due_at(now))])
 
     def finish(self, run_id: str, started: str, log: RunLog, report: Report) -> bool:
         run = self.client.get_item(TableName=self.table, Key=self.key(run_id, "RUN"), ConsistentRead=True).get("Item")
@@ -97,12 +106,12 @@ class DynamoRunStore:
         findings = [finding.model_dump() for finding in stored_findings(report)]
         facts = [{name: value for name, value in f.items() if name in FACTS} for f in findings]
         text = [{name: value for name, value in f.items() if name == "id" or name not in FACTS} for f in findings]
-        steps = [self.finished(run_id, started, log)]
+        pieces = {"FACTS": packed(facts), "TEXT#FINDINGS": packed(text)}
+        steps = [self.finished(run_id, started, log, len(pieces["TEXT#FINDINGS"]))]
         steps += [self.new(run_id, f"{part}#{number:03}", uploaded_at, data=piece)
-                  for part, values in (("FACTS", facts), ("TEXT#FINDINGS", text))
-                  for number, piece in enumerate(packed(values), start=1)]
+                  for part, data in pieces.items() for number, piece in enumerate(data, start=1)]
         if len(steps) > MOST_STEPS or sum(map(size_of, steps)) > MOST_BYTES:
-            steps = [self.finished(run_id, started, refused_log(log, TOO_MUCH_TEXT))]
+            steps = [self.finished(run_id, started, refused_log(log, TOO_MUCH_TEXT), 0)]
         try:
             self.client.transact_write_items(TransactItems=steps)
         except ClientError as error:
@@ -118,10 +127,10 @@ class DynamoRunStore:
     def restart(self, run_id: str, last_start: str, now: str) -> bool:
         return self.change_check(
             run_id, "SET #status = :checking, check_started_at = :now",
-            "#status IN (:checking, :failed) AND check_started_at = :last_start",
-            {":checking": "checking", ":failed": "failed", ":now": now, ":last_start": last_start})
+            "#status IN (:checking, :failed) AND check_started_at = :last_start AND has_text = :yes",
+            {":checking": "checking", ":failed": "failed", ":now": now, ":last_start": last_start, ":yes": True})
 
-    def change_check(self, run_id: str, change: str, only_if: str, values: dict[str, str]) -> bool:
+    def change_check(self, run_id: str, change: str, only_if: str, values: dict[str, Any]) -> bool:
         """Changes the record RUN. False, with nothing changed, if the condition is not met."""
         try:
             self.client.update_item(
@@ -138,11 +147,16 @@ class DynamoRunStore:
         parts = self.parts(run_id)
         if "RUN" not in parts:
             return None
-        run, name = parts["RUN"], parts.get("TEXT#NAME")
-        document = name["document"] if name else None
+        run = parts["RUN"]
+        pieces = sum(part.startswith("TEXT#FINDINGS#") for part in parts)
+        # AWS deletes old records one at a time and in any order, so a part of the text counts as no text. Nor is
+        # what is still stored, because deleting it has failed, for anybody any more.
+        if not run["has_text"] or "TEXT#NAME" not in parts or pieces < run.get("text_pieces", 0):
+            parts = {part: item for part, item in parts.items() if not part.startswith("TEXT#")}
+        document = parts["TEXT#NAME"]["document"] if "TEXT#NAME" in parts else None
         log = {**json.loads(run["log"]), "document": document or ""} if "log" in run else None
         findings = []
-        if name and log:
+        if document is not None and log:
             text = {row["id"]: row for row in unpacked(parts, "TEXT#FINDINGS#")}
             findings = [StoredFinding(**row, **{k: v for k, v in text[row["id"]].items() if k != "id"})
                         for row in unpacked(parts, "FACTS#")]
@@ -159,41 +173,87 @@ class DynamoRunStore:
         record = self.record(run_id)
         if record is None:
             raise LookupError(f"There is no run {run_id}.")
+        if record.document is None:
+            raise DocumentDeleted(run_id)
         part = f"DECISION#{entry.number:05}"
         saved = {**entry.model_dump(exclude={"text", "finding_ids"}), "finding_ids": json.dumps(entry.finding_ids)}
         items = [
             self.new(run_id, part, record.uploaded_at, **saved),
             {"Update": {
                 "TableName": self.table, "Key": self.key(run_id, "RUN"),
-                "UpdateExpression": "SET #status = :status", "ConditionExpression": "attribute_exists(part)",
+                "UpdateExpression": "SET #status = :status", "ConditionExpression": "has_text = :yes",
                 "ExpressionAttributeNames": {"#status": "status"},
-                "ExpressionAttributeValues": typed({":status": status_after(record, entry)})}}]
+                "ExpressionAttributeValues": typed({":status": status_after(record, entry), ":yes": True})}}]
         if entry.text is not None:
             items.append(self.new(run_id, f"TEXT#{part}", record.uploaded_at, text=entry.text))
         try:
             self.client.transact_write_items(TransactItems=items)
         except ClientError as error:
             reasons = cancelled_because(error)
+            if reasons[1:2] == ["ConditionalCheckFailed"]:  # deleted since it was read above
+                raise DocumentDeleted(run_id) from error
             # A conflict: AWS is saving another change to this run right now.
             if reasons[:1] == ["ConditionalCheckFailed"] or "TransactionConflict" in reasons:
                 raise HistoryChanged from error
             raise
+
+    # --- Deleting -------------------------------------------------------------------------
+
+    def mark_deleted(self, run_id: str, now: datetime) -> None:
+        for tries_left in reversed(range(MARK_TRIES)):
+            run = self.client.get_item(
+                TableName=self.table, Key=self.key(run_id, "RUN"), ConsistentRead=True).get("Item")
+            steps = [self.to_delete(run_id, now)]
+            if run is not None:
+                status = plain(run)["status"]
+                steps.append({"Update": {
+                    "TableName": self.table, "Key": self.key(run_id, "RUN"),
+                    "UpdateExpression": "SET has_text = :no, #status = :new", "ConditionExpression": "#status = :old",
+                    "ExpressionAttributeNames": {"#status": "status"},
+                    "ExpressionAttributeValues": typed({
+                        ":no": False, ":old": status, ":new": "failed" if status == "checking" else status})}})
+            try:
+                self.client.transact_write_items(TransactItems=steps)
+                return
+            except ClientError as error:
+                changed = {"ConditionalCheckFailed", "TransactionConflict"}.intersection(cancelled_because(error))
+                if not changed or not tries_left:
+                    raise
+            sleep(0.1)
+
+    def delete_text(self, run_id: str) -> None:
+        for part in self.parts(run_id, "TEXT#"):
+            self.client.delete_item(TableName=self.table, Key=self.key(run_id, part))
+
+    def deletion_done(self, run_id: str) -> None:
+        self.client.delete_item(TableName=self.table, Key=self.key(TO_DELETE, run_id))
+
+    def due(self, now: datetime) -> list[str]:
+        return [part for part, item in self.parts(TO_DELETE).items() if item["due"] <= moment(now)]
+
+    def forget_old(self, now: datetime) -> None:
+        """DynamoDB does this by itself."""
 
     # --- Records --------------------------------------------------------------------------
 
     def key(self, run_id: str, part: str) -> dict:
         return typed({"run_id": run_id, "part": part})
 
-    def finished(self, run_id: str, started: str, log: RunLog) -> dict:
+    def to_delete(self, run_id: str, due: datetime) -> dict:
+        """One step of a transaction: the run on the list of what to delete, in place of an earlier time."""
+        return {"Put": {"TableName": self.table,
+                        "Item": typed({"run_id": TO_DELETE, "part": run_id, "due": moment(due)})}}
+
+    def finished(self, run_id: str, started: str, log: RunLog, text_pieces: int) -> dict:
         """One step of a transaction: the end of the check that began at this time, if it still counts."""
         return {"Update": {
             "TableName": self.table, "Key": self.key(run_id, "RUN"),
-            "UpdateExpression": "SET #status = :status, #log = :log",
+            "UpdateExpression": "SET #status = :status, #log = :log, text_pieces = :pieces",
             "ConditionExpression": "#status = :checking AND check_started_at = :started",
             "ExpressionAttributeNames": {"#status": "status", "#log": "log"},
             "ExpressionAttributeValues": typed({
                 ":status": log.status, ":log": log.model_dump_json(exclude={"document"}),
-                ":checking": "checking", ":started": started})}}
+                ":pieces": text_pieces, ":checking": "checking", ":started": started})}}
 
     def new(self, run_id: str, part: str, since: str, **values: Any) -> dict:
         """One step of a transaction: a record that must not exist yet, and when AWS may delete it."""
@@ -203,11 +263,14 @@ class DynamoRunStore:
             "TableName": self.table, "ConditionExpression": "attribute_not_exists(part)",
             "Item": typed({"run_id": run_id, "part": part, "expires_at": expires_at, **values})}}
 
-    def parts(self, run_id: str) -> dict[str, dict]:
+    def parts(self, run_id: str, prefix: str = "") -> dict[str, dict]:
         """Every record of a run by its part, in order. One answer of AWS holds at most 1 MB, so it asks again."""
+        condition, values = "run_id = :run_id", {":run_id": run_id}
+        if prefix:
+            condition, values = f"{condition} AND begins_with(part, :prefix)", {**values, ":prefix": prefix}
         pages = self.client.get_paginator("query").paginate(
-            TableName=self.table, ConsistentRead=True, KeyConditionExpression="run_id = :run_id",
-            ExpressionAttributeValues=typed({":run_id": run_id}))
+            TableName=self.table, ConsistentRead=True, KeyConditionExpression=condition,
+            ExpressionAttributeValues=typed(values))
         return {item["part"]: item for page in pages for item in map(plain, page["Items"])}
 
 

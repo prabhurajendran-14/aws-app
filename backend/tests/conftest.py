@@ -6,6 +6,7 @@ from docx import Document
 from docx.shared import Pt
 from moto import mock_aws
 
+from docqa import config
 from docqa.api import app, get_client, get_settings
 from docqa.config import Storage
 from docqa.llm_client import FakeBackend, LLMClient
@@ -25,6 +26,20 @@ def no_real_aws(monkeypatch):
     monkeypatch.setenv("AWS_EC2_METADATA_DISABLED", "true")
     for name in ("AWS_PROFILE", "DOCQA_STORAGE", "DOCQA_BUCKET", "DOCQA_TABLE"):
         monkeypatch.delenv(name, raising=False)
+
+
+@pytest.fixture(autouse=True)
+def nothing_of_this_computer(monkeypatch, tmp_path_factory):
+    """The app deletes documents, so no test can reach the real database, uploads, logs or .env, not even by
+    forgetting to say where its own are. Temporary files get a folder of their own, so that a test can look into it."""
+    folder = tmp_path_factory.mktemp("app")
+    monkeypatch.setattr(config, "REPO_ROOT", folder)
+    monkeypatch.setattr("tempfile.tempdir", str(tmp_path_factory.mktemp("tmp")))
+    for name in ("DOCQA_DB_PATH", "DOCQA_LOG_DIR"):
+        monkeypatch.delenv(name, raising=False)
+    get_settings.cache_clear()
+    yield folder
+    get_settings.cache_clear()
 
 
 @pytest.fixture(params=["local", "aws"])

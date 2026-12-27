@@ -52,7 +52,7 @@ from docqa.review.safety import (
     space_edit,
 )
 from docqa.review.shown_fonts import look_after, look_before, read_shown, with_fonts
-from docqa.review.state import CHECK_STOPPED, STILL_CHECKING, state_of, status_of
+from docqa.review.state import CHECK_STOPPED, STILL_CHECKING, DocumentDeleted, is_forgotten, state_of, status_of
 from docqa.review.stores import OriginalStore, RunStore
 from docqa.review.text_look import LookReader
 from docqa.review.typed_text import cannot_type, final_text, overlap, typed_edits
@@ -237,16 +237,19 @@ class ReviewService:
         self.now = now
 
     def any_record(self, run_id: str) -> RunRecord:
-        """A run, also while it is being checked."""
+        """A run, also while it is being checked, and after its document is deleted."""
         record = self.runs.record(run_id)
-        if record is None:
+        if record is None or is_forgotten(record, self.now()):
             raise RunNotFound(run_id)
         return record
 
     def record(self, run_id: str) -> RunRecord:
-        """A run whose check has finished."""
+        """A run whose check has finished. Everything that shows text asks here first. So a deleted document, and
+        one that is older than a day, is refused here, whatever is still stored of it."""
         record = self.any_record(run_id)
         state = state_of(record, self.now())
+        if state == "gone":
+            raise DocumentDeleted(run_id)
         if state == "checking":
             raise ReviewUnavailable(STILL_CHECKING)
         if state == "failed":
@@ -260,6 +263,8 @@ class ReviewService:
         """Notes that a failed check begins again, and gives the time that names the new check."""
         record = self.any_record(run_id)
         state = state_of(record, self.now())
+        if state == "gone":
+            raise DocumentDeleted(run_id)
         if state == "checking":
             raise ReviewUnavailable(STILL_CHECKING)
         if state == "ready":
@@ -294,6 +299,10 @@ class ReviewService:
         return self.record(run_id).document or "document.docx"
 
     def history(self, run_id: str) -> list[HistoryEntry]:
+        """Every decision. Once the document is deleted, without the typed text."""
+        record = self.any_record(run_id)
+        if state_of(record, self.now()) == "gone":
+            return [entry.model_copy(update={"text": None}) for entry in record.history]
         return self.record(run_id).history
 
     def preview(self, run_id: str, finding_id: int, text: str) -> str:

@@ -50,6 +50,16 @@ def refused_log(log: RunLog, reason: str) -> RunLog:
         "skills": {name: stats.model_copy(update=nothing) for name, stats in log.skills.items()}})
 
 
+def log_without_text(log: dict) -> dict:
+    """A saved run log without the file name and the error. Earlier versions also put the words of an error into
+    the reason why a check did not run, always after a second colon. Those could quote the document."""
+    kept = {name: value for name, value in log.items() if name not in ("document", "error")}
+    kept["skills"] = {
+        name: {**stats, "failed": ":".join(stats["failed"].split(":")[:2])} if stats.get("failed") else stats
+        for name, stats in log.get("skills", {}).items()}
+    return kept
+
+
 def failed_skills(log: RunLog) -> dict[str, str]:
     return {name: stats.failed for name, stats in log.skills.items() if stats.failed}
 

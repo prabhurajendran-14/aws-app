@@ -14,7 +14,7 @@ import boto3
 import pytest
 from boto3.dynamodb.types import Binary
 from botocore.exceptions import ClientError
-from stored import saved_files, saved_runs, table_items, unpacked
+from stored import run_items, saved_files, saved_runs, table_items, unpacked
 from test_positions import OLD_DATABASE
 
 from docqa import storage
@@ -300,7 +300,7 @@ def refused(runs, settings, report):
     assert (record.document, record.findings, record.history) == ("long.docx", [], [])
     assert log.totals.reported == 100 and record.log.totals.reported == 0
     assert {stats.reported for stats in record.log.skills.values()} == {0}
-    assert {item["part"] for item in table_items(settings.storage)} == {"RUN", "TEXT#NAME"}
+    assert {item["part"] for item in run_items(settings.storage)} == {"RUN", "TEXT#NAME"}
     assert report_of(record)["error"] == TOO_MUCH_TEXT
 
 
@@ -484,7 +484,7 @@ def test_older_database_still_opens(settings, connect):
 @aws_only
 def test_text_is_kept_apart_from_what_stays(runs, run_id, settings):
     runs.add(run_id, entry(1, "replace", 3, text="the Supplier"))
-    items = table_items(settings.storage)
+    items = run_items(settings.storage)
     text = [item for item in items if item["part"].startswith("TEXT#")]
     kept = [item for item in items if not item["part"].startswith("TEXT#")]
     for secret in ("made-up.docx", "Purchaser", "the Supplier"):  # the name, a quote and the typed text
@@ -497,17 +497,19 @@ def test_text_is_kept_apart_from_what_stays(runs, run_id, settings):
 
 
 @aws_only
-def test_a_run_without_its_text_still_has_its_facts(runs, run_id, settings):
-    """AWS deletes the text after a day, and the rest after 30."""
+@pytest.mark.parametrize("expired", ["TEXT#", "TEXT#NAME", "TEXT#FINDINGS"])
+def test_a_run_without_its_text_still_has_its_facts(runs, run_id, settings, expired):
+    """AWS deletes the text after a day, and the rest after 30. It deletes one record at a time and in any
+    order, so a run whose text is only partly there counts as one without text."""
     runs.add(run_id, entry(1, "replace", 3, text="the Supplier"))
-    for item in table_items(settings.storage):
-        if item["part"].startswith("TEXT#"):
+    for item in run_items(settings.storage):
+        if item["part"].startswith(expired):
             boto3.client("dynamodb").delete_item(TableName=settings.storage.table, Key={
                 "run_id": {"S": item["run_id"]}, "part": {"S": item["part"]}})
     record = runs.record(run_id)
     assert (record.document, record.findings, record.status) == (None, [], "needs_review")
     assert [(e.action, e.finding_ids, e.text) for e in record.history] == [("replace", [3], None)]
-    assert record.log.totals.queued == 2
+    assert record.log.totals.queued == 2 and record.log.document == ""
 
 
 @aws_only

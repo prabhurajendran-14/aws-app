@@ -20,6 +20,11 @@ class InputError(ValueError):
     """The uploaded file cannot be checked. The message is safe to show to the user."""
 
 
+def without_ending(message: str) -> str:
+    """The message of an InputError without the file's ending, which is part of its name. For logs and traces."""
+    return re.sub(r", not '.*'\.$", ".", message, flags=re.DOTALL)
+
+
 # --- Input limits -------------------------------------------------------------
 
 def validate_input(path: Path, limits: Limits) -> None:

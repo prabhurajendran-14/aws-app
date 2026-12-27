@@ -10,6 +10,7 @@ import sqlite3
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
@@ -42,7 +43,7 @@ class RunStore(Protocol):
     """Checked runs and the history of decisions on them."""
 
     def start(self, run_id: str, document: str, choices: CheckChoices | None, now: str) -> None:
-        """A new run, which is being checked from now on."""
+        """A new run, which is being checked from now on. Its text is on the list of what to delete, for a day later."""
 
     def finish(self, run_id: str, started: str, log: RunLog, report: Report) -> bool:
         """Saves the result of the check that began at this time. A result that is too large to keep
@@ -61,7 +62,26 @@ class RunStore(Protocol):
     def record(self, run_id: str) -> RunRecord | None: ...
 
     def add(self, run_id: str, entry: HistoryEntry) -> None:
-        """Raises HistoryChanged, with nothing saved, if the number is already taken."""
+        """Raises HistoryChanged, with nothing saved, if the number is already taken, and DocumentDeleted if the
+        run is marked as deleted."""
+
+    # Deleting a document, in this order. review/deletion.py is the only caller. Every step can be repeated.
+
+    def mark_deleted(self, run_id: str, now: datetime) -> None:
+        """All or nothing: from here on the run has no text for anyone, a running check of it has failed, and it is
+        on the list to be deleted now. Nothing is deleted yet. An unknown run is put on the list too."""
+
+    def delete_text(self, run_id: str) -> None:
+        """Deletes the file name, the words of the findings and typed text. The facts and decisions stay."""
+
+    def deletion_done(self, run_id: str) -> None:
+        """Takes the run off the list."""
+
+    def due(self, now: datetime) -> list[str]:
+        """The runs on the list whose time has come."""
+
+    def forget_old(self, now: datetime) -> None:
+        """Deletes the runs that are older than 30 days."""
 
 
 def open_originals(settings: Settings) -> OriginalStore:
@@ -138,6 +158,21 @@ class SqliteRunStore:
 
     def record(self, run_id: str) -> RunRecord | None:
         return storage.get_record(self.conn, run_id)
+
+    def mark_deleted(self, run_id: str, now: datetime) -> None:
+        storage.mark_deleted(self.conn, run_id, now)
+
+    def delete_text(self, run_id: str) -> None:
+        storage.delete_text(self.conn, run_id)
+
+    def deletion_done(self, run_id: str) -> None:
+        storage.deletion_done(self.conn, run_id)
+
+    def due(self, now: datetime) -> list[str]:
+        return storage.due(self.conn, now)
+
+    def forget_old(self, now: datetime) -> None:
+        storage.forget_old(self.conn, now)
 
     def add(self, run_id: str, entry: HistoryEntry) -> None:
         try:

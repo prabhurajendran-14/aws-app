@@ -7,7 +7,7 @@ from datetime import datetime
 from urllib.parse import unquote
 
 import pytest
-from api_setup import CHOICES, SECRET, UNKNOWN, says
+from api_setup import CHOICES, SECRET, UNKNOWN, run_log, says
 from docx import Document
 from review_setup import Checked
 from stored import saved_files
@@ -212,23 +212,23 @@ def test_badly_formed_upload(api):
     says(api.http.post("/check", data=CHOICES), 422, "Choose a Word document")
 
 
-def test_document_refused_while_reading_is_not_kept_and_shows_no_path(api):
+def test_document_refused_while_reading_is_not_kept_and_shows_no_path(api, capsys):
     broken = io.BytesIO()
     with zipfile.ZipFile(broken, "w") as archive:
         archive.writestr("word/document.xml", SECRET)  # this is all that is looked at before the check
     api.run = f"/runs/{api.upload(broken.getvalue()).json()['run_id']}"
     refused = api.http.get(api.run)
-    assert (refused.json()["document"], refused.json()["status"]) == ("made-up.docx", "rejected_input")
+    assert (refused.json()["document"], refused.json()["status"]) == (None, "rejected_input")
     assert refused.json()["error"] == "The .docx file could not be read."
     assert str(api.folder) not in refused.text and "/tmp" not in refused.text
     assert saved_files(api.storage) == {}
     says(api.http.get(f"{api.run}/review"), 409, "Upload it again.")
-    log = (api.folder / "logs" / "runs.jsonl").read_text()
-    assert '"document": "made-up.docx"' in log and "/tmp" not in log
+    log = run_log(api, capsys)
+    assert '"status": "rejected_input"' in log and "made-up" not in log and "/tmp" not in log
 
 
 @pytest.mark.parametrize("storage_settings", ["aws"], indirect=True)
-def test_document_with_too_much_text_is_refused(api, monkeypatch):
+def test_document_with_too_much_text_is_refused(api, monkeypatch, capsys):
     monkeypatch.setattr("docqa.review.aws_stores.MOST_BYTES", 100)
     refused = f"/runs/{api.upload(docx_with(paragraph(run(f'{SECRET} See Section 4')))).json()['run_id']}"
     message = "This document has too much text for this app. Split it and check each part."
@@ -239,7 +239,7 @@ def test_document_with_too_much_text_is_refused(api, monkeypatch):
     assert api.http.get(f"{refused}/history").json() == []
     for path in ("/review", "/result", "/corrected"):
         says(api.http.get(refused + path), 409, "it was refused")
-    [log] = (api.folder / "logs" / "runs.jsonl").read_text().splitlines()
+    [log] = run_log(api, capsys).splitlines()
     assert '"status": "rejected_input"' in log and SECRET not in log
 
 
@@ -262,7 +262,7 @@ def test_unexpected_error_is_plain(api):
     says(api.http.get(f"{UNKNOWN}/review"), 500, "Something went wrong on the server. Try again.")
 
 
-def test_failed_ai_check_does_not_quote_the_document(api):
+def test_failed_ai_check_does_not_quote_the_document(api, capsys):
     bad = Checked.reply([(0, SECRET, 7)])  # a confidence of 7 is not valid
     api.upload(docx_with(paragraph(run(SECRET))))
     api.replies[:] = [bad, LLMResponse(blocks=[], stop_reason="end_turn", input_tokens=1, output_tokens=1)]
@@ -274,7 +274,8 @@ def test_failed_ai_check_does_not_quote_the_document(api):
         "defined_terms": "defined_terms: the AI's answer was not in the right form, 1 time",
         "cross_references": "cross_references: the model replied without calling a tool",
         "party_names": "unexpected error: RuntimeError"}
-    assert SECRET not in (api.folder / "logs" / "runs.jsonl").read_text()
+    log = run_log(api, capsys)
+    assert SECRET not in log and all(reason in log for reason in failed.values())  # still useful
 
 
 # --- Who can find a document ---------------------------------------------------------------------
@@ -314,15 +315,16 @@ def test_file_name_is_kept(api, name):
         assert document == name
 
 
-def test_logs_hold_no_document_or_typed_text(api, caplog):
+def test_logs_hold_no_document_or_typed_text(api, caplog, capsys):
     caplog.set_level(logging.DEBUG)
     api.start(paragraph(run(f"{SECRET} pays "), link(run("the Provider")), run(" in 30 days"),
                         inserted(run(" now"))), ai={"defined_terms": [(0, "the Provider")]})
     api.decide("accept", *api.ids("accept"))
     assert api.decide("replace", *api.ids("replace"), text="Typed Walrus").status_code == 200
     assert api.http.get(f"{api.run}/corrected").status_code == 200
-    log = (api.folder / "logs" / "runs.jsonl").read_text() + caplog.text
-    assert log
+    written = run_log(api, capsys)
+    log = written + caplog.text
+    assert written
     for private in (SECRET, "the Provider", "Typed Walrus"):
         assert private not in log
 

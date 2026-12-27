@@ -95,14 +95,18 @@ class RunRecord(BaseModel):
     history: list[HistoryEntry]  # oldest first
 
 
-State = Literal["checking", "ready", "failed", "refused"]
+State = Literal["checking", "ready", "failed", "refused", "gone"]
 
 
 class RunStatus(BaseModel):
     """What the page asks for while it waits."""
 
     state: State
-    message: str | None  # for failed and refused, to show to the user
+    message: str | None  # for failed, refused and gone, to show to the user
+
+
+class Deletion(BaseModel):
+    state: Literal["gone", "deleting"]  # deleting: nobody can open it, but a part of it is still to be deleted
 
 
 class Place(BaseModel):

@@ -1,7 +1,9 @@
 """Structured run logging: one record per checked document.
 
 Every run is written twice:
-  logs/runs.jsonl  one JSON object per line: easy to grep, tail or load into pandas
+  the log          one JSON object per line: easy to grep, tail or load into pandas. In logs/runs.jsonl
+                   on a laptop, and on the standard output with AWS. Without the file name and the words
+                   of an error, because nothing deletes them there
   the run store    SQLite or DynamoDB, and what the API reads
 
 Plain JSON lines rather than free-text log messages, so every field can be
@@ -16,9 +18,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from docqa import tracing
-from docqa.config import Settings
+from docqa.config import Settings, Storage
+from docqa.guardrails import without_ending
 from docqa.llm_client import LLMClient, ReplayClient
 from docqa.models import CheckChoices, RunLog, RunTotals, SkillStats
+from docqa.review.report import log_without_text
 from docqa.review.stores import open_runs
 from docqa.skills.llm import LLM_SKILLS
 from docqa.skills.rules import CHECKLIST_SKILLS, RULE_SKILLS
@@ -70,7 +74,7 @@ def build_run_log(report: Report, client: LLMClient | None, settings: Settings,
         document=report.document,
         status=report.status,
         partial=report.partial,
-        error=report.error,
+        error=without_ending(report.error) if report.error else None,
         paragraph_count=meta.paragraph_count if meta else None,
         table_count=meta.table_count if meta else None,
         word_count=meta.word_count if meta else None,
@@ -91,10 +95,15 @@ def build_run_log(report: Report, client: LLMClient | None, settings: Settings,
     )
 
 
-def write_jsonl(log: RunLog, path: Path) -> None:
+def write_log(log: RunLog, storage: Storage) -> None:
+    line = json.dumps(log_without_text(log.model_dump()))
+    if storage.kind == "aws":  # AWS collects the standard output. A file would be lost with the container
+        print(line, flush=True)
+        return
+    path = storage.log_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "a", encoding="utf-8") as f:
-        f.write(json.dumps(log.model_dump()) + "\n")
+        f.write(line + "\n")
 
 
 def check_document_run(path: str | Path, settings: Settings, client: LLMClient | None, run_id: str,
@@ -106,7 +115,8 @@ def check_document_run(path: str | Path, settings: Settings, client: LLMClient |
     API and the database both link to it.
     """
     tracer = tracing.current()
-    with tracer.span("check_document", metadata={"run_id": run_id, "document": Path(path).name},
+    # Without the file name, because the app cannot delete it from a trace.
+    with tracer.span("check_document", metadata={"run_id": run_id},
                      tags=tags, session_id=session_id) as root:
         trace_id = tracer.trace_id()
         start = time.perf_counter()
@@ -133,6 +143,6 @@ def check_and_log(path: str | Path, settings: Settings, client: LLMClient | None
         started = utc_now()
         runs.start(run_id, Path(path).name, choices, started)
         report, log = check_document_run(path, settings, client, run_id, choices, tags, session_id)
-        write_jsonl(log, settings.storage.log_path())
+        write_log(log, settings.storage)
         runs.finish(run_id, started, log, report)
     return report, log
