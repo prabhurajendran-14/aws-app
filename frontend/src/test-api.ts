@@ -1,17 +1,22 @@
 /** Stands in for the API in tests. Each address gets one answer, or a promise of one.
- *  A document has been checked unless the test says something else about its status. */
+ *  A document has been checked unless the test says something else about its status.
+ *  No access code is needed unless the test says so. That question is not among the calls of the mock. */
 import { vi } from 'vitest'
 import type { CheckState, FontPiece, Report, Result, Review, ReviewFinding } from './types/api'
 
 export const ready = () => Response.json({ state: 'ready', message: null })
 
-export function apiAnswers(answers: Record<string, () => Response | Promise<Response>>) {
-  const fetch = vi.fn<typeof globalThis.fetch>(async (address) => {
+export type Answers = Record<string, (options?: RequestInit) => Response | Promise<Response>>
+
+export function apiAnswers(answers: Answers) {
+  const fetch = vi.fn<typeof globalThis.fetch>(async (address, options) => {
     const answer = answers[String(address)] ?? (/^\/runs\/[^/]+\/status$/.test(String(address)) ? ready : undefined)
     if (!answer) throw new Error(`The test has no answer for ${String(address)}`)
-    return answer()
+    return answer(options)
   })
-  vi.stubGlobal('fetch', fetch)
+  const open: typeof globalThis.fetch = async (address, options) => (
+    address === '/access' && !answers['/access'] ? Response.json({ needed: false }) : fetch(address, options))
+  vi.stubGlobal('fetch', open)
   return fetch
 }
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { checkDocument, type ApiError } from '../api/client'
+import { checkAccess, checkDocument, isCodeNeeded, type ApiError } from '../api/client'
+import { AccessCodeField } from '../components/AccessForm'
 import { ExamplePage } from '../components/ExamplePage'
 import { HelpLink } from '../components/HelpLink'
 import { HomeButton } from '../components/HomeLink'
@@ -11,6 +12,7 @@ import { Label } from '../components/ui/label'
 import { reviewAddress } from '../lib/address'
 import { rememberReviewer, reviewerName } from '../lib/reviewer'
 import { SAMPLE_CHOSEN, type Chosen } from '../lib/tour'
+import { useAccessCode } from '../lib/useAccessCode'
 import type { DocumentType, FontChoice } from '../types/api'
 
 const TYPES: { value: DocumentType; name: string; rule: string }[] = [
@@ -62,13 +64,18 @@ type Props = {
   touring: boolean // the tour is at this page
   finished: boolean // the tour, just now
   cameHome: boolean // with Home, just now
+  codeNeeded: string | undefined // the access code: undefined when it is not needed, or why it is, which can be ''
+  onEntered: () => void // the code was right
   onTour: (runId: string) => void
 }
 
-export function UploadPage({ chosen, onChoose, touring, finished, cameHome, onTour }: Props) {
+export function UploadPage({ chosen, onChoose, touring, finished, cameHome, codeNeeded, onEntered, onTour }: Props) {
   const title = useRef<HTMLHeadingElement>(null)
   const arrived = finished || cameHome
   useEffect(() => { if (arrived) title.current?.focus() }, [arrived])
+  useEffect(() => { void checkAccess() }, [])
+  const code = useAccessCode(onEntered)
+  const codeFirst = async () => codeNeeded === undefined || code.send()
   const [uploading, setUploading] = useState(false)
   const [problem, setProblem] = useState('')
   // The tour shows the choices of its sample. What the user tries then is gone when it ends.
@@ -92,12 +99,16 @@ export function UploadPage({ chosen, onChoose, touring, finished, cameHome, onTo
     setProblem('')
     setUploading(true)
     try {
+      if (!await codeFirst()) {
+        setUploading(false)
+        return
+      }
       const runId = await checkDocument(
         file, answers.get('document_type') as DocumentType, answers.get('font') as FontChoice)
       onChoose({}) // the next document starts without a choice
       if (form.isConnected) window.location.hash = reviewAddress(runId) // unless the person has left this page
     } catch (error) {
-      setProblem((error as ApiError).message)
+      if (!isCodeNeeded(error)) setProblem((error as ApiError).message) // the field for the code says it
       setUploading(false)
     }
   }
@@ -122,9 +133,11 @@ export function UploadPage({ chosen, onChoose, touring, finished, cameHome, onTo
             Tour finished. Now try your own document.
           </p>
         )}
-        <TourButton onStart={onTour} />
+        <TourButton onStart={onTour} first={codeFirst} />
 
         <form onSubmit={send} className="flex flex-col gap-7">
+          {codeNeeded !== undefined && <AccessCodeField field={code.field} problem={code.problem || codeNeeded} />}
+
           <div className="flex max-w-[520px] flex-col gap-2">
             <Label htmlFor="reviewer">Your name</Label>
             <Input

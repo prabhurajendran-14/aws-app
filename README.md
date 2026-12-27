@@ -2,7 +2,7 @@
 
 A proof of concept based on the [AI Document QA Workflow](https://github.com/prabhurajendran-14/ai-document-qa-workflow). The aim is to run it as a web application on AWS. Today this repository holds the backend, the web page and a tested sign-in from GitHub to AWS. Nothing is hosted yet.
 
-> **Do not put this app online yet.** Anyone who can reach it can use it, because the access code is not built yet.
+> **Do not put this app online yet.** The hosting is not built. Still missing are limits on how many checks run at once and per day, a limit on the unpacked size of a file, and a test on AWS that wrong access codes are counted for the right visitor. The whole list is at the end of [the plan](docs/plans/aws-storage.md#what-differs-from-the-approved-architecture).
 >
 > **It deletes documents.** 24 hours after its upload, a document is deleted with its name, the quotes and the typed text. The first start after an update from an older version also deletes the older documents in `backend/uploads`. Save any corrected copy you still need before you start it.
 
@@ -25,7 +25,8 @@ Those checks were built and evaluated in the original project. This repository a
 | Architecture | Approved: ECS Fargate. Not built yet |
 | Storage in S3 and DynamoDB | The code is done and tested with a stand-in. Not tried on AWS yet |
 | Deleting documents after 24 hours, or at once with Delete now | Done, for both kinds of storage. Not tried on AWS yet |
-| React web page: upload, review, download, change report, Help and a guided tour | In `frontend/`, runs locally. Without access code |
+| One shared access code | Done, in the API and the web page. Off on a laptop unless it is set. Not tried on AWS yet |
+| React web page: upload, review, download, change report, Help and a guided tour | In `frontend/`, runs locally |
 | Docker images | Not started |
 | Terraform | Not started |
 | Pull request and deploy pipelines | Not started |
@@ -97,7 +98,7 @@ npm run build
 Build it once, from `frontend/`, with `npm ci` and `npm run build`. Then, from `backend/`:
 
 ```bash
-uvicorn docqa.api:app
+uvicorn docqa.api:app --no-proxy-headers
 ```
 
 Open <http://127.0.0.1:8000> and press "Take the tour" to see the whole app with a made-up document. FastAPI serves the page and the API. If you build the page for the first time while FastAPI is running, restart FastAPI. If the built page is not in `frontend/dist`, put its folder in `DOCQA_FRONTEND_DIR`.
@@ -107,8 +108,10 @@ To change the page and see it at once, run `npm run dev` in `frontend/` as well 
 ### Run the API
 
 ```bash
-uvicorn docqa.api:app --reload --reload-dir src
+uvicorn docqa.api:app --no-proxy-headers --reload --reload-dir src
 ```
+
+`--no-proxy-headers` matters only with an access code. Without it, uvicorn believes a visitor's address that another program on this computer writes into a request, and wrong codes could be counted for the wrong visitor.
 
 Open <http://127.0.0.1:8000/docs> and use `POST /check` to upload a `.docx`. Two choices are required:
 
@@ -141,6 +144,17 @@ Open <http://127.0.0.1:8000/docs> and use `POST /check` to upload a `.docx`. Two
 - An error has a `detail` in plain words, and the `finding_ids` it is about. It never contains document text.
 
 Without an API key, the rule checks run and the three AI checks are reported as not run. To use the AI checks, copy `.env.example` to `.env` and add your Anthropic API key. Each check then costs money.
+
+### The access code
+
+Without a setting, a laptop needs no code. To try it, set `DOCQA_ACCESS_CODE` in the environment or in `backend/.env`, and restart the app. It is never read from `config.yaml`, because that file is public. With `DOCQA_STORAGE=aws` the app does not start without a code of at least 16 characters.
+
+| Endpoint | What it does |
+|---|---|
+| `GET /access` | `{"needed": true}` when this browser still has to send the code |
+| `POST /access` | Takes `{"code": "..."}` and sets a cookie for 12 hours. 401 for a wrong code, and 429 after ten wrong ones in 10 minutes |
+
+Without the cookie, everything except these two, `/health` and the files of the page answers 401. That includes `/docs`. A new code signs everyone out. Why it works like this is in [decision 0010](docs/decisions/0010-access-code-and-cookie.md).
 
 ### Where the data is kept
 

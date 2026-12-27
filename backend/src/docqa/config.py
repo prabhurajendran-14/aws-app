@@ -1,4 +1,4 @@
-"""Load settings from config.yaml and the API key from .env.
+"""Load settings from config.yaml, and the API key and the access code from the environment or .env.
 
 Keeping numbers like the model name and limits in a config file means you can
 change them without editing code, and every run can log exactly what it used.
@@ -11,8 +11,8 @@ from pathlib import Path
 from typing import Literal
 
 import yaml
-from dotenv import load_dotenv
-from pydantic import BaseModel, model_validator
+from dotenv import dotenv_values, load_dotenv
+from pydantic import BaseModel, SecretStr, model_validator
 
 from docqa.models import HouseStyle
 
@@ -106,6 +106,7 @@ class Settings(BaseModel):
     routing: Routing = Routing()
     storage: Storage = Storage()
     tracing: Tracing = Tracing()
+    access_code: SecretStr | None = None  # only from DOCQA_ACCESS_CODE, because config.yaml is public
     prompt_versions: dict[str, str] = {
         "defined_terms": "v3",
         "cross_references": "v3",
@@ -117,9 +118,13 @@ def load_settings(path: Path | None = None) -> Settings:
     path = path or CONFIG_PATH
     with open(path, encoding="utf-8") as f:
         data = yaml.safe_load(f) or {}
+    if "access_code" in data:
+        raise ValueError(f"{path.name} has an access_code. Set DOCQA_ACCESS_CODE instead, and choose a new code.")
     settings = Settings.model_validate(data)
     from_environment = {field: os.environ[name] for field, name in STORAGE_VARIABLES.items() if name in os.environ}
     settings.storage = Storage.model_validate(settings.storage.model_dump() | from_environment)
+    code = os.environ.get("DOCQA_ACCESS_CODE", dotenv_values(REPO_ROOT / ".env").get("DOCQA_ACCESS_CODE"))
+    settings.access_code = SecretStr(code.strip()) if code and code.strip() else None
     return settings
 
 

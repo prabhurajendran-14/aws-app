@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task, in one session without subagents. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 Spec: [../architecture/02-ecs-fargate.md](../architecture/02-ecs-fargate.md), the code changes in [../architecture/comparison.md](../architecture/comparison.md#code-changes-every-option-needs), and the owner's requests of 27 December 2026. The owner confirmed the same day that these are the spec. Screens: [Upload](../design/screens/Main.dc.html) and [Download](../design/screens/Download.dc.html).
-Status: Approved by the owner, 27 December 2026. Tasks 1 to 3 are merged. Task 4 is built, on `feature/delete-documents`. Task 5 waits for the owner's go-ahead.
+Status: Approved by the owner, 27 December 2026. Tasks 1 to 4 are merged. Task 5 is built, on `feature/access-code`.
 
 **Goal:** the app can keep its data on AWS, delete it on time, check long documents without a long web request, and let in only people with the access code.
 
@@ -64,6 +64,7 @@ Status: Approved by the owner, 27 December 2026. Tasks 1 to 3 are merged. Task 4
 | `review/deletion.py` | **New.** The one way to delete a document, and the work that deletes what is due |
 | `checker.py` | **New.** Runs one check in the background and saves its result |
 | `access.py` | **New.** The access code, its cookie and the limit on wrong tries |
+| `api_access.py` | **New.** Asks for the code before anything else, and answers `/access` |
 
 ## The DynamoDB table
 
@@ -388,7 +389,7 @@ def test_first_start_with_old_documents(local, capsys):
 
 Branch `feature/access-code`. First request, item 4, with answers 3 and 4 of the second.
 
-**Files:** `access.py`, `api.py`, `config.py`, `README.md`. Page: `api/client.ts`, `App.tsx`, `pages/UploadPage.tsx`, `components/AccessForm.tsx`, `components/TourButton.tsx`, `lib/help.ts`, `vite.config.ts`. Tests: `test_access.py`, `Access.test.tsx`. Docs: `docs/decisions/0010-access-code-and-cookie.md`.
+**Files:** `access.py`, `api_access.py`, `api.py`, `config.py`, `README.md`. Page: `api/client.ts`, `App.tsx`, `pages/UploadPage.tsx`, `pages/DownloadPage.tsx`, `components/AccessForm.tsx`, `components/TourButton.tsx`, `lib/useAccessCode.ts`, `lib/help.ts`, `vite.config.ts`. Tests: `test_access.py`, `Access.test.tsx`. Docs: `docs/decisions/0010-access-code-and-cookie.md`.
 
 **The cookie.** The page sends the code once, to `POST /access`. The server compares it and sets a cookie, which the browser then sends with every request, also for the download link.
 
@@ -413,7 +414,7 @@ Branch `feature/access-code`. First request, item 4, with answers 3 and 4 of the
 - `GET /access` gives `{"needed": bool}`: is a code still needed from this browser? `POST /access` takes `{"code"}` and gives 200, 401 "This access code is not right." or 429 "Too many wrong codes. Try again in 10 minutes."
 - Without the cookie, everything else gives 401 "Enter the access code first." Open are only `/health`, `/access` and the files of the page: `/`, `/index.html`, `/favicon.svg`, `/assets/...`. **A new address is closed unless someone opens it**
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```python
 def test_every_address_needs_the_code(http):
@@ -464,14 +465,14 @@ def test_off_by_default(laptop): ...                       # needed is false and
 def test_online_needs_a_proper_code(code, starts): ...
 ```
 
-- [ ] **Step 2:** Run them, see them fail, then build it as a small ASGI class. Compare with `hmac.compare_digest`, and check the signature before the time, because only a correct signature makes an expired cookie harmless. Wrong tries are kept in memory as hashes and dropped after 10 minutes.
-- [ ] **Step 3: Write the failing page tests.**
+- [x] **Step 2:** Run them, see them fail, then build it as a small ASGI class. Compare with `hmac.compare_digest`, and check the signature before the time, because only a correct signature makes an expired cookie harmless. Wrong tries are kept in memory as hashes and dropped after 10 minutes.
+- [x] **Step 3: Write the failing page tests.**
   - When a code is needed, the Upload page shows **Access code** above **Your name**, as a password field with the hint "The code you were given". When it is not needed, the field is not there.
   - "Check document" and "Take the tour" both send the code first. A wrong one shows the server's message at the field, and nothing is uploaded.
   - Any other page that gets a 401, Help included, shows `AccessForm` at the same address. After the right code the page opens. This also covers the end of the 12 hours.
   - The code is in no address, in neither browser storage, and not in the field after it was accepted.
-- [ ] **Step 4:** Build it. `client.ts` reports a 401 in one place and `App.tsx` listens. Add `/access` to the Vite proxy, and to `apiAnswers` as "not needed", so the other tests stay as they are.
-- [ ] **Step 5:** New text for the known limit "There is no sign-in": "There is one shared access code and no accounts. A name is whatever someone types, and anyone with the code and the link can open the document." Write decision 0010, with its limits: one cookie cannot be cancelled without changing the code, and each container counts wrong tries for itself and forgets them when it stops. Update "Do not put this app online yet" in `README.md`: what is still missing is in the list below. Run all checks and commit: `feat: ask for a shared access code`.
+- [x] **Step 4:** Build it. `client.ts` reports a 401 in one place and `App.tsx` listens. Add `/access` to the Vite proxy, and to `apiAnswers` as "not needed", so the other tests stay as they are.
+- [x] **Step 5:** New text for the known limit "There is no sign-in": "There is one shared access code and no accounts. A name is whatever someone types, and anyone with the code and the link can open the document." Write decision 0010, with its limits: one cookie cannot be cancelled without changing the code, and each container counts wrong tries for itself and forgets them when it stops. Update "Do not put this app online yet" in `README.md`: what is still missing is in the list below. Run all checks and commit: `feat: ask for a shared access code`.
 
 ---
 
@@ -544,3 +545,6 @@ What is most likely to go wrong for a user, and the test that covers it:
 - **DynamoDB deletes the records of one run one by one** (Task 4). With a part of the text gone, a run could not be opened and gave an error. The run now knows how many pieces of text it had, and a missing one counts as deleted.
 - **A name can hide in the file's ending** (Task 4), as in "Only .docx files are accepted, not '.Smith contract'." The user still reads that. The log and the trace leave the ending out.
 - **An upload was looked at in the computer's temporary folder** (Task 4), and a crash could leave it there. It is now looked at among the working copies, which each start removes.
+- **A stopped visitor could have gone on guessing with cookies** (Task 5): sign an old time with each guessed code and see whether the answer says "expired". A stopped visitor now gets the same answer for every cookie.
+- **A code in `.env` would have been ignored** (Task 5), because only the API key was read from there, and the app would have been open without a word. The code is now read from the environment first, then from `.env`. In `config.yaml` it stops the start.
+- **The page did not notice when the 12 hours had ended at a download** (Task 5), because the browser follows that link by itself. A click now also asks whether the code is needed.

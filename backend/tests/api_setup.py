@@ -4,6 +4,7 @@ TestClient waits for the check that /check starts, so a document is ready as soo
 from datetime import UTC, datetime, timedelta
 
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 from review_setup import Checked
 from word_xml import docx_with
 
@@ -22,7 +23,8 @@ class Api:
     def __init__(self, folder, storage):
         self.folder = folder
         self.storage = storage
-        self.settings = Settings(llm=LLM, storage=storage)
+        # The app asks for the code only once a test starts it. With aws it does not start without one.
+        self.settings = Settings(llm=LLM, storage=storage, access_code=SecretStr("made-up-code-0001"))
         self.replies = []
         self.http = TestClient(app, raise_server_exceptions=False)
 

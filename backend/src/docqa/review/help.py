@@ -173,8 +173,8 @@ KNOWN_LIMITS = [
     ),
     KnownLimit(
         title="There is no sign-in",
-        text="The app does not check who you are. A name is whatever someone types, and anyone who can "
-             "reach the app and has the link can open the document.",
+        text="There is one shared access code and no accounts. A name is whatever someone types, and anyone "
+             "with the code and the link can open the document.",
     ),
     KnownLimit(
         title="Documents are kept for a day",

@@ -15,6 +15,7 @@ Accepted notes are not rewritten. If we change our mind, write a new note and ma
 | [0007](0007-page-addresses-after-the-hash.md) | Page addresses come after the # | Accepted |
 | [0008](0008-tour-uses-saved-ai-answers.md) | The tour uses one sample with saved AI answers | Accepted |
 | [0009](0009-keep-document-text-apart.md) | Document text is kept apart from what stays | Accepted |
+| [0010](0010-access-code-and-cookie.md) | The access code is checked once, then a signed cookie | Accepted |
 
 ## Template
 

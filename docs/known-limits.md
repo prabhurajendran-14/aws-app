@@ -115,10 +115,10 @@ The corrected file does not mark the app's changes as tracked changes. The chang
 
 ### There is no sign-in
 
-The app does not check who you are. A name is whatever someone types, and anyone who can reach the app and has the link can open the document.
+There is one shared access code and no accounts. A name is whatever someone types, and anyone with the code and the link can open the document.
 
-- **Why:** † the app runs on one computer for now.
-- **Next:** one shared code for all visitors, before the app goes online. Real accounts only if it is used after the demo.
+- **Why:** one code is quick to build and easy to hand out, and it is enough for a demo with made-up documents ([comparison](architecture/comparison.md#who-can-get-in)). On a laptop the code is off unless it is set.
+- **Next:** real accounts, only if the app is used after the demo.
 
 ### Documents are kept for a day
 
@@ -145,7 +145,10 @@ The tour's sample document shows AI results from an earlier check. The rest of i
 
 | Limit | Why | Next |
 |---|---|---|
-| **Do not put it online.** There is no access control | † It was built to run locally first | An access code, before the first release on AWS |
+| **Do not put it online yet.** The hosting and some of its safeguards are not built | They belong to the next step, the hosting plan | The list at the end of [the plan](plans/aws-storage.md#what-differs-from-the-approved-architecture) |
+| One visitor cannot be signed out alone. A new access code signs everyone out | The cookie is only signed, not kept on the server ([0010](decisions/0010-access-code-and-cookie.md)) | † Real accounts, if they are ever needed |
+| Wrong access codes are counted in memory, so a restart forgets them, and two containers would count apart | One container runs at a time ([0010](decisions/0010-access-code-and-cookie.md)) | † Count them in the table, if there are ever more containers |
+| That a visitor cannot send a false `CloudFront-Viewer-Address` was not tested | AWS's documentation does not say it in so many words | Test it on AWS before anyone gets the address |
 | Deleting empties the app's own files. It does not reach backups, copies made by other programs, or parts of the disk that a file has given back | † The app cannot see them | † Encrypted storage on AWS, and no backups of documents |
 | With Langfuse and `capture_content` on, the AI requests with document text are also in Langfuse, and the app does not delete them there | The setting is off unless someone changes it | † Leave it off for real documents |
 | No evaluation score covers the two checks on spaces, only tests with made-up text | The labels of the samples do not include them ([0003](decisions/0003-new-checks-stay-out-of-the-evaluation.md)) | † Label the samples again if the checks change much |
