@@ -65,6 +65,14 @@ def block_control(*texts):
     return parse_xml(f"<w:sdt {W}><w:sdtContent>{paragraphs}</w:sdtContent></w:sdt>")
 
 
+def built_in_control(gallery, text):
+    """A block control that Word made from one of its galleries, such as "Table of Contents"."""
+    element = block_control(text)
+    element.insert(0, parse_xml(f'<w:sdtPr {W}><w:docPartObj><w:docPartGallery w:val="{gallery}"/>'
+                                '<w:docPartUnique/></w:docPartObj></w:sdtPr>'))
+    return element
+
+
 FIELD_START = ('<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> REF _x </w:instrText></w:r>'
                '<w:r><w:fldChar w:fldCharType="separate"/></w:r>')
 FIELD_END = '<w:r><w:fldChar w:fldCharType="end"/></w:r>'

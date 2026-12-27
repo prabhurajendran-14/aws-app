@@ -5,7 +5,7 @@ from pathlib import Path
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Pt
-from word_xml import block_control, control, docx_with, paragraph, run
+from word_xml import block_control, built_in_control, control, docx_with, paragraph, run
 
 from docqa.parser import parse_docx
 
@@ -87,6 +87,20 @@ def test_form_fields_around_paragraphs_are_counted_and_not_read(tmp_path):
     doc = parse_docx(path)
     assert [p.text for p in doc.paragraphs] == ["Fee"]
     assert doc.meta.form_field_count == 2
+
+
+def test_table_of_contents_is_recognised_by_its_mark_and_is_not_a_form_field(tmp_path):
+    path = tmp_path / "contents.docx"
+    path.write_bytes(docx_with(built_in_control("Table of Contents", "1. Fees"), block_control("Hidden")))
+    meta = parse_docx(path).meta
+    assert (meta.has_table_of_contents, meta.form_field_count) == (True, 1)
+
+
+def test_form_field_that_only_says_table_of_contents_is_a_form_field(tmp_path):
+    path = tmp_path / "contents.docx"
+    path.write_bytes(docx_with(block_control("Table of Contents"), built_in_control("Cover Pages", "Contents")))
+    meta = parse_docx(path).meta
+    assert (meta.has_table_of_contents, meta.form_field_count) == (False, 2)
 
 
 def test_form_field_with_another_inside_is_counted_once(tmp_path):

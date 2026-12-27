@@ -54,7 +54,8 @@ def ai_checks_not_run(failed_skills: dict[str, str]) -> list[str]:
 
 
 def not_checked(status: str, table_count: int | None, unreadable_font_count: int,
-                has_choices: bool, failed_skills: dict[str, str], form_field_count: int = 0) -> list[str]:
+                has_choices: bool, failed_skills: dict[str, str], form_field_count: int = 0,
+                has_table_of_contents: bool = False) -> list[str]:
     """What a reader must not take as checked, one sentence each.
 
     Worked out from the run log when a report is read, so runs saved earlier have it too.
@@ -72,6 +73,8 @@ def not_checked(status: str, table_count: int | None, unreadable_font_count: int
         "Headers, footers and footnotes are not checked.",
         "Headings are not checked for font or spacing.",
     ]
+    if has_table_of_contents:
+        lines.append("The table of contents was not checked.")
     if form_field_count:
         fields = "1 form field was" if form_field_count == 1 else f"{form_field_count} form fields were"
         lines.append(f"{fields} not checked.")

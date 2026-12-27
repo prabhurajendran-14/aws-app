@@ -145,14 +145,16 @@ def test_run_without_choices_says_the_space_checks_did_not_run(settings):
             in not_checked)
 
 
-def test_run_saved_before_form_fields_were_counted_still_opens(settings):
+def test_run_saved_before_form_fields_and_contents_were_recorded_still_opens(settings):
     _, log = check_and_log(DOC, settings, client=None)
     conn = storage.connect(settings.storage.database())
     saved = json.loads(conn.execute("SELECT data FROM runs").fetchone()["data"])
-    del saved["form_field_count"]
+    del saved["form_field_count"], saved["has_table_of_contents"]
     conn.execute("UPDATE runs SET data = ?", (json.dumps(saved),))
-    assert storage.get_run(conn, log.run_id).form_field_count is None
-    assert not any("form field" in line for line in storage.run_report(conn, log.run_id)["not_checked"])
+    old = storage.get_run(conn, log.run_id)
+    assert (old.form_field_count, old.has_table_of_contents) == (None, None)
+    assert not any("form field" in line or "table of contents" in line
+                   for line in storage.run_report(conn, log.run_id)["not_checked"])
     conn.close()
 
 

@@ -10,9 +10,9 @@ The first part is for people who check documents. The Help page shows the same t
 
 ### Some parts of a document are not read
 
-Tables, headers, footers and footnotes are not checked. Text in some Word form fields, called content controls, is not read either. The page shows "Part of the document: not shown" in its place, and "Not checked" says how many there are. An automatic table of contents can count as a form field too.
+Tables, headers, footers and footnotes are not checked. An automatic table of contents and the text in some Word form fields, called content controls, are not read either. The page shows "Part of the document: not shown" in their place, and "Not checked" names the table of contents and says how many form fields there are.
 
-- **Why:** the checks were built for body paragraphs, and the owner accepted a clear "not checked" note for a proof of concept. Only a form field around whole paragraphs is left out and counted, and one with others inside it counts once. A form field inside a paragraph is read like other text (tested).
+- **Why:** the checks were built for body paragraphs, and the owner accepted a clear "not checked" note for a proof of concept. Only a form field around whole paragraphs is left out and counted, and one with others inside it counts once. A form field inside a paragraph is read like other text (tested). The table of contents is recognised by the mark Word gives the ones from its gallery, not by its text.
 - **Next:** tables, the most useful part to add.
 
 ### Headings get fewer checks

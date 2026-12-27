@@ -91,10 +91,10 @@ CHECK_HELP = {
 KNOWN_LIMITS = [
     KnownLimit(
         title="Some parts of a document are not read",
-        text="Tables, headers, footers and footnotes are not checked. Text in some Word form fields, "
-             'called content controls, is not read either. The page shows "Part of the document: not '
-             'shown" in its place, and "Not checked" says how many there are. An automatic table of '
-             'contents can count as a form field too.',
+        text="Tables, headers, footers and footnotes are not checked. An automatic table of contents and "
+             "the text in some Word form fields, called content controls, are not read either. The page "
+             'shows "Part of the document: not shown" in their place, and "Not checked" names the table '
+             "of contents and says how many form fields there are.",
     ),
     KnownLimit(
         title="Headings get fewer checks",

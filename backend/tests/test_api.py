@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from word_xml import block_control, docx_with, paragraph, run
+from word_xml import block_control, built_in_control, docx_with, paragraph, run
 
 from docqa.api import app, get_client, get_settings
 from docqa.config import LLMSettings, Settings, Storage
@@ -220,6 +220,16 @@ def test_report_says_how_many_form_fields_were_not_checked(api, tmp_path, fields
     body = upload(client, path).json()
     assert body["not_checked"][3:] == lines
     assert client.get(f"/runs/{body['run_id']}").json()["not_checked"] == body["not_checked"]
+
+
+def test_report_says_once_that_the_table_of_contents_was_not_checked(api, tmp_path):
+    client, scripted = api
+    scripted += [report(), report(), report()]
+    contents = [built_in_control("Table of Contents", "1. Fees") for _ in range(2)]
+    path = tmp_path / "contents.docx"
+    path.write_bytes(docx_with(*contents, paragraph(run("The fee is due.")), block_control("Hidden")))
+    body = upload(client, path).json()
+    assert body["not_checked"][3:] == ["The table of contents was not checked.", "1 form field was not checked."]
 
 
 def test_report_names_each_ai_check_that_did_not_run(api):

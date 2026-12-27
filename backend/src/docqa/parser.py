@@ -109,6 +109,12 @@ def read_paragraph(index: int, docx_paragraph, comment_text: dict[int, str],
     )
 
 
+def is_table_of_contents(control) -> bool:
+    """Whether Word made this content control from its gallery of tables of contents."""
+    gallery = control.find("/".join(qn(tag) for tag in ("w:sdtPr", "w:docPartObj", "w:docPartGallery")))
+    return gallery is not None and gallery.get(qn("w:val")) == "Table of Contents"
+
+
 def parse_docx(path: str | Path) -> Document:
     path = Path(path)
     with open_word(path) as docx:
@@ -120,6 +126,7 @@ def read_document(docx, name: str) -> Document:
     comment_text = {comment.comment_id: comment.text for comment in docx.comments}
     fonts = FontReader(docx)
     paragraphs = [read_paragraph(i, p, comment_text, fonts) for i, p in enumerate(docx.paragraphs)]
+    controls = [is_table_of_contents(control) for control in docx.element.body.findall(qn("w:sdt"))]
     tables = [[[cell.text for cell in row.cells] for row in table.rows] for table in docx.tables]
 
     meta = DocumentMeta(
@@ -129,6 +136,7 @@ def read_document(docx, name: str) -> Document:
         table_count=len(tables),
         word_count=sum(len(p.text.split()) for p in paragraphs),
         unreadable_font_count=sum(p.is_body and p.has_unreadable_font for p in paragraphs),
-        form_field_count=len(docx.element.body.findall(qn("w:sdt"))),
+        form_field_count=controls.count(False),
+        has_table_of_contents=any(controls),
     )
     return Document(name=name, paragraphs=paragraphs, tables=tables, meta=meta)
