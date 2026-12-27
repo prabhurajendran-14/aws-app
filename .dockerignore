@@ -1,0 +1,29 @@
+# Everything is left out, and only what the Dockerfile copies is let in.
+# A new file stays out of the image until someone adds it here.
+*
+
+!backend/requirements.txt
+!backend/config.yaml
+!backend/src
+!backend/prompts
+!backend/data/synthetic/dev/engagement_letter_16.docx
+!backend/data/replay/run_E.json
+
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/index.html
+!frontend/components.json
+!frontend/tsconfig.json
+!frontend/tsconfig.app.json
+!frontend/tsconfig.node.json
+!frontend/vite.config.ts
+!frontend/public
+!frontend/src
+
+# Never, also inside a folder that is let in.
+**/__pycache__
+**/*.egg-info
+**/.env*
+**/*.db
+**/.DS_Store
+**/*:Zone.Identifier
