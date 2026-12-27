@@ -108,7 +108,7 @@ The page shows the text, not the layout. It leaves out table contents, automatic
 
 ### The Word file does not show what changed
 
-The corrected file has no tracked changes. The change report lists them instead. A digital signature in your original is not valid in the new copy.
+The corrected file does not mark the app's changes as tracked changes. The change report lists them instead. A digital signature in your original is not valid in the new copy.
 
 - **Why:** the changes were already approved in the app, and tracked changes left in a document are something the app reports ([decision 0004](decisions/0004-change-text-in-place.md)).
 - **Next:** † a choice at download, with or without tracked changes.

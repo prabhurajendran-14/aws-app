@@ -9,6 +9,6 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   // In development the page and the API have different addresses. On AWS, FastAPI serves both.
-  server: { proxy: { '/check': api, '/runs': api, '/sample': api } },
+  server: { proxy: { '/check': api, '/help': api, '/runs': api, '/sample': api } },
   test: { environment: 'jsdom', setupFiles: './src/test-setup.ts' },
 })

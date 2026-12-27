@@ -1,0 +1,217 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { getHelp, type ApiError } from '../api/client'
+import { MarkedText } from '../components/MarkedText'
+import { VisibleSpaces } from '../components/VisibleSpaces'
+import { UPLOAD_ADDRESS } from '../lib/address'
+import { fontLineLook, textLook } from '../lib/findings'
+import { ACTIONS, JOURNEY, MESSAGES, RESULTS_HELP, SAFETY_HELP, type Entry } from '../lib/help'
+import { RESULTS, SAFETY } from '../lib/result'
+import type { CheckHelp, Decision, Help } from '../types/api'
+
+const IN_APP = {
+  fix: 'The app can fix it.',
+  type: 'You can type the right words in the app.',
+  word: 'You correct it in Word.',
+}
+
+const decided = (action: Decision['action']): Decision => ({ action, text: null, reviewer: '', at: '' })
+const CHANGE = [{ start: 0, end: 1, text: '' }]
+
+/** Drawn with the same classes as the document, so that they always look the same. */
+const Text = (look: Parameters<typeof textLook>[0]) =>
+  <span className={`rounded-[3px] py-0.5 font-document text-lg ${textLook(look)}`}>the text</span>
+const Line = ({ decision }: { decision: Decision | null }) => (
+  <span className="flex gap-2 font-document text-lg">
+    <span className={`w-1 rounded-full ${fontLineLook(decision)}`} />the text
+  </span>
+)
+
+const MARKS: { term: string; sample?: ReactNode; text: string }[] = [
+  { term: 'Blue', sample: <Text kind="fix" decision={null} changes={[]} />, text: 'The app can fix it, and you have not decided yet.' },
+  { term: 'Red', sample: <Text kind="flag" decision={null} changes={[]} />, text: 'It needs your judgement, and you have not decided yet. It also has a thick red line under it.' },
+  { term: 'Blue line', sample: <Line decision={null} />, text: 'Beside a paragraph: some of its text has the wrong font or size.' },
+  { term: 'Pale blue line', sample: <Line decision={decided('accept')} />, text: 'The font of the paragraph is fixed.' },
+  { term: 'Thin teal underline', sample: <Text kind="fix" decision={decided('accept')} changes={CHANGE} />, text: 'The text is fixed, or you typed it.' },
+  { term: 'Red underline', sample: <Text kind="flag" decision={decided('correct_in_word')} changes={[]} />, text: 'Without a highlight: you will correct this in Word.' },
+  { term: 'Dotted underline', sample: <Text kind="flag" decision={decided('not_a_problem')} changes={[]} />, text: 'You marked it as not a problem.' },
+  { term: 'No mark', sample: <Text kind="fix" decision={decided('reject')} changes={[]} />, text: 'There is no problem here, or you rejected the fix. Previous and Next still find it.' },
+  { term: 'Dark ring', sample: <span className="rounded-[3px] font-document text-lg ring-3 ring-ink">the text</span>, text: 'The item you have selected. A dark outline around a button or a link shows where the keyboard is.' },
+  { term: 'Solid red', sample: <span className="font-document text-lg"><MarkedText text="the text" fonts={[]} marks={[{ start: 0, end: 8, look: 'failed' }]} /></span>, text: 'Only on a blocked document: what a safety check refused.' },
+  { term: '· and °', sample: <span className="font-bold text-primary">· °</span>, text: 'One space, and one non-breaking space, which keeps two words on the same line. They are shown only where they matter. Blue is a fix and red is for you to decide.' },
+  { term: 'Pale and solid blue in the example', sample: <><span className="bg-fix px-1">·</span> <span className="bg-primary px-1 text-white">°</span></>, text: 'On the Upload page: the spaces before and after a fix.' },
+  { term: '3 left and Done', text: 'In the checklist: how many items of a check still need a decision. Blue means that the app can fix all of them, red that some need you. Done is teal.' },
+  { term: 'Passed and Not checked', text: 'Below the checklist: the checks that found nothing, and what the app did not check.' },
+  { term: 'Progress bar', sample: <span className="block h-1.5 w-16 rounded-full bg-done" />, text: 'At the top of the Review page: how many of all items have a decision.' },
+  { term: 'Fonts and colours of the text', text: 'The text is drawn in the font, size, colour, bold and italic it has now, after your accepted fixes. Very pale text is shown in the normal colour. Underlines of the document are left out, because an underline means something else here.' },
+  { term: 'Paler buttons', sample: <span className="rounded-md bg-primary px-3 py-1 font-semibold text-white opacity-60">Accept</span>, text: 'They are off for a moment, because something is being saved or nothing is ticked.' },
+]
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section aria-label={title} className="flex flex-col gap-4">
+      <h2 id={idOf(title)} tabIndex={-1} className="scroll-mt-4 text-2xl font-semibold outline-none">{title}</h2>
+      {children}
+    </section>
+  )
+}
+
+const idOf = (title: string) => `help-${title.toLowerCase().replace(/\W+/g, '-')}`
+
+function Explained({ entries }: { entries: (Entry & { sample?: ReactNode })[] }) {
+  return (
+    <dl className="divide-y divide-divider border-y border-divider">
+      {entries.map(({ term, text, sample }) => (
+        <div key={term} className="flex flex-wrap gap-x-6 gap-y-1 py-3">
+          <dt className="w-64 max-w-full flex-none font-medium wrap-anywhere">{term}</dt>
+          <dd className="flex min-w-0 flex-[1_1_300px] flex-col items-start gap-1.5">
+            {sample && <span aria-hidden="true">{sample}</span>}
+            <span>{text}</span>
+          </dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+function Groups({ groups }: { groups: { title: string; entries: Entry[] }[] }) {
+  return groups.map(({ title, entries }) => (
+    <div key={title} className="flex flex-col gap-2">
+      <h3 className="text-lg font-semibold">{title}</h3>
+      <Explained entries={entries} />
+    </div>
+  ))
+}
+
+function Check({ check }: { check: CheckHelp }) {
+  return (
+    <li className="flex flex-col gap-1.5 py-4">
+      <h3 className="text-lg font-semibold">{check.name}</h3>
+      <p>{check.finds}</p>
+      <p className="font-document text-lg">
+        {check.example_fixed === null ? check.example : (
+          <><VisibleSpaces text={check.example} /> <span className="font-sans text-base">becomes</span> <VisibleSpaces text={check.example_fixed} /></>
+        )}
+      </p>
+      <p className="text-[15px] text-ink-soft">
+        {IN_APP[check.in_app]} {check.by_ai ? 'It uses AI, so please check it.' : 'It does not use AI.'}
+      </p>
+    </li>
+  )
+}
+
+const SECTIONS = ['What the app is for', 'The checks', 'What you can do', 'Colours, lines and marks',
+  'Ready, Draft and Blocked', 'Files and limits', 'Messages', 'What is not checked']
+
+/** Everything about the app on one page. It needs no document. */
+export function HelpPage() {
+  const [help, setHelp] = useState<Help>()
+  const [problem, setProblem] = useState('')
+  const title = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    let left = false
+    title.current?.focus()
+    getHelp().then(
+      (answer) => { if (!left) setHelp(answer) },
+      (error: ApiError) => { if (!left) setProblem(error.message) },
+    )
+    return () => { left = true }
+  }, [])
+
+  /** A link after the # would open another page, so the list has buttons. */
+  function go(section: string) {
+    const heading = document.getElementById(idOf(section))
+    heading?.scrollIntoView()
+    heading?.focus({ preventScroll: true })
+  }
+
+  const waiting = <p className={problem && 'rounded-md bg-flag-pale px-4 py-3'}>{problem || 'Loading…'}</p>
+  return (
+    <div className="min-h-screen">
+      <title>Help - AI Document QA</title>
+      <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2.5 bg-primary px-[clamp(20px,5vw,72px)] py-4.5 text-white">
+        <h1 ref={title} tabIndex={-1} className="text-[32px]/tight font-semibold outline-none">Help</h1>
+        <a href={UPLOAD_ADDRESS} className="inline-flex min-h-11 items-center font-medium underline">Check a document</a>
+      </header>
+      <main className="flex max-w-4xl flex-col gap-12 px-[clamp(20px,5vw,72px)] py-9">
+        <nav aria-label="On this page">
+          <ul className="flex flex-wrap gap-x-6">
+            {SECTIONS.map((section) => (
+              <li key={section}>
+                <button
+                  type="button" onClick={() => go(section)}
+                  className="min-h-11 cursor-pointer font-medium text-primary underline hover:text-primary-hover"
+                >
+                  {section}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        <Section title={SECTIONS[0]}>
+          <p>
+            The app finds style and consistency problems in a Word document before it goes out. You decide on each
+            one, and get a new file with the changes you approved. Your original file is never changed.
+          </p>
+          <Explained entries={JOURNEY} />
+        </Section>
+
+        <Section title={SECTIONS[1]}>
+          <p>
+            Each document goes through the same checks. In the examples, <strong>·</strong> is a space
+            and <strong>°</strong> is a non-breaking space.
+          </p>
+          {help ? (
+            <ul className="divide-y divide-divider border-y border-divider">
+              {help.checks.map((check) => <Check key={check.skill} check={check} />)}
+            </ul>
+          ) : waiting}
+        </Section>
+
+        <Section title={SECTIONS[2]}><Groups groups={ACTIONS} /></Section>
+        <Section title={SECTIONS[3]}><Explained entries={MARKS} /></Section>
+
+        <Section title={SECTIONS[4]}>
+          <p>The Download page shows one of three results, each with its own colour at the top.</p>
+          <Explained
+            entries={(['ready', 'draft', 'blocked'] as const).map((result) => ({
+              term: RESULTS[result].name, text: RESULTS_HELP[result],
+              sample: <span className={`block h-3 w-16 rounded-sm ${RESULTS[result].band}`} />,
+            }))}
+          />
+          <p>Before every download, three safety checks compare the new file with your original.</p>
+          <Explained
+            entries={[
+              ...(['same_words', 'same_document', 'checklist_again'] as const)
+                .map((check) => ({ term: SAFETY[check].name, text: SAFETY_HELP[check] })),
+              { term: 'Passed, Failed and Not run', text: 'How each safety check ended. One that was not run waits until nothing else is wrong.' },
+              { term: 'Still to decide', text: 'On a draft: how many blue and red items are open, for each check.' },
+              { term: 'Correct these in Word', text: 'The items you marked with Correct in Word. Correct them in the new file.' },
+              { term: 'What went wrong', text: 'On a blocked document: the reason, with the original and the new text when there is one place.' },
+            ]}
+          />
+        </Section>
+
+        <Section title={SECTIONS[5]}>
+          <p>The app takes Word documents that end in .docx. Older .doc files, PDF files and other files are refused.</p>
+          {help ? (
+            <p>A document can have at most {help.max_file_mb} MB and {help.max_paragraphs.toLocaleString('en-GB')} paragraphs.</p>
+          ) : waiting}
+          <p>A file that is refused is not kept. The messages below say what to do.</p>
+        </Section>
+
+        <Section title={SECTIONS[6]}><Groups groups={MESSAGES} /></Section>
+
+        <Section title={SECTIONS[7]}>
+          <p>The app helps you, but it does not replace reading the document. These are its known limits.</p>
+          {help ? help.known_limits.map((limit) => (
+            <div key={limit.title} className="flex flex-col gap-1">
+              <h3 className="text-lg font-semibold">{limit.title}</h3>
+              <p>{limit.text}</p>
+            </div>
+          )) : waiting}
+        </Section>
+      </main>
+    </div>
+  )
+}

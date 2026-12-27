@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { correctedUrl, decide, getResult, type ApiError } from '../api/client'
+import { HelpLink } from '../components/HelpLink'
 import { MarkedText, type MarkLook } from '../components/MarkedText'
 import { Message } from '../components/Message'
 import { NameForm } from '../components/NameForm'
@@ -9,7 +10,7 @@ import { SampleNote } from '../components/SampleNote'
 import { Button } from '../components/ui/button'
 import { reportAddress, reviewAddress, UPLOAD_ADDRESS } from '../lib/address'
 import { isFontFix } from '../lib/findings'
-import { changesIn, plural, RESULTS, summary } from '../lib/result'
+import { changesIn, plural, RESULTS, SAFETY, summary } from '../lib/result'
 import { rememberReviewer, reviewerName } from '../lib/reviewer'
 import { useResult, type Opened } from '../lib/useResult'
 import type { CheckState, Mark, ParagraphBlock, Problem, Result, ReviewFinding, SafetyCheck } from '../types/api'
@@ -18,11 +19,6 @@ const STATUS = {
   passed: { name: 'Passed', colour: '' },
   failed: { name: 'Failed', colour: 'text-flag' },
   not_run: { name: 'Not run', colour: 'text-ink-soft' },
-}
-const SAFETY = {
-  same_words: { name: 'Same words', failed: 'The text is not what you approved.' },
-  same_document: { name: 'Same document', failed: 'The file does not open, or something else in it has changed.' },
-  checklist_again: { name: 'Checklist again', failed: 'A fix did not work, or caused a new problem.' },
 }
 const MOST_PROBLEMS = 5 // one mistake can damage every paragraph
 
@@ -185,7 +181,10 @@ function OpenResult({ first }: { first: Opened }) {
       <header className={`flex flex-col gap-2.5 px-[clamp(20px,2.5vw,32px)] pt-4.5 pb-7 text-white ${band}`}>
         <div className="flex flex-wrap justify-between gap-x-8">
           <a href={reviewAddress(review.run_id)} className={link}>Back to review</a>
-          <a href={UPLOAD_ADDRESS} className={link}>Check another document</a>
+          <div className="flex flex-wrap gap-x-8">
+            <a href={UPLOAD_ADDRESS} className={link}>Check another document</a>
+            <HelpLink />
+          </div>
         </div>
         <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-5">
           <div className="flex min-w-0 flex-[1_1_440px] flex-col gap-2">

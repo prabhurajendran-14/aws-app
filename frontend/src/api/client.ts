@@ -1,5 +1,5 @@
 /** Every call to the API. No other file uses fetch or knows an API address. */
-import type { DecisionRequest, DocumentType, FontChoice, Report, Result, Review } from '../types/api'
+import type { DecisionRequest, DocumentType, FontChoice, Help, Report, Result, Review } from '../types/api'
 
 const NO_ANSWER = 'The server did not answer. Check that it is running, then try again.'
 const TOO_LONG = 'This is taking too long. Try again later.'
@@ -48,6 +48,11 @@ export async function checkDocument(file: File, documentType: DocumentType, font
   body.set('font', font)
   const report = await request<{ run_id: string }>('/check', CHECK_LIMIT, { method: 'POST', body })
   return report.run_id
+}
+
+/** The parts of the Help page that depend on the checks and the settings. */
+export function getHelp(): Promise<Help> {
+  return request('/help', LIMIT)
 }
 
 /** Checks the sample document of the tour and gives its run ID. The server knows which one, so nothing is sent. */

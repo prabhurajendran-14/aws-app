@@ -3,6 +3,7 @@ import { decide, getReport, getReview, previewReplacement, type ApiError } from 
 import { AllFixes, type Sent } from '../components/AllFixes'
 import { Checklist } from '../components/Checklist'
 import { FindingsInText } from '../components/FindingsInText'
+import { HelpLink } from '../components/HelpLink'
 import { LastDecision } from '../components/LastDecision'
 import { Opening } from '../components/Opening'
 import { Paper } from '../components/Paper'
@@ -174,6 +175,7 @@ function OpenReview({ first, report }: { first: Review; report: Report }) {
             {reviewer && <p className="text-[15px]">Reviewing as {reviewer}</p>}
           </div>
           <a href={UPLOAD_ADDRESS} className="inline-flex min-h-11 items-center font-medium underline">Check another document</a>
+          <HelpLink />
           <Button asChild variant="light"><a href={downloadAddress(review.run_id)}>Go to download</a></Button>
         </div>
       </header>

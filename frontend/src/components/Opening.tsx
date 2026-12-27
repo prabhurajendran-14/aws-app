@@ -1,4 +1,5 @@
 import { UPLOAD_ADDRESS } from '../lib/address'
+import { HelpLink } from './HelpLink'
 import { Message } from './Message'
 
 type Props = { page: string; waiting: string; problem: string }
@@ -16,6 +17,7 @@ export function Opening({ page, waiting, problem }: Props) {
       ) : (
         <p role="status">{waiting}</p>
       )}
+      <HelpLink className="text-primary hover:text-primary-hover" />
     </main>
   )
 }

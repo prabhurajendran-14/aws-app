@@ -8,6 +8,7 @@ Endpoints:
     GET  /health                    is the service up, and is the LLM configured?
     POST /check                     upload a .docx with a document type and a font, get a run ID
                                     and the report
+    GET  /help                      what each check finds, and the known limits
     POST /sample                    check the sample document of the tour, with saved AI answers
     GET  /runs                      recent runs
     GET  /runs/{run_id}             one run's report as it stands now
@@ -55,6 +56,7 @@ from docqa.api_positions import (
 from docqa.config import Settings, load_settings
 from docqa.llm_client import LLMClient
 from docqa.models import CheckChoices, DocumentType, FontChoice
+from docqa.review.help import Help, help_page
 from docqa.review.models import DecisionRequest, HistoryEntry, Result, Review
 from docqa.review.service import ReviewService
 from docqa.review.stores import FolderOriginalStore, OriginalStore, SqliteRunStore
@@ -165,6 +167,12 @@ def health(settings: Settings = Depends(get_settings),
         "prompt_versions": settings.prompt_versions,
         "tracing": tracing.current().enabled,
     }
+
+
+@app.get("/help")
+def get_help(settings: Settings = Depends(get_settings)) -> Help:
+    """The parts of the Help page that depend on the checks and the settings."""
+    return help_page(settings.limits)
 
 
 @app.post("/check")

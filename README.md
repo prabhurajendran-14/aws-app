@@ -21,7 +21,7 @@ Those checks were built and evaluated in the original project. This repository a
 | Font and size as a fix | Done, in the API and the web page |
 | GitHub to AWS sign-in (OIDC) | Done, tested |
 | Architecture | Approved: ECS Fargate. Not built yet |
-| React web page: upload, review, download and change report | In `frontend/`, runs locally. Without access code, deletion or sample document |
+| React web page: upload, review, download, change report and Help | In `frontend/`, runs locally. Without access code or deletion |
 | Docker images | Not started |
 | Terraform | Not started |
 | Pull request and deploy pipelines | Not started |
@@ -52,6 +52,7 @@ Update this table in the pull request that changes it.
 | `backend/data/`, `backend/eval/` | Made-up sample documents, the evaluation and its saved results |
 | `backend/scripts/` | Command-line tools |
 | `frontend/src/` | The web page: `pages/`, `components/`, `api/`, `types/` and `lib/` |
+| `docs/known-limits.md` | What the app does not do yet, why, and what comes next |
 | `docs/architecture/` | Hosting options and their comparison |
 | `docs/decisions/` | Why we chose what we chose |
 | `docs/deployment/` | The AWS setup so far, and what is still to decide |
@@ -113,6 +114,8 @@ Open <http://127.0.0.1:8000/docs> and use `POST /check` to upload a `.docx`. Two
 |---|---|
 | `document_type` | `us`, or `european` for European, financial and marketing documents |
 | `font` | `arial_10`, `times_new_roman_12` or `calibri_11` |
+
+`GET /help` gives the parts of the Help page that depend on the checks: their names and descriptions, the known limits and the size limits.
 
 `POST /sample` checks the made-up sample document of the tour instead. It takes no input, needs no API key and costs nothing, because its AI answers are saved ones ([decision 0008](docs/decisions/0008-tour-uses-saved-ai-answers.md)).
 

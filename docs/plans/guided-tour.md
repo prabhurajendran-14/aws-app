@@ -130,7 +130,7 @@ def help_page(limits: Limits) -> Help              # GET /help
 ```ts
 getHelp(): Promise<Help>
 HELP_ADDRESS = '#/help'
-HelpLink()                                         // "Help (new tab)", all of it visible
+HelpLink()                                         // "Help (opens in a new tab)", all of it visible
 ```
 
 **The checks:**
@@ -148,13 +148,13 @@ HelpLink()                                         // "Help (new tab)", all of i
 | Cross-references | A reference to a clause that does not exist, or that is about something else | "See clause 9" when the last clause is 7 | Type | Yes |
 | Party names | A party's full name written in another way | "Example Holdings Limited", and later "Example Holdings Ltd" | Type | Yes |
 
-- [ ] **1. Backend tests, then code:**
+- [x] **1. Backend tests, then code:**
   - **every check in `CHECKS` has a Help entry, no entry is left over, and the order is the same.** A second test adds a made-up check to `CHECKS` and expects the first comparison to fail
   - the two examples about spaces go through the real `suggest` functions, and the result is `example_fixed`. The placeholder example is found by its check
   - `in_app` is `type` exactly for `LLM_SKILLS`, and `fix` exactly for the two space checks and the font
   - the title and first paragraph of every limit under "For people who check documents" in `docs/known-limits.md` are the same as in `KNOWN_LIMITS`, in the same order
   - the size and paragraph limits are those of the settings
-- [ ] **2. Page tests, then code.** Sections in this order, with a list of buttons at the top that move to them (a link after the `#` would change the page):
+- [x] **2. Page tests, then code.** Sections in this order, with a list of buttons at the top that move to them (a link after the `#` would change the page):
   1. **What the app is for**, and how a document goes through it
   2. **The checks**, as above, with visible spaces
   3. **What you can do**: every action in the coverage table, and what it does to the Word file
@@ -164,8 +164,8 @@ HelpLink()                                         // "Help (new tab)", all of i
   7. **Messages** and what to do about them
   8. **What is not checked**, and the other known limits
   - tests: each section has its heading; a check that uses AI says so; `<b>x</b>` in an answer is shown as text; without an answer from the server the message stands in sections 2, 6 and 8, and the rest is there
-- [ ] **3. Test, then add `HelpLink`** to the Upload, Review, Download and Report pages and to `Opening`, which is also shown when a page cannot be opened. It has `target="_blank"`, and it is not printed. `#/help` opens the page, and `#/help/x` is the Upload page, as for any unknown address.
-- [ ] **4. Update `README.md`, run the checks in both folders and commit:** `feat: a Help page that covers every check, mark and message`
+- [x] **3. Test, then add `HelpLink`** to the Upload, Review, Download and Report pages and to `Opening`, which is also shown when a page cannot be opened. It has `target="_blank"`, and it is not printed. `#/help` opens the page, and `#/help/x` is the Upload page, as for any unknown address.
+- [x] **4. Update `README.md`, run the checks in both folders and commit:** `feat: a Help page that covers every check, mark and message`
 
 ### Task 3: The tour
 
