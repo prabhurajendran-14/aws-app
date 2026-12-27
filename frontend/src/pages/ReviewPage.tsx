@@ -1,5 +1,7 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { decide, getReport, getReview, previewReplacement, type ApiError } from '../api/client'
+import {
+  checkAgain, decide, getReport, getReview, previewReplacement, whenReady, type ApiError,
+} from '../api/client'
 import { AllFixes, type Sent } from '../components/AllFixes'
 import { Checklist } from '../components/Checklist'
 import { FindingsInText } from '../components/FindingsInText'
@@ -20,22 +22,54 @@ import { rememberReviewer, reviewerOf } from '../lib/reviewer'
 import { wantedItem, type Wanted } from '../lib/tour'
 import type { Action, Report, Review, ReviewFinding } from '../types/api'
 
-/** wanted: the kind of item that the tour talks about. */
+/** Waits for the check of the document, and then opens it. wanted: the kind of item that the tour talks about. */
 export function ReviewPage({ runId, wanted }: { runId: string; wanted?: Wanted }) {
   const [opened, setOpened] = useState<{ review: Review; report: Report }>()
+  const [checking, setChecking] = useState(false)
   const [problem, setProblem] = useState('')
+  const [canCheckAgain, setCanCheckAgain] = useState(false)
+  const [checksAsked, setChecksAsked] = useState(0) // with Check again. Each one starts the waiting again
 
   useEffect(() => {
-    let left = false
-    Promise.all([getReview(runId), getReport(runId)]).then(
-      ([review, report]) => { if (!left) setOpened({ review, report }) },
-      (error: ApiError) => { if (!left) setProblem(error.message) },
-    )
-    return () => { left = true }
-  }, [runId])
+    const leaving = new AbortController()
+    async function open() {
+      const { state, message } = await whenReady(runId, leaving.signal, () => setChecking(true))
+      if (state !== 'ready') {
+        setCanCheckAgain(state === 'failed')
+        setProblem(message ?? 'This document could not be checked.')
+        return
+      }
+      const [review, report] = await Promise.all([getReview(runId), getReport(runId)])
+      if (!leaving.signal.aborted) setOpened({ review, report })
+    }
+    open().catch((error: ApiError) => { if (!leaving.signal.aborted) setProblem(error.message) })
+    return () => leaving.abort()
+  }, [runId, checksAsked])
+
+  async function startAgain() {
+    setProblem('')
+    setChecking(true)
+    try {
+      await checkAgain(runId)
+    } catch (error) {
+      if ((error as ApiError).status !== 409) { // 409: someone else was first, so wait for their check
+        setProblem((error as ApiError).message)
+        return
+      }
+    }
+    setCanCheckAgain(false)
+    setChecksAsked((count) => count + 1)
+  }
 
   if (opened) return <OpenReview first={opened.review} report={opened.report} wanted={wanted} />
-  return <Opening page="Review" waiting="Opening your document…" problem={problem} />
+  return (
+    <Opening
+      page="Review" problem={problem} waiting={checking ? 'Checking your document…' : 'Opening your document…'}
+      note={checking ? 'This can take a few minutes. You can close this page. Keep its link, and open it later to come back.' : undefined}
+    >
+      {canCheckAgain && <Button type="button" onClick={startAgain}>Check again</Button>}
+    </Opening>
+  )
 }
 
 /** After these the next open item is shown. A typed replacement stays, so that the new text can be read. */

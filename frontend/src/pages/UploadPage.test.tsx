@@ -94,9 +94,9 @@ test('the page says what happens to the document', () => {
   )).toBeTruthy()
 })
 
-test('a checked document opens on the review page', async () => {
+test('a document opens on the review page as soon as it is uploaded', async () => {
   const fetch = apiAnswers({
-    '/check': () => Response.json({ run_id: 'run-1' }),
+    '/check': () => Response.json({ run_id: 'run-1' }, { status: 202 }),
     '/runs/run-1/review': () => Response.json(REVIEW),
     '/runs/run-1': () => Response.json(REPORT),
   })
@@ -149,7 +149,7 @@ test('nothing is sent without a document type and a font', async () => {
   expect(type(/^Arial 10/).required).toBe(true)
 })
 
-test('a check in progress is shown and cannot be started twice', async () => {
+test('an upload in progress is shown and cannot be started twice', async () => {
   let finish = (_answer: Response) => {}
   const fetch = apiAnswers({
     '/check': () => new Promise((resolve) => { finish = resolve }),
@@ -160,7 +160,7 @@ test('a check in progress is shown and cannot be started twice', async () => {
   await fillIn()
   await send()
 
-  expect(screen.getByRole('status').textContent).toContain('Checking your document…')
+  expect(screen.getByRole('status').textContent).toBe('Uploading your document… Keep this page open.')
   await send()
   await user.type(screen.getByLabelText('Your name'), '{Enter}')
   expect(fetch).toHaveBeenCalledTimes(1)
@@ -171,7 +171,7 @@ test('a check in progress is shown and cannot be started twice', async () => {
 
 test('a wrong file type shows the message of the API and keeps the choices', async () => {
   const message = "Only .docx files are accepted, not '.pdf'."
-  apiAnswers({ '/check': () => Response.json({ run_id: 'x', error: message }, { status: 400 }) })
+  apiAnswers({ '/check': () => Response.json({ detail: message }, { status: 400 }) })
   render(<App />)
   await fillIn(new File(['made up'], 'letter.pdf'))
   await send()
@@ -185,7 +185,7 @@ test('a wrong file type shows the message of the API and keeps the choices', asy
   expect(window.location.hash).toBe('')
 })
 
-test('a check that finishes after the person has left does not pull them back', async () => {
+test('an upload that finishes after the person has left does not pull them back', async () => {
   let finish = (_answer: Response) => {}
   apiAnswers({
     '/check': () => new Promise((resolve) => { finish = resolve }),
@@ -204,7 +204,7 @@ test('a check that finishes after the person has left does not pull them back', 
 })
 
 test('the name is filled in on the next visit', async () => {
-  apiAnswers({ '/check': () => Response.json({ error: 'No.' }, { status: 400 }) })
+  apiAnswers({ '/check': () => Response.json({ detail: 'No.' }, { status: 400 }) })
   const visit = render(<App />)
   await fillIn()
   await send()
@@ -216,7 +216,7 @@ test('the name is filled in on the next visit', async () => {
 })
 
 test('the form can be filled in and sent with the keyboard only', async () => {
-  const fetch = apiAnswers({ '/check': () => Response.json({ error: 'No.' }, { status: 400 }) })
+  const fetch = apiAnswers({ '/check': () => Response.json({ detail: 'No.' }, { status: 400 }) })
   render(<App />)
   await user.tab()
   expect(document.activeElement).toBe(screen.getByRole('link', { name: /^Help/ }))

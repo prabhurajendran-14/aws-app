@@ -66,7 +66,9 @@ test.each(['#/review/run-1', '#/download/run-1', '#/report/run-1'])('so do the l
     const before = fail
     fail = () => { before(); resolve(Response.json({ detail: 'Run not found.' }, { status: 404 })) }
   })
-  apiAnswers({ '/runs/run-1/review': answer, '/runs/run-1': answer, '/runs/run-1/result': answer })
+  apiAnswers({
+    '/runs/run-1/status': answer, '/runs/run-1/review': answer, '/runs/run-1': answer, '/runs/run-1/result': answer,
+  })
   render(<App />)
   expect(screen.getByRole('status').textContent).toMatch(/…$/)
   looksLikeAButton(home())

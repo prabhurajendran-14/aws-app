@@ -69,7 +69,7 @@ export function UploadPage({ chosen, onChoose, touring, finished, cameHome, onTo
   const title = useRef<HTMLHeadingElement>(null)
   const arrived = finished || cameHome
   useEffect(() => { if (arrived) title.current?.focus() }, [arrived])
-  const [checking, setChecking] = useState(false)
+  const [uploading, setUploading] = useState(false)
   const [problem, setProblem] = useState('')
   // The tour shows the choices of its sample. What the user tries then is gone when it ends.
   const [tried, setTried] = useState<Chosen>()
@@ -90,7 +90,7 @@ export function UploadPage({ chosen, onChoose, touring, finished, cameHome, onTo
       return
     }
     setProblem('')
-    setChecking(true)
+    setUploading(true)
     try {
       const runId = await checkDocument(
         file, answers.get('document_type') as DocumentType, answers.get('font') as FontChoice)
@@ -98,7 +98,7 @@ export function UploadPage({ chosen, onChoose, touring, finished, cameHome, onTo
       if (form.isConnected) window.location.hash = reviewAddress(runId) // unless the person has left this page
     } catch (error) {
       setProblem((error as ApiError).message)
-      setChecking(false)
+      setUploading(false)
     }
   }
 
@@ -179,8 +179,8 @@ export function UploadPage({ chosen, onChoose, touring, finished, cameHome, onTo
           {problem && <Message>{problem}</Message>}
 
           <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-            <Button type="submit" size="lg" disabled={checking}>Check document</Button>
-            <p role="status">{checking && 'Checking your document… Keep this page open.'}</p>
+            <Button type="submit" size="lg" disabled={uploading}>Check document</Button>
+            <p role="status">{uploading && 'Uploading your document… Keep this page open.'}</p>
           </div>
         </form>
 

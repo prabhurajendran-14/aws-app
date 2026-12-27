@@ -1,10 +1,13 @@
-/** Stands in for the API in tests. Each address gets one answer, or a promise of one. */
+/** Stands in for the API in tests. Each address gets one answer, or a promise of one.
+ *  A document has been checked unless the test says something else about its status. */
 import { vi } from 'vitest'
 import type { CheckState, FontPiece, Report, Result, Review, ReviewFinding } from './types/api'
 
+export const ready = () => Response.json({ state: 'ready', message: null })
+
 export function apiAnswers(answers: Record<string, () => Response | Promise<Response>>) {
   const fetch = vi.fn<typeof globalThis.fetch>(async (address) => {
-    const answer = answers[String(address)]
+    const answer = answers[String(address)] ?? (/^\/runs\/[^/]+\/status$/.test(String(address)) ? ready : undefined)
     if (!answer) throw new Error(`The test has no answer for ${String(address)}`)
     return answer()
   })
