@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task, in one session without subagents. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 Spec: the owner's request of 27 December 2026 is the spec, as the owner confirmed the same day. The app itself: [../specs/smart-checklist.md](../specs/smart-checklist.md).
-Status: Approved by the owner, 27 December 2026.
+Status: Approved by the owner, 27 December 2026. Built, and waits for the owner to try it.
 
 **Goal:** someone who has never seen the app understands it in about two minutes, and finds the answer to any later question on one page.
 
@@ -206,29 +206,29 @@ TourCard({ step, number, onMove: (steps: 1 | -1) => void, onEnd: () => void })
 - The card is last in the page, so Shift+Tab from it reaches the decision buttons. It has the title, the text, "3 of 12", Back (not on step 1), Next ("Finish" on step 12) and Skip. Skip is always there, and Escape inside the card does the same.
 - Next and Back go to the step's page and move the focus to the card's title. `App` works the shown step out from the address, so there is no moment with the wrong step.
 - When a page opens it puts the focus on its own title. It does not do so while the focus is in the tour card.
-- The card is fixed at the bottom, on the side away from the highlighted part. If that part is in the lower half of the window, such as the panel on a phone, the card is at the top. It is at most 360 pixels wide, and never a layer over the page.
-- A part taller than the window is scrolled to its start, any other to the middle, once for each step.
+- The card is fixed at the bottom, on the side away from the highlighted part. If it covers less of that part at the top, such as with the panel on a phone, it is there. On a laptop it is 360 pixels wide, on a phone as wide as the window, and never a layer over the page.
+- A part taller than the window is scrolled to its start, any other to the middle, once for each step. On a phone every part is scrolled to its start.
 - If the part is not there, the card has no highlight and adds "You cannot see this part right now." Next works. It is highlighted as soon as it appears.
-- If the user goes to another page of the same document, the tour shows the first step of that page. If they open another document, it ends.
+- If the user goes to another page of the same document, the tour shows the first step of that page. If they come back without using the card, it shows the step they left. If they open another document, it ends.
 - Skip and Finish leave the user on the same page, with the focus on its title.
 - The name typed on the Upload page is remembered when the field loses the focus, not only when the form is sent. An empty field does not wipe a remembered name.
 
-- [ ] **1. Test, then write `lib/tour.ts`:** at most 12 steps; at most two sentences each; the pages come in the order upload, review, download, report; `stepOn` as described.
-- [ ] **2. Test, then write the card, the button and the state in `App`**, with the whole app and a replaced API:
+- [x] **1. Test, then write `lib/tour.ts`:** at most 12 steps; at most two sentences each; the pages come in the order upload, review, download, report; `stepOn` as described.
+- [x] **2. Test, then write the card, the button and the state in `App`**, with the whole app and a replaced API:
   - from step 1 to 12 with Next, through all four pages, "1 of 12" to "12 of 12", and back again
   - **every step finds its target** on the page of a sample review. This test fails when a `data-tour` name is renamed or removed
   - the whole tour sends no decision: the only `POST` is `/sample`
   - with the tour open, Accept saves a decision and the tour stays at its step
   - only the keyboard: Enter on Next, Escape to end, and the focus as in the rules
   - without a name: step 5 highlights the panel with the name form, and step 7 says that the part cannot be seen
-  - "Go to download" on step 5 leads to step 8, the browser's Back to step 3, and another document ends the tour
+  - "Go to download" on step 5 leads to step 8, the browser's Back to step 5 again, and another document ends the tour
   - `/sample` fails: its message is shown, and the button works again. The review fails to load: Next, Back and Skip still work
   - **Skip on each of the four pages, and leaving for another page:** the card and the outline are gone, and the page's own buttons still work: a decision is saved, the download link is there, and a form on the Upload page is sent
   - **a file uploaded during the tour and after it** goes to `/check` and never to `/sample`, and its page has no note about saved results. On the server, `/check` straight after `/sample` uses the ordinary client (Task 1)
   - the Help page starts the tour at step 1 on the Upload page
   - the card is not printed with the report
-- [ ] **3. Try it for real** as in "Try it". jsdom draws nothing, so only this shows whether the card covers its target. Write down what was awkward and the time it took.
-- [ ] **4. Update `README.md` and the files table of `react-frontend.md`, run the checks in both folders and commit:** `feat: a guided tour with the sample document`
+- [x] **3. Try it for real** as in "Try it". jsdom draws nothing, so only this shows whether the card covers its target. Write down what was awkward and the time it took.
+- [x] **4. Update `README.md` and the files table of `react-frontend.md`, run the checks in both folders and commit:** `feat: a guided tour with the sample document`
 
 ---
 
@@ -372,4 +372,10 @@ The owner also asked for these:
 
 ## Problems we hit
 
-None yet.
+- **On a phone the card covered half of the decision panel** at steps 5 and 6. Only a real browser showed it, because jsdom draws nothing. The card now goes to the end of the window where it covers less of the part.
+- **Tried in a real browser,** a headless Chrome with the built page, a temporary database and no API key, at 1366 x 768 and 360 x 640. On the laptop the card covers no more than 1% of any part. On the phone it covers the lower end of the four parts that are taller than the free space (steps 2, 3, 4 and 9). The page can be scrolled there.
+- **With only the keyboard,** the tour works from start to end. The tour button is the second Tab stop on the Upload page, and "Accept" is five Shift+Tabs from the card.
+- **On a phone, Accept is below the start of the decision panel** at step 5, so the panel must be scrolled to reach it. That was so before the tour.
+- The sample opens in under half a second.
+- The full test suites are too much for this computer all at once: seven parts side by side made tests run into their time limits. Three backend parts, then the page, take one to two minutes.
+- **Not tried:** a real phone, a screen reader, and other browsers.

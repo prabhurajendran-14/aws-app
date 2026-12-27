@@ -103,7 +103,7 @@ export function SelectedItem(props: Props) {
   }
 
   return (
-    <section aria-label="Selected item" aria-live="polite" className="flex flex-col gap-3.5">
+    <section aria-label="Selected item" data-tour="decide" aria-live="polite" className="flex flex-col gap-3.5">
       <p className={`text-[15px] font-semibold ${kind === 'fix' ? 'text-primary' : 'text-flag'}`}>
         {kind === 'fix' ? 'We can fix this' : 'You decide'}
       </p>

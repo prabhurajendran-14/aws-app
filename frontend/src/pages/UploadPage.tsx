@@ -3,6 +3,7 @@ import { checkDocument, type ApiError } from '../api/client'
 import { ExamplePage } from '../components/ExamplePage'
 import { HelpLink } from '../components/HelpLink'
 import { Message } from '../components/Message'
+import { TourButton } from '../components/TourButton'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
 import { Label } from '../components/ui/label'
@@ -53,7 +54,7 @@ function Choice({ name, value, chosen, onChoose, width, children }: ChoiceProps)
   )
 }
 
-export function UploadPage() {
+export function UploadPage({ onTour }: { onTour: (runId: string) => void }) {
   const [checking, setChecking] = useState(false)
   const [problem, setProblem] = useState('')
   const [documentType, setDocumentType] = useState<DocumentType>()
@@ -90,18 +91,21 @@ export function UploadPage() {
           <p className="font-semibold">AI Document QA</p>
           <HelpLink className="text-primary hover:text-primary-hover" />
         </div>
-        <div className="flex flex-col gap-2.5">
-          <h1 className="text-[40px]/[1.1] font-semibold tracking-tight text-balance">Check a Word document</h1>
+        <div data-tour="purpose" className="flex flex-col gap-2.5">
+          <h1 tabIndex={-1} className="text-[40px]/[1.1] font-semibold outline-none tracking-tight text-balance">Check a Word document</h1>
           <p className="max-w-[34em] text-[17px]/normal text-ink-soft">
             Choose how it should look, then review each suggestion. Your original file is never changed.
           </p>
         </div>
 
-        <form onSubmit={send} className="flex flex-col gap-7">
+        <TourButton onStart={onTour} />
+
+        <form data-tour="choices" onSubmit={send} className="flex flex-col gap-7">
           <div className="flex max-w-[520px] flex-col gap-2">
             <Label htmlFor="reviewer">Your name</Label>
             <Input
               id="reviewer" name="reviewer" defaultValue={reviewerName()} aria-describedby="reviewer-hint"
+              onBlur={({ target }) => { if (target.value.trim()) rememberReviewer(target.value) }}
               autoComplete="off" required maxLength={100} pattern=".*\S.*" title="Enter your name."
             />
             <p id="reviewer-hint" className="text-sm text-ink-soft">Saved with every change you approve.</p>

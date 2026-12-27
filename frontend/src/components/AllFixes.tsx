@@ -151,7 +151,7 @@ export function AllFixes({ checks, findings, saving, downloadAddress, onSend }: 
 
   return (
     <section
-      aria-label="All fixes" className="flex flex-col gap-3 rounded-lg bg-panel p-4.5"
+      aria-label="All fixes" data-tour="all-fixes" className="flex flex-col gap-3 rounded-lg bg-panel p-4.5"
       onKeyDown={(event) => { if (event.key === 'Escape' && question && !saving) close() }}
     >
       {content}

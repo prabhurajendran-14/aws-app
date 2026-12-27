@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { getHelp, type ApiError } from '../api/client'
 import { MarkedText } from '../components/MarkedText'
+import { TourButton } from '../components/TourButton'
 import { VisibleSpaces } from '../components/VisibleSpaces'
 import { UPLOAD_ADDRESS } from '../lib/address'
 import { fontLineLook, textLook } from '../lib/findings'
@@ -103,7 +104,7 @@ const SECTIONS = ['What the app is for', 'The checks', 'What you can do', 'Colou
   'Ready, Draft and Blocked', 'Files and limits', 'Messages', 'What is not checked']
 
 /** Everything about the app on one page. It needs no document. */
-export function HelpPage() {
+export function HelpPage({ onTour }: { onTour: (runId: string) => void }) {
   const [help, setHelp] = useState<Help>()
   const [problem, setProblem] = useState('')
   const title = useRef<HTMLHeadingElement>(null)
@@ -154,6 +155,7 @@ export function HelpPage() {
             one, and get a new file with the changes you approved. Your original file is never changed.
           </p>
           <Explained entries={JOURNEY} />
+          <TourButton onStart={onTour} />
         </Section>
 
         <Section title={SECTIONS[1]}>

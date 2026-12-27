@@ -221,6 +221,8 @@ test('the form can be filled in and sent with the keyboard only', async () => {
   await user.tab()
   expect(document.activeElement).toBe(screen.getByRole('link', { name: /^Help/ }))
   await user.tab()
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Take the tour' }))
+  await user.tab()
   expect(document.activeElement).toBe(screen.getByLabelText('Your name'))
   await user.keyboard('Asha Example')
   await user.tab()

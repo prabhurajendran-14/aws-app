@@ -12,6 +12,7 @@ import { SelectedItem } from '../components/SelectedItem'
 import { Button } from '../components/ui/button'
 import { downloadAddress, UPLOAD_ADDRESS } from '../lib/address'
 import { DOCUMENT_TYPES, FONTS } from '../lib/choices'
+import { focusTitle } from '../lib/focus'
 import { inOrder } from '../lib/findings'
 import { rememberReviewer, reviewerName } from '../lib/reviewer'
 import type { Action, Report, Review, ReviewFinding } from '../types/api'
@@ -57,7 +58,7 @@ function OpenReview({ first, report }: { first: Review; report: Report }) {
   const pageTitle = useRef<HTMLHeadingElement>(null)
   const itemTitle = useRef<HTMLHeadingElement>(null)
   const panel = useRef<HTMLElement>(null)
-  useEffect(() => pageTitle.current?.focus(), []) // the button that led here is gone
+  useEffect(() => focusTitle(pageTitle.current), []) // the button that led here is gone
 
   const selected = findings.find((finding) => finding.id === selectedId)
   const names = Object.fromEntries(review.checks.map((check) => [check.skill, check.name]))
@@ -192,7 +193,7 @@ function OpenReview({ first, report }: { first: Review; report: Report }) {
           />
         </div>
         <main className="flex flex-col items-center bg-desk px-[clamp(14px,2vw,28px)] pt-7 pb-10">
-          <div className="flex w-full max-w-4xl flex-col gap-3.5">
+          <div data-tour="document" className="flex w-full max-w-4xl flex-col gap-3.5">
             <SampleNote review={review} />
             {report.partial && (
               <p className="rounded-md border-l-4 border-flag bg-white px-4 py-3 font-medium">

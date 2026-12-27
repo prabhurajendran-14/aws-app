@@ -121,7 +121,7 @@ Checked against all six screens.
 | `src/api/client.ts` | **Every** API call, time limits and error messages |
 | `src/types/api.ts` | The shapes the API sends, copied from `review/models.py` |
 | `src/lib/` | Page addresses, the reviewer's name, highlighted pieces |
-| `src/pages/` | `UploadPage`, `ReviewPage`, `DownloadPage`, `ReportPage` |
+| `src/pages/` | `UploadPage`, `ReviewPage`, `DownloadPage`, `ReportPage`, and `HelpPage` from [guided-tour.md](guided-tour.md) |
 | `src/components/` | `Paper` (the document), `ExamplePage` (the example beside the upload form), `VisibleSpaces`, `Message`, and the parts of the Review page |
 | `src/components/ui/` | The shadcn/ui parts, only those in use |
 
@@ -252,7 +252,8 @@ Asked for by the owner on 27 December 2026, as three commits.
 
 ## Not in this plan
 
-- The access code, deletion, "Try a sample document" and asking "is it ready?". They come with the AWS work or later.
+- The sample document. It came with [the guided tour](guided-tour.md).
+- The access code, deletion and asking "is it ready?". They come with the AWS work or later.
 - The Docker image, and running these tests on pull requests.
 - Showing the whole history, with undone decisions. The API has it. The change report shows the decisions that count now.
 - Removing Streamlit.

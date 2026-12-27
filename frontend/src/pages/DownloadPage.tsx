@@ -9,6 +9,7 @@ import { Paper } from '../components/Paper'
 import { SampleNote } from '../components/SampleNote'
 import { Button } from '../components/ui/button'
 import { reportAddress, reviewAddress, UPLOAD_ADDRESS } from '../lib/address'
+import { focusTitle } from '../lib/focus'
 import { isFontFix } from '../lib/findings'
 import { changesIn, plural, RESULTS, SAFETY, summary } from '../lib/result'
 import { rememberReviewer, reviewerName } from '../lib/reviewer'
@@ -45,9 +46,9 @@ function hint(result: Result): string {
   ].filter(Boolean).join(' ')
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, tour, children }: { title: string; tour?: string; children: ReactNode }) {
   return (
-    <section aria-label={title}>
+    <section aria-label={title} data-tour={tour}>
       <h2 className="mb-2.5 text-xl font-semibold">{title}</h2>
       {children}
     </section>
@@ -124,7 +125,7 @@ function OpenResult({ first }: { first: Opened }) {
   const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState('')
   const title = useRef<HTMLHeadingElement>(null)
-  useEffect(() => title.current?.focus(), [])
+  useEffect(() => focusTitle(title.current), [])
 
   const byId = new Map(review.findings.map((finding) => [finding.id, finding]))
   const listed = (ids: number[]) => ids.flatMap((id) => byId.get(id) ?? [])
@@ -178,7 +179,7 @@ function OpenResult({ first }: { first: Opened }) {
   return (
     <div className="flex min-h-screen flex-col">
       <title>{`${name}: ${review.document} - AI Document QA`}</title>
-      <header className={`flex flex-col gap-2.5 px-[clamp(20px,2.5vw,32px)] pt-4.5 pb-7 text-white ${band}`}>
+      <header data-tour="result" className={`[--tour-line:white] [--tour-offset:-6px] flex flex-col gap-2.5 px-[clamp(20px,2.5vw,32px)] pt-4.5 pb-7 text-white ${band}`}>
         <div className="flex flex-wrap justify-between gap-x-8">
           <a href={reviewAddress(review.run_id)} className={link}>Back to review</a>
           <div className="flex flex-wrap gap-x-8">
@@ -194,7 +195,7 @@ function OpenResult({ first }: { first: Opened }) {
             <p id="summary" className="max-w-[36em] text-lg">{summary(result, { fixes, typed })}</p>
             <p className="text-[15px] wrap-anywhere">{review.document}</p>
           </div>
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5">
+          <div data-tour="download" className="[--tour-offset:6px] flex flex-wrap items-center gap-x-6 gap-y-2.5">
             <a href={reportAddress(review.run_id)} className={link}>Change report</a>
             {!blocked && (
               <Button asChild variant="light" size="lg">
@@ -230,7 +231,7 @@ function OpenResult({ first }: { first: Opened }) {
               <p role="status">{saving && 'Undoing the fix and checking the new copy…'}</p>
             </section>
           )}
-          <Section title="Safety checks on the new copy">
+          <Section title="Safety checks on the new copy" tour="safety">
             <ul className={LIST}>
               {result.safety_checks.map((check) => (
                 <li key={check.check} className="flex items-baseline justify-between gap-4 py-3">

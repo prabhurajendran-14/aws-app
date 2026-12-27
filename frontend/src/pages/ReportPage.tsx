@@ -8,6 +8,7 @@ import { VisibleSpaces } from '../components/VisibleSpaces'
 import { downloadAddress } from '../lib/address'
 import { DOCUMENT_TYPES, FONTS } from '../lib/choices'
 import { decisionText, fewWords, inOrder } from '../lib/findings'
+import { focusTitle } from '../lib/focus'
 import { fontName } from '../lib/fonts'
 import { changesIn, RESULTS, summary } from '../lib/result'
 import { useResult, type Opened } from '../lib/useResult'
@@ -39,9 +40,9 @@ function After({ finding: { quote, after, font_after, decision } }: { finding: R
   return font_after ? <InFont words={quote} look={font_after} /> : <VisibleSpaces text={after ?? quote} />
 }
 
-function Part({ title, children }: { title: string; children: ReactNode }) {
+function Part({ title, tour, children }: { title: string; tour?: string; children: ReactNode }) {
   return (
-    <section aria-label={title} className="flex flex-col gap-2.5">
+    <section aria-label={title} data-tour={tour} className="flex flex-col gap-2.5">
       <h2 className="break-after-avoid text-xl font-semibold print:text-[13pt]">{title}</h2>
       {children}
     </section>
@@ -57,7 +58,7 @@ export function ReportPage({ runId }: { runId: string }) {
 /** Every decision that counts now, for the file. It comes from the saved history, without undone decisions. */
 function Report({ review, result }: Opened) {
   const title = useRef<HTMLHeadingElement>(null)
-  useEffect(() => title.current?.focus(), [])
+  useEffect(() => focusTitle(title.current), [])
 
   const names = Object.fromEntries(review.checks.map((check) => [check.skill, check.name]))
   const findings = inOrder(review.findings)
@@ -99,7 +100,7 @@ function Report({ review, result }: Opened) {
           <p>{summary(result, changes)}</p>
           <SampleNote review={review} />
         </Part>
-        <Part title="Decisions">
+        <Part title="Decisions" tour="decisions">
           <p className="text-[15px] text-ink-soft print:text-[9pt]">
             · is a space and ° is a non-breaking space. Times are in {timeZone(review.checked_at)}.
           </p>
@@ -128,7 +129,7 @@ function Report({ review, result }: Opened) {
           )}
         </Part>
         {result.not_checked.length > 0 && (
-          <Part title="Not checked">
+          <Part title="Not checked" tour="not-checked">
             <ul className="flex list-disc flex-col gap-1 pl-5">
               {result.not_checked.map((sentence) => <li key={sentence}>{sentence}</li>)}
             </ul>

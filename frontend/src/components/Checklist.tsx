@@ -11,7 +11,7 @@ type Props = {
 export function Checklist({ checks, notChecked, selectedSkill, onPick }: Props) {
   const passed = checks.filter((check) => check.status === 'passed').map((check) => check.name)
   return (
-    <nav aria-label="Checklist" className="flex flex-col gap-0.5 px-3.5 pt-6 pb-8">
+    <nav aria-label="Checklist" data-tour="checklist" className="[--tour-offset:-4px] flex flex-col gap-0.5 px-3.5 pt-6 pb-8">
       <h2 className="mb-2 px-2.5 text-lg font-semibold">Checklist</h2>
       {checks.filter((check) => check.total > 0).map(({ skill, name, status, left }) => (
         <button

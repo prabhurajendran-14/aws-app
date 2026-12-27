@@ -143,6 +143,16 @@ def test_document_checked_before_this_existed(http, settings):
 
 # --- The rest of the tour ---
 
+def test_sample_has_what_the_tour_talks_about(http):
+    run_id = open_sample(http)
+    shown, result = review(http, run_id), http.get(f"/runs/{run_id}/result").json()
+    [terms] = [check for check in shown["checks"] if check["name"] == "Defined terms"]
+    assert (terms["status"], terms["left"]) == ("needs_you", 2)
+    assert any("replace" in finding["actions"] for finding in shown["findings"] if finding["skill"] == terms["skill"])
+    assert any(finding["font_after"] for finding in shown["findings"])  # a blue line
+    assert result["not_checked"][:2] == ["Tables are not checked.", "Headers, footers and footnotes are not checked."]
+
+
 def test_sample_can_be_reviewed_to_the_end(http):
     files = [sample.DOCUMENT, sample.SAVED_ANSWERS]
     before = [file.read_bytes() for file in files]
