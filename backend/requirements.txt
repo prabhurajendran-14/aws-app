@@ -22,9 +22,3 @@ langfuse==5.3.0
 # Config
 python-dotenv==1.2.4
 pyyaml==6.0.5
-
-# Testing and linting
-pytest==9.2.0
-httpx==0.29.0
-moto[dynamodb,s3]==5.2.7
-ruff==0.17.8
