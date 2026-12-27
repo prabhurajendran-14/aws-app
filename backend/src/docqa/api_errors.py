@@ -8,6 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from docqa.guardrails import InputError
 from docqa.models import DocumentType, FontChoice
 from docqa.review.decisions import DecisionRefused
 from docqa.review.models import Action, Problem
@@ -64,6 +65,10 @@ def add_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(RequestValidationError)
     def badly_formed(request: Request, error: RequestValidationError) -> JSONResponse:
         return answer(422, " ".join(dict.fromkeys(plain(found) for found in error.errors())))
+
+    @app.exception_handler(InputError)
+    def file_refused(request: Request, error: InputError) -> JSONResponse:
+        return answer(400, str(error))
 
     @app.exception_handler(TypedTextError)
     def text_not_allowed(request: Request, error: TypedTextError) -> JSONResponse:

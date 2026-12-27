@@ -111,6 +111,27 @@ class DynamoRunStore:
             raise
         return True
 
+    def fail(self, run_id: str, started: str) -> None:
+        self.change_check(run_id, "SET #status = :failed", "#status = :checking AND check_started_at = :started",
+                          {":failed": "failed", ":checking": "checking", ":started": started})
+
+    def restart(self, run_id: str, last_start: str, now: str) -> bool:
+        return self.change_check(
+            run_id, "SET #status = :checking, check_started_at = :now",
+            "#status IN (:checking, :failed) AND check_started_at = :last_start",
+            {":checking": "checking", ":failed": "failed", ":now": now, ":last_start": last_start})
+
+    def change_check(self, run_id: str, change: str, only_if: str, values: dict[str, str]) -> bool:
+        """Changes the record RUN. False, with nothing changed, if the condition is not met."""
+        try:
+            self.client.update_item(
+                TableName=self.table, Key=self.key(run_id, "RUN"), UpdateExpression=change,
+                ConditionExpression=only_if, ExpressionAttributeNames={"#status": "status"},
+                ExpressionAttributeValues=typed(values))
+        except self.client.exceptions.ConditionalCheckFailedException:
+            return False
+        return True
+
     def record(self, run_id: str) -> RunRecord | None:
         if not is_run_id(run_id):  # the table also has a partition that is not a run
             return None

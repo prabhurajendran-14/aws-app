@@ -76,13 +76,12 @@ def test_same_reference_twice_has_two_positions_in_the_api(settings, save):
     try:
         client = TestClient(app)
         with open(path, "rb") as f:
-            body = client.post("/check", data=US.model_dump(), files={"file": (path.name, f)}).json()
-        again = client.get(f"/runs/{body['run_id']}").json()
+            run_id = client.post("/check", data=US.model_dump(), files={"file": (path.name, f)}).json()["run_id"]
+        body = client.get(f"/runs/{run_id}").json()
     finally:
         app.dependency_overrides.clear()
     assert [f["quote"] for f in body["report"]] == ["Section 4", "Section 4"]
     assert positions(body["report"]) == [(11, 12, "\u00a0"), (30, 31, "\u00a0")]
-    assert again["report"] == body["report"]
 
 
 def test_applying_the_saved_positions_gives_the_corrected_text(settings, save):

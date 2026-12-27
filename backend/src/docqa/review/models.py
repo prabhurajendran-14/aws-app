@@ -95,6 +95,16 @@ class RunRecord(BaseModel):
     history: list[HistoryEntry]  # oldest first
 
 
+State = Literal["checking", "ready", "failed", "refused"]
+
+
+class RunStatus(BaseModel):
+    """What the page asks for while it waits."""
+
+    state: State
+    message: str | None  # for failed and refused, to show to the user
+
+
 class Place(BaseModel):
     """Where a finding is highlighted in its paragraph."""
 

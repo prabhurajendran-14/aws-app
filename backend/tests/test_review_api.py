@@ -2,65 +2,20 @@
 import io
 import logging
 import uuid
+import zipfile
 from datetime import datetime
 from urllib.parse import unquote
 
 import pytest
+from api_setup import CHOICES, SECRET, UNKNOWN, says
 from docx import Document
-from fastapi.testclient import TestClient
 from review_setup import Checked
 from stored import saved_files
 from word_xml import docx_with, inserted, link, paragraph, real, run, show
 
-from docqa.api import app, get_client, get_review_service, get_settings
-from docqa.config import LLMSettings, Settings
-from docqa.llm_client import FakeBackend, LLMClient, LLMResponse
+from docqa.api import app, get_review_service
+from docqa.llm_client import LLMResponse
 from docqa.review.stores import HistoryChanged, open_originals
-
-CHOICES = {"document_type": "european", "font": "calibri_11"}
-LLM = LLMSettings(api_retries=0, backoff_seconds=0, schema_retries=0)
-SECRET = "Confidential Zebra"  # stands for document text that must not leak
-UNKNOWN = "/runs/11111111-1111-4111-8111-111111111111"
-
-
-class Api:
-    def __init__(self, folder, storage):
-        self.folder = folder
-        self.storage = storage
-        self.settings = Settings(llm=LLM, storage=storage)
-        self.replies = []
-        self.http = TestClient(app, raise_server_exceptions=False)
-
-    def upload(self, data, name="made-up.docx", ai=(), **choices):
-        """ai: {skill: [(paragraph, quote)]}, in any order."""
-        found = dict(ai)
-        self.replies[:] = [Checked.reply(found.get(skill, []))
-                           for skill in ("defined_terms", "cross_references", "party_names")]
-        return self.http.post("/check", data=CHOICES | choices, files={"file": (name, data)})
-
-    def start(self, *paragraphs, **options):
-        self.run = f"/runs/{self.upload(docx_with(*paragraphs), **options).json()['run_id']}"
-        return self.review()
-
-    def review(self):
-        return self.http.get(f"{self.run}/review").json()
-
-    def ids(self, action):
-        return [f["id"] for f in self.review()["findings"] if action in f["actions"]]
-
-    def decide(self, action, *ids, **more):
-        return self.http.post(f"{self.run}/decisions", json={
-            "action": action, "finding_ids": ids, "reviewer": "Sam Example", **more})
-
-
-@pytest.fixture
-def api(tmp_path, storage_settings):
-    made = Api(tmp_path, storage_settings)
-    app.dependency_overrides[get_settings] = lambda: made.settings
-    app.dependency_overrides[get_client] = lambda: LLMClient(
-        backend=FakeBackend(made.replies), settings=LLM, sleep=lambda s: None)
-    yield made
-    app.dependency_overrides.clear()
 
 
 def javascript_slice(text, start, end):
@@ -139,13 +94,9 @@ def test_positions_work_in_javascript(api):
             for f in accepted for change in f["changes"]] == [" ", " "]
     assert [f["changes"][0]["start"] for f in accepted] == starts[:2]
 
-    checked = api.http.get(api.run).json()
-    again = api.upload(docx_with(paragraph(run(EMOJI)))).json()
-    for report in (checked, again):
-        spaces = [f for f in report["report"] if f["skill"] == "non_breaking_spaces"]
-        assert [(f["start_position"], f["end_position"]) for f in spaces] == [
-            (start, start + 1) for start in starts[:2]]
-        assert all(javascript_slice(f["context"], f["start_position"], f["end_position"]) == " " for f in spaces)
+    spaces = [f for f in api.http.get(api.run).json()["report"] if f["skill"] == "non_breaking_spaces"]
+    assert [(f["start_position"], f["end_position"]) for f in spaces] == [(start, start + 1) for start in starts[:2]]
+    assert all(javascript_slice(f["context"], f["start_position"], f["end_position"]) == " " for f in spaces)
 
 
 def test_position_of_a_problem_works_in_javascript(api, monkeypatch):
@@ -164,15 +115,6 @@ def test_review_says_when_the_document_was_checked(api):
 
 
 # --- Errors ---------------------------------------------------------------------------------
-
-def says(response, status, words):
-    """The error has this status, says this, and gives away no document text or path."""
-    assert response.status_code == status, response.text
-    detail = response.json()["detail"]
-    assert isinstance(detail, str) and words in detail
-    for private in (SECRET, "Zebra", "/tmp", "/home", "Traceback"):
-        assert private not in response.text
-
 
 def test_blocked_download_says_why(api, monkeypatch):
     api.start(paragraph(run(f"{SECRET} See Section 4")))
@@ -270,28 +212,30 @@ def test_badly_formed_upload(api):
     says(api.http.post("/check", data=CHOICES), 422, "Choose a Word document")
 
 
-def test_refused_upload_is_not_kept_and_shows_no_path(api):
-    response = api.upload(b"hello", name="notes.txt")
-    assert response.status_code == 400
-    assert response.json()["document"] == "notes.txt"
-    assert str(api.folder) not in response.text and "/tmp" not in response.text
+def test_document_refused_while_reading_is_not_kept_and_shows_no_path(api):
+    broken = io.BytesIO()
+    with zipfile.ZipFile(broken, "w") as archive:
+        archive.writestr("word/document.xml", SECRET)  # this is all that is looked at before the check
+    api.run = f"/runs/{api.upload(broken.getvalue()).json()['run_id']}"
+    refused = api.http.get(api.run)
+    assert (refused.json()["document"], refused.json()["status"]) == ("made-up.docx", "rejected_input")
+    assert refused.json()["error"] == "The .docx file could not be read."
+    assert str(api.folder) not in refused.text and "/tmp" not in refused.text
     assert saved_files(api.storage) == {}
-    refused = f"/runs/{response.json()['run_id']}"
-    says(api.http.get(f"{refused}/review"), 409, "Upload it again.")
+    says(api.http.get(f"{api.run}/review"), 409, "Upload it again.")
     log = (api.folder / "logs" / "runs.jsonl").read_text()
-    assert '"document": "notes.txt"' in log and "/tmp" not in log
+    assert '"document": "made-up.docx"' in log and "/tmp" not in log
 
 
 @pytest.mark.parametrize("storage_settings", ["aws"], indirect=True)
 def test_document_with_too_much_text_is_refused(api, monkeypatch):
     monkeypatch.setattr("docqa.review.aws_stores.MOST_BYTES", 100)
-    response = api.upload(docx_with(paragraph(run(f"{SECRET} See Section 4"))))
+    refused = f"/runs/{api.upload(docx_with(paragraph(run(f'{SECRET} See Section 4')))).json()['run_id']}"
     message = "This document has too much text for this app. Split it and check each part."
-    assert response.status_code == 400
-    assert (response.json()["error"], response.json()["status"]) == (message, "rejected_input")
+    assert api.http.get(f"{refused}/status").json() == {"state": "refused", "message": message}
+    report = api.http.get(refused).json()
+    assert (report["error"], report["status"]) == (message, "rejected_input")
     assert saved_files(api.storage) == {}
-    refused = f"/runs/{response.json()['run_id']}"
-    assert api.http.get(refused).json() == response.json()
     assert api.http.get(f"{refused}/history").json() == []
     for path in ("/review", "/result", "/corrected"):
         says(api.http.get(refused + path), 409, "it was refused")
@@ -303,8 +247,11 @@ def test_document_with_too_much_text_is_refused(api, monkeypatch):
                          ids=["dots", "long", "long with accents", "null"])
 def test_strange_file_names_do_not_break_the_upload(api, name):
     response = api.upload(docx_with(paragraph(run("See Section 4"))), name=name)
-    assert response.status_code == (400 if name == ".." else 200), response.text
-    assert response.json()["document"]
+    if name == "..":
+        says(response, 400, "Only .docx files are accepted")
+        return
+    assert response.status_code == 202, response.text
+    assert api.http.get(f"/runs/{response.json()['run_id']}/review").json()["document"].endswith(".docx")
 
 
 def test_unexpected_error_is_plain(api):
@@ -322,7 +269,7 @@ def test_failed_ai_check_does_not_quote_the_document(api):
     # The third reply is missing, so the third check fails with an unexpected error.
     response = api.http.post("/check", data=CHOICES,
                              files={"file": ("made-up.docx", docx_with(paragraph(run(SECRET))))})
-    failed = response.json()["failed_skills"]
+    failed = api.http.get(f"/runs/{response.json()['run_id']}").json()["failed_skills"]
     assert failed == {
         "defined_terms": "defined_terms: the AI's answer was not in the right form, 1 time",
         "cross_references": "cross_references: the model replied without calling a tool",
@@ -348,13 +295,8 @@ def test_the_original_is_saved_before_the_check(api, monkeypatch):
         seen.extend(saved_files(api.storage).items())
         raise RuntimeError(f"{SECRET} stopped the check")
     monkeypatch.setattr("docqa.run_logging.check_document", stopped)
-    says(api.upload(data), 500, "Something went wrong on the server. Try again.")
-    [(name, kept)] = seen
-    assert kept == data
-    # Nobody has this address yet, but a run without a result must not break anything.
-    lost = f"/runs/{name.removesuffix('.docx')}"
-    for path in ("", "/review", "/history", "/result", "/corrected"):
-        says(api.http.get(lost + path), 409, "This document is still being checked.")
+    run_id = api.upload(data).json()["run_id"]
+    assert seen == [(f"{run_id}.docx", data)] == list(saved_files(api.storage).items())
 
 
 # --- The download and the logs ------------------------------------------------------------------

@@ -44,20 +44,25 @@ def upload(client, path=DOC, name=None, content_type="application/octet-stream",
         return client.post("/check", data=choices, files={"file": (name or path.name, f, content_type)})
 
 
+def checked(client, *args, **kwargs):
+    """The report of an uploaded document. TestClient has waited for its check."""
+    response = upload(client, *args, **kwargs)
+    assert response.status_code == 202, response.text
+    return client.get(f"/runs/{response.json()['run_id']}").json()
+
+
 def test_health(api):
     client, _ = api
     body = client.get("/health").json()
     assert body["status"] == "ok" and body["llm_configured"] is True
 
 
-def test_check_returns_report_and_queue(api):
+def test_report_and_queue_of_a_checked_document(api):
     client, scripted = api
     scripted += [report(finding(13, "section 3", 0.9)),   # defined_terms -> report
                  report(finding(4, "section 5", 0.4)),    # cross_references -> review queue
                  report(finding(3, "Halberd", 0.05))]     # party_names -> dismissed
-    response = upload(client)
-    assert response.status_code == 200
-    body = response.json()
+    body = checked(client)
     assert body["status"] == "needs_review" and not body["partial"]
     assert {f["skill"] for f in body["report"]} == {
         "heading_styles", "leftover_markup", "defined_terms", "non_breaking_spaces"}
@@ -65,15 +70,11 @@ def test_check_returns_report_and_queue(api):
     assert body["pending_review"][0]["context"].startswith("Any additional work")
     assert [f["quote"] for f in body["dismissed"]] == ["Halberd"]
 
-    # The same run can be fetched again later.
-    again = client.get(f"/runs/{body['run_id']}").json()
-    assert again == body
-
 
 def test_review_flow_finalises_the_run(api):
     client, scripted = api
     scripted += [report(finding(13, "section 3", 0.5)), report(finding(4, "section 5", 0.4)), report()]
-    body = upload(client).json()
+    body = checked(client)
     address = f"/runs/{body['run_id']}"
     ids = {f["quote"]: f["id"] for f in body["pending_review"]}
     assert set(ids) == {"section 3", "section 5"}
@@ -96,7 +97,7 @@ def test_decisions_saved_by_an_earlier_version_still_show(api, storage_settings)
     """An earlier version also saved decisions one at a time. These are the rows it wrote."""
     client, scripted = api
     scripted += [report(finding(13, "section 3", 0.5)), report(finding(4, "section 5", 0.4)), report()]
-    body = upload(client).json()
+    body = checked(client)
     run_id, at = body["run_id"], "2026-12-26T18:00:00+00:00"
     ids = {f["quote"]: f["id"] for f in body["pending_review"]}
     saved = [("section 3", "correct_in_word", 1), ("section 5", "not_a_problem", 0)]
@@ -120,21 +121,10 @@ def test_decisions_saved_by_an_earlier_version_still_show(api, storage_settings)
     assert ids["section 3"] in client.get(f"/runs/{run_id}/result").json()["correct_in_word"]
 
 
-def test_bad_upload_is_rejected_and_logged(api, tmp_path):
-    client, _ = api
-    notes = tmp_path / "notes.txt"
-    notes.write_text("hello")
-    response = upload(client, notes)
-    assert response.status_code == 400
-    body = response.json()
-    assert body["status"] == "rejected_input" and "Only .docx" in body["error"]
-    assert client.get(f"/runs/{body['run_id']}").json()["status"] == "rejected_input"
-
-
 def test_upload_name_cannot_escape_the_temp_folder(api):
     client, scripted = api
     scripted += [report(), report(), report()]
-    body = upload(client, name="../../evil.docx").json()
+    body = checked(client, name="../../evil.docx")
     assert body["document"] == "evil.docx"
 
 
@@ -147,7 +137,7 @@ def test_works_rules_only_without_a_key(api):
     client, _ = api
     app.dependency_overrides[get_client] = lambda: None
     assert client.get("/health").json()["llm_configured"] is False
-    body = upload(client).json()
+    body = checked(client)
     assert body["partial"] and len(body["failed_skills"]) == 3
     assert {f["skill"] for f in body["report"]} == {
         "heading_styles", "leftover_markup", "non_breaking_spaces"}
@@ -170,9 +160,7 @@ def test_choices_are_returned(api):
     client, _ = api
     app.dependency_overrides[get_client] = lambda: None
     choices = {"document_type": "european", "font": "arial_10"}
-    body = upload(client, choices=choices).json()
-    assert body["choices"] == choices
-    assert client.get(f"/runs/{body['run_id']}").json()["choices"] == choices
+    assert checked(client, choices=choices)["choices"] == choices
 
 
 def test_font_choice_reaches_the_font_check(api, new_doc, tmp_path):
@@ -181,7 +169,7 @@ def test_font_choice_reaches_the_font_check(api, new_doc, tmp_path):
     new_doc.add_paragraph("The fee is due.")  # Calibri 11
     path = tmp_path / "font.docx"
     new_doc.save(path)
-    found = {font: [f["skill"] for f in upload(client, path, choices=CHOICES | {"font": font}).json()["report"]]
+    found = {font: [f["skill"] for f in checked(client, path, choices=CHOICES | {"font": font})["report"]]
              for font in ("calibri_11", "arial_10")}
     assert found == {"calibri_11": [], "arial_10": ["font_and_size"]}
 
@@ -196,7 +184,7 @@ def test_document_type_changes_the_spacing_result(api, new_doc, tmp_path, docume
     new_doc.add_paragraph("One ends. The next is short.  It is as follows: the  fee.")
     path = tmp_path / "spacing.docx"
     new_doc.save(path)
-    body = upload(client, path, choices=CHOICES | {"document_type": document_type}).json()
+    body = checked(client, path, choices=CHOICES | {"document_type": document_type})
     assert [f["quote"] for f in body["report"] if f["skill"] == "spacing"] == expected
 
 
@@ -213,14 +201,13 @@ def test_report_says_what_was_not_checked(api, new_doc, tmp_path, tables, line):
         new_doc.add_table(rows=1, cols=1)
     path = tmp_path / "tables.docx"
     new_doc.save(path)
-    body = upload(client, path).json()
+    body = checked(client, path)
     assert body["status"] == "final"
     assert body["not_checked"] == [
         line,
         "Headers, footers and footnotes are not checked.",
         "Headings are not checked for font or spacing.",
     ]
-    assert client.get(f"/runs/{body['run_id']}").json()["not_checked"] == body["not_checked"]
 
 
 @pytest.mark.parametrize("fields, lines", [
@@ -233,9 +220,8 @@ def test_report_says_how_many_form_fields_were_not_checked(api, tmp_path, fields
     scripted += [report(), report(), report()]
     path = tmp_path / "form.docx"
     path.write_bytes(docx_with(paragraph(run("The fee is due.")), *(block_control("Hidden") for _ in range(fields))))
-    body = upload(client, path).json()
+    body = checked(client, path)
     assert body["not_checked"][3:] == lines
-    assert client.get(f"/runs/{body['run_id']}").json()["not_checked"] == body["not_checked"]
 
 
 def test_report_says_once_that_the_table_of_contents_was_not_checked(api, tmp_path):
@@ -244,7 +230,7 @@ def test_report_says_once_that_the_table_of_contents_was_not_checked(api, tmp_pa
     contents = [built_in_control("Table of Contents", "1. Fees") for _ in range(2)]
     path = tmp_path / "contents.docx"
     path.write_bytes(docx_with(*contents, paragraph(run("The fee is due.")), block_control("Hidden")))
-    body = upload(client, path).json()
+    body = checked(client, path)
     assert body["not_checked"][3:] == ["The table of contents was not checked.", "1 form field was not checked."]
 
 
@@ -252,13 +238,13 @@ def test_report_names_each_ai_check_that_did_not_run(api):
     client, scripted = api
     scripted += [report(), LLMResponse(blocks=[], stop_reason="max_tokens", input_tokens=1, output_tokens=1),
                  report()]
-    body = upload(client).json()
+    body = checked(client)
     assert body["status"] == "final" and set(body["failed_skills"]) == {"cross_references"}
     assert body["not_checked"][3:] == [
         "Cross-references were not checked, because the AI's answer could not be used."]
 
     app.dependency_overrides[get_client] = lambda: None
-    body = upload(client).json()
+    body = checked(client)
     assert body["status"] == "final"
     assert body["not_checked"][3:] == [
         "Defined terms, cross-references and party names were not checked, "
@@ -271,9 +257,7 @@ def test_a_document_too_long_for_the_ai_still_gets_the_other_checks(api, new_doc
         new_doc.add_paragraph("Payment is due within 30 days.")
     path = tmp_path / "long.docx"
     new_doc.save(path)
-    response = upload(client, path)
-    assert response.status_code == 200
-    body = response.json()
+    body = checked(client, path)
     assert body["not_checked"][3:] == [
         "Defined terms, cross-references and party names were not checked, "
         "because the document is too long for the AI checks."]
@@ -282,11 +266,13 @@ def test_a_document_too_long_for_the_ai_still_gets_the_other_checks(api, new_doc
     assert client.get(f"/runs/{body['run_id']}/result").json()["result"] == "draft"  # never Ready
 
 
-def test_refused_file_says_nothing_was_checked(api, tmp_path):
+def test_refused_document_says_nothing_was_checked(api, new_doc, tmp_path):
     client, _ = api
-    notes = tmp_path / "notes.txt"
-    notes.write_text("hello")
-    assert upload(client, notes).json()["not_checked"] == ["Nothing was checked, because the file was refused."]
+    for _ in range(2001):
+        new_doc.add_paragraph("Paid.")
+    path = tmp_path / "long.docx"
+    new_doc.save(path)
+    assert checked(client, path)["not_checked"] == ["Nothing was checked, because the file was refused."]
 
 
 def test_docs_page_offers_the_choices_as_lists(api):

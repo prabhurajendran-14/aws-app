@@ -118,10 +118,12 @@ Open <http://127.0.0.1:8000/docs> and use `POST /check` to upload a `.docx`. Two
 
 `POST /sample` checks the made-up sample document of the tour instead. It takes no input, needs no API key and costs nothing, because its AI answers are saved ones ([decision 0008](docs/decisions/0008-tour-uses-saved-ai-answers.md)).
 
-Then review the document with the `run_id` from the answer:
+`POST /check` answers at once with a `run_id`, and the check runs in the background. A wrong file type, a file that is too large and one that is not a real `.docx` are refused in that answer. Ask for the status until it is `ready`, then review the document:
 
 | Endpoint | What it does |
 |---|---|
+| `GET /runs/{run_id}/status` | `checking`, `ready`, `failed` or `refused`, with a message for the last two |
+| `POST /runs/{run_id}/check` | Checks the stored document again after a failed check, without an upload |
 | `GET /runs/{run_id}/review` | The document's text, with every finding, its place and what can be done with it |
 | `POST /runs/{run_id}/preview` | The final text of a typed replacement, before it is saved |
 | `POST /runs/{run_id}/decisions` | Accept, reject, replace, mark or undo one or more findings |
@@ -144,6 +146,8 @@ Without any setting, everything stays on this computer. These environment variab
 | `DOCQA_STORAGE` | `local` (the default) or `aws` |
 | `DOCQA_BUCKET` | With `aws`: the S3 bucket for the files |
 | `DOCQA_TABLE` | With `aws`: the DynamoDB table for runs and decisions |
+
+On this computer, a document is also a file in `backend/checking/` for as long as it is being checked.
 
 With `aws` and a name missing, the app does not start and says which one. The bucket and the table do not exist yet: Terraform will make them. The table's records are described in `backend/src/docqa/review/aws_stores.py`, and the reasons are in [decision 0009](docs/decisions/0009-keep-document-text-apart.md).
 

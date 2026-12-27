@@ -125,9 +125,9 @@ def test_uploaded_file_with_the_same_name_and_content_uses_the_ordinary_ai(http)
 @pytest.mark.parametrize("name", [NAME, "other.docx"])
 def test_uploaded_file_without_an_api_key_has_no_ai_findings(http, name):
     open_sample(http)
-    report = upload(http, sample.DOCUMENT.read_bytes(), name)
-    assert report["partial"]
-    shown = review(http, report["run_id"])
+    run_id = upload(http, sample.DOCUMENT.read_bytes(), name)["run_id"]
+    assert http.get(f"/runs/{run_id}").json()["partial"]
+    shown = review(http, run_id)
     assert shown["saved_ai_answers"] is False
     assert {check["status"] for check in shown["checks"] if check["by_ai"]} == {"not_checked"}
 
