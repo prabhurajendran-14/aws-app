@@ -9,7 +9,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   // In development the page and the API have different addresses. On AWS, FastAPI serves both.
-  server: { proxy: { '/check': api, '/help': api, '/runs': api, '/sample': api } },
+  server: { proxy: { '/access': api, '/check': api, '/help': api, '/runs': api, '/sample': api } },
   test: {
     environment: 'jsdom', setupFiles: './src/test-setup.ts',
     // The longest tests take 2 seconds, and more than the usual limit of 5 on a busy computer.

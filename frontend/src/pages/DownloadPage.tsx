@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { correctedUrl, decide, getResult, type ApiError } from '../api/client'
+import { checkAccess, correctedUrl, decide, getResult, type ApiError } from '../api/client'
 import { Deleted, DeleteNow } from '../components/DeleteNow'
 import { HelpLink } from '../components/HelpLink'
 import { HomeButton } from '../components/HomeLink'
@@ -207,7 +207,8 @@ function OpenResult({ first, onDeleted }: { first: Opened; onDeleted: (state: De
             <a href={reportAddress(review.run_id)} className={link}>Change report</a>
             {!blocked && (
               <Button asChild variant="light" size="lg">
-                <a href={correctedUrl(review.run_id)} download>
+                {/* The browser follows the link by itself, so only a question of our own notices the end of the 12 hours. */}
+                <a href={correctedUrl(review.run_id)} download onClick={() => { void checkAccess() }}>
                   {result.result === 'draft' ? 'Download draft' : 'Download Word file'}
                 </a>
               </Button>

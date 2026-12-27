@@ -5,6 +5,7 @@ import type {
 
 const NO_ANSWER = 'The server did not answer. Check that it is running, then try again.'
 const TOO_LONG = 'This is taking too long. Try again later.'
+const ACCESS = '/access'
 const UPLOAD_LIMIT = 2 * 60_000 // milliseconds
 const LIMIT = 30_000
 // While waiting for a check
@@ -30,6 +31,25 @@ export function isClearNo({ status }: ApiError): boolean {
   return status >= 400 && status < 500
 }
 
+type Listener = (message: string) => void
+const listeners = new Set<Listener>()
+
+/** Hears when the server wants the access code: with its message when it refused something, or with ''
+ *  when nothing was refused yet. Gives a function that stops listening. */
+export function onCodeNeeded(listener: Listener): () => void {
+  listeners.add(listener)
+  return () => { listeners.delete(listener) }
+}
+
+function codeNeeded(message: string) {
+  for (const listener of listeners) listener(message)
+}
+
+/** The server wants the access code first. onCodeNeeded has already told the app, which asks for it. */
+export function isCodeNeeded(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 401
+}
+
 async function request<Answer>(address: string, limit: number, options: RequestInit = {}): Promise<Answer> {
   let response: Response
   let body
@@ -40,8 +60,24 @@ async function request<Answer>(address: string, limit: number, options: RequestI
     const late = error instanceof DOMException && error.name === 'TimeoutError'
     throw new ApiError(late ? TOO_LONG : NO_ANSWER, 0, [], error)
   }
+  if (response.status === 401 && address !== ACCESS) codeNeeded(body.detail)
   if (!response.ok) throw new ApiError(body.detail ?? NO_ANSWER, response.status, body.finding_ids)
   return body
+}
+
+/** Finds out whether this browser still has to send the access code, and tells onCodeNeeded if so.
+ *  Without an answer nothing happens: the next real request finds out. */
+export async function checkAccess(): Promise<void> {
+  try {
+    if ((await request<{ needed: boolean }>(ACCESS, LIMIT)).needed) codeNeeded('')
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error
+  }
+}
+
+/** Sends the access code. The browser then has a cookie, which this page cannot read, and sends it by itself. */
+export async function enterCode(code: string): Promise<void> {
+  await request(ACCESS, LIMIT, sending({ code }))
 }
 
 /** Uploads a document and gives its run ID. The check begins after that: whenReady waits for it. */

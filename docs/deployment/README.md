@@ -43,7 +43,7 @@ Names only. Never write values here.
 |---|---|---|
 | `AWS_ROLE_ARN` | GitHub environment variable | Which role the pipeline uses |
 | Anthropic API key | AWS Parameter Store | LLM checks |
-| Shared access code | AWS Parameter Store | Letting visitors in |
+| Shared access code | AWS Parameter Store | Letting visitors in. The container gets it as `DOCQA_ACCESS_CODE`, with at least 16 characters ([decision 0010](../decisions/0010-access-code-and-cookie.md)) |
 
 ## Decided, not built yet
 

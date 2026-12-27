@@ -1,4 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
+import { onCodeNeeded } from './api/client'
+import { AccessForm } from './components/AccessForm'
 import { TourCard } from './components/TourCard'
 import { TourClosed } from './components/TourClosed'
 import { downloadAddress, pageAt, reportAddress, reviewAddress, UPLOAD_ADDRESS } from './lib/address'
@@ -30,6 +32,13 @@ export default function App() {
   if (left && left.at !== address) setLeft(undefined)
   if (tour && 'runId' in page && page.runId !== tour.runId) setTour(undefined) // another document ends the tour
   useEffect(() => keepTour(tour && { runId: tour.runId, at: tour.at, chosen }), [tour, chosen])
+  // Why the server wants the access code. Only the Upload page shows the reason, at its own field.
+  const [codeNeeded, setCodeNeeded] = useState<string>()
+  useEffect(() => onCodeNeeded((message) => {
+    setCodeNeeded(pageAt(window.location.hash).name === 'upload' ? message : '')
+  }), [])
+  const onEntered = () => setCodeNeeded(undefined)
+  const asking = codeNeeded !== undefined && page.name !== 'upload'
 
   /** Goes to a step, and to its page. */
   function show(runId: string, at: number) {
@@ -56,6 +65,7 @@ export default function App() {
   const onTour = (runId: string) => show(runId, 0)
 
   function opened() {
+    if (asking) return <AccessForm onEntered={onEntered} />
     switch (page.name) {
       case 'review': return <ReviewPage key={page.runId} runId={page.runId} wanted={STEPS[at]?.select} />
       case 'download': return <DownloadPage key={page.runId} runId={page.runId} />
@@ -64,17 +74,18 @@ export default function App() {
       case 'upload': return (
         <UploadPage
           chosen={chosen} onChoose={setChosen} touring={at >= 0}
-          finished={left?.by === 'finish'} cameHome={left?.by === 'home'} onTour={onTour}
+          finished={left?.by === 'finish'} cameHome={left?.by === 'home'}
+          codeNeeded={codeNeeded} onEntered={onEntered} onTour={onTour}
         />
       )
     }
   }
 
   return (
-    <Home value={{ touring: at >= 0, goHome: () => leave('home'), endTour: () => setTour(undefined) }}>
+    <Home value={{ touring: at >= 0 && !asking, goHome: () => leave('home'), endTour: () => setTour(undefined) }}>
       {opened()}
       {/* Last on the page, so that Shift+Tab from the card reaches the decision buttons. */}
-      {tour && at >= 0 && (
+      {tour && at >= 0 && !asking && (
         <TourCard
           key={`tour of ${tour.runId}`} step={STEPS[at]} number={at + 1} count={STEPS.length}
           onMove={(steps) => show(tour.runId, at + steps)} onClose={close} onFinish={() => leave('finish')}

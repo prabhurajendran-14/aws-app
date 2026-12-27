@@ -8,6 +8,7 @@ from moto import mock_aws
 
 from docqa import config
 from docqa.api import app, get_client, get_settings
+from docqa.api_access import use_access_code
 from docqa.config import Storage
 from docqa.llm_client import FakeBackend, LLMClient
 from docqa.parser import parse_docx
@@ -35,8 +36,9 @@ def nothing_of_this_computer(monkeypatch, tmp_path_factory):
     folder = tmp_path_factory.mktemp("app")
     monkeypatch.setattr(config, "REPO_ROOT", folder)
     monkeypatch.setattr("tempfile.tempdir", str(tmp_path_factory.mktemp("tmp")))
-    for name in ("DOCQA_DB_PATH", "DOCQA_LOG_DIR"):
+    for name in ("DOCQA_DB_PATH", "DOCQA_LOG_DIR", "DOCQA_ACCESS_CODE"):
         monkeypatch.delenv(name, raising=False)
+    use_access_code(app, config.Settings())  # the start of the app does this, and most tests do not start it
     get_settings.cache_clear()
     yield folder
     get_settings.cache_clear()

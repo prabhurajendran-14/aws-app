@@ -17,6 +17,8 @@ export const JOURNEY: Entry[] = [
 /** Every action, and what it does to the Word file. */
 export const ACTIONS: { title: string; entries: Entry[] }[] = [
   { title: 'Before the check', entries: [
+    { term: 'Access code', text: 'One code for everyone who may use the app. The page asks for it only when it is needed, and then you are in for 12 hours in this browser. The page does not keep the code.' },
+    { term: 'Continue', text: 'It sends the access code on a page that you opened directly, or that was open when the 12 hours ended. The page then opens at the same address. Saved decisions are still there.' },
     { term: 'Your name', text: 'It is saved with every decision and shown in the change report. It is remembered in this browser. It is not written in the Word file. Your own documents always need it.' },
     { term: 'Document type', text: 'It sets the spaces after a sentence: two for a US document, one for a European, financial or marketing document.' },
     { term: 'Body font', text: 'Body text in any other font or size is reported.' },
@@ -77,6 +79,13 @@ export const SAFETY_HELP = {
 
 /** What the page can say, and what to do. The words are the first ones of the message. */
 export const MESSAGES: { title: string; entries: Entry[] }[] = [
+  { title: 'About the access code', entries: [
+    { term: 'Enter the access code first.', text: 'This browser has not sent the code yet, or the 12 hours are over. Type it in the field Access code.' },
+    { term: 'Enter the access code.', text: 'The field is empty.' },
+    { term: 'This access code is not right.', text: 'Type it again. If it was changed, ask the person who gave it to you for the new one.' },
+    { term: 'Too many wrong codes.', text: 'There were ten wrong tries from your address in 10 minutes. Wait 10 minutes. Until then the right code is refused too.' },
+    { term: 'This app is not set up correctly.', text: 'Nobody can get in at the moment. Tell the person who runs the app.' },
+  ] },
   { title: 'When you upload, and during the check', entries: [
     { term: 'Choose a Word document to upload.', text: 'No file has been chosen yet.' },
     { term: 'Enter your name.', text: 'The field for your name is empty. If a choice is missing, your browser says so in its own words.' },

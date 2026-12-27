@@ -1,10 +1,15 @@
 import { useRef, useState } from 'react'
-import { openSample, type ApiError } from '../api/client'
+import { isCodeNeeded, openSample, type ApiError } from '../api/client'
 import { Message } from './Message'
 import { Button } from './ui/button'
 
+type Props = {
+  onStart: (runId: string) => void
+  first?: () => Promise<boolean> // what has to go well before the sample is opened
+}
+
 /** Opens the sample document and starts the tour with it. */
-export function TourButton({ onStart }: { onStart: (runId: string) => void }) {
+export function TourButton({ onStart, first }: Props) {
   const [opening, setOpening] = useState(false)
   const [problem, setProblem] = useState('')
   const box = useRef<HTMLDivElement>(null)
@@ -13,10 +18,11 @@ export function TourButton({ onStart }: { onStart: (runId: string) => void }) {
     setProblem('')
     setOpening(true)
     try {
+      if (first && !await first()) return
       const runId = await openSample()
       if (box.current) onStart(runId) // unless the person has left this page
     } catch (error) {
-      setProblem((error as ApiError).message)
+      if (!isCodeNeeded(error)) setProblem((error as ApiError).message)
     } finally {
       setOpening(false)
     }

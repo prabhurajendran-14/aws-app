@@ -38,6 +38,7 @@ FIELD_MESSAGES = {
     "action": f"The action must be one of: {', '.join(get_args(Action))}.",
     "finding_ids": "Choose at least one finding.",
     "reviewer": "Enter the name of the reviewer, with at most 100 characters.",
+    "code": "Enter the access code.",
 }
 FAILED_CHECKS = {
     "same_words": "the words are not the same as in the original and the accepted changes",
