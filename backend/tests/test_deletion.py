@@ -677,8 +677,8 @@ def test_a_failed_delete_survives_a_restart(api, monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "made-up")  # with aws the app does not start without one
     monkeypatch.setattr("docqa.api.get_settings", lambda: api.settings)
     with TestClient(app):  # a new start of the app
-        wait_until(lambda: saved_files(api.storage) == {} and nothing_to_do(api))
-    assert stored(api) == []
+        wait_until(lambda: nothing_to_do(api))  # a run leaves this list last, when its file is gone
+    assert stored(api) == [] and saved_files(api.storage) == {}
 
 
 def test_the_word_file_was_really_there():
