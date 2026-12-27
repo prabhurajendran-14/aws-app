@@ -14,7 +14,7 @@ Those checks were built and evaluated in the original project. This repository a
 
 | Area | State |
 |---|---|
-| Backend: checks, API and Streamlit review app | In `backend/`, runs locally |
+| Backend: checks and API | In `backend/`, runs locally |
 | Document type and font choices | Done, in the API and the web page |
 | Non-breaking space and spacing checks | Done, in the API and the web page |
 | Accepting fixes, typed replacements, undo and the corrected `.docx` | Done, in the API and the web page |
@@ -36,7 +36,6 @@ Update this table in the pull request that changes it.
 | Web page | React, TypeScript, Vite, Tailwind, shadcn/ui |
 | Word files | python-docx |
 | LLM | Claude, through the Anthropic API |
-| Review app | Streamlit |
 | Storage | SQLite and a JSON log, on the local disk |
 | Tests | pytest and ruff, Vitest and oxlint |
 
@@ -46,7 +45,6 @@ Update this table in the pull request that changes it.
 |---|---|
 | `AGENTS.md` | Working rules for people and AI agents |
 | `backend/src/docqa/` | The checks, the workflow and the API |
-| `backend/app/` | The Streamlit review app |
 | `backend/tests/` | Tests |
 | `backend/prompts/` | Versioned prompts for the AI checks |
 | `backend/data/`, `backend/eval/` | Made-up sample documents, the evaluation and its saved results |
@@ -136,14 +134,13 @@ Then review the document with the `run_id` from the answer:
 
 Without an API key, the rule checks run and the three AI checks are reported as not run. To use the AI checks, copy `.env.example` to `.env` and add your Anthropic API key. Each check then costs money.
 
-### Other ways to run a check
+### Run a check from the command line
 
 ```bash
-streamlit run app/review_app.py
 python scripts/check_one.py data/synthetic/dev/engagement_letter_19.docx --rules-only
 ```
 
-These two do not ask for the choices. They check against Calibri 11 pt and leave out the non-breaking space and spacing checks.
+This does not ask for the choices. It checks against Calibri 11 pt and leaves out the non-breaking space and spacing checks.
 
 To get a corrected copy of a document with every suggested fix accepted:
 
