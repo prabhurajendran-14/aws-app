@@ -1,0 +1,11 @@
+# Copy this file to terraform.tfvars, which Git ignores, and fill it in. Do not add the email address: Terraform asks.
+
+# The deployment guide has the command that shows this value.
+github_subject_prefix = "repo:prabhurajendran-14@NUMBER/aws-app@NUMBER"
+
+# Remove those that the account already has. The guide has the command that shows them.
+service_linked_roles = [
+  "ecs.amazonaws.com",
+  "elasticloadbalancing.amazonaws.com",
+  "vpcorigin.cloudfront.amazonaws.com",
+]
