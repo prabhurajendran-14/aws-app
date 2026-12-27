@@ -40,7 +40,7 @@ These apply online. A laptop works as before.
 | Documents bucket | Private and encrypted, without versioning. AWS deletes files after a day |
 | Table | Matches the keys and the expiry field in the code. No backups, because they would keep deleted text |
 | Logs | Kept for 30 days |
-| Secrets | The API key, the access code and the two Langfuse keys are in Parameter Store. The owner types them in. They are never in Git, GitHub, the image or Terraform's state |
+| Secrets | The API key and the access code are in Parameter Store. The owner types them in. They are never in Git, GitHub, the image or Terraform's state |
 | State | In its own private, encrypted bucket with versioning and locking |
 | Budget | An email when the month's AWS cost passes the limit |
 
@@ -50,7 +50,7 @@ The state bucket, the image store and the pipeline's permissions come first, in 
 
 | Role | May | May not |
 |---|---|---|
-| Start-up (ECS) | Pull the image, read the four secrets, write logs | Open documents or results |
+| Start-up (ECS) | Pull the image, read the two secrets, write logs | Open documents or results |
 | Application | Use the files in the documents bucket and the records in the table | Read Parameter Store, list whole tables, touch other buckets |
 | Plan (pull requests) | Read the settings of the resources, and the state | Change anything. Read a secret, a document or a record |
 | Deploy (`develop` only) | Create and change this project's resources, and hand ECS the two roles above | Change its own permissions, create users or access keys, read the secrets' values |
@@ -71,7 +71,7 @@ The state bucket, the image store and the pipeline's permissions come first, in 
 
 ### 6. The owner's part
 
-Some steps need more rights than the pipeline has: the first small Terraform folder, the four secrets, and removing everything after the demo. The deployment guide lists each command and what it does. An agent runs none of them without the owner's yes to that exact command.
+Some steps need more rights than the pipeline has: the first small Terraform folder, the two secrets, and removing everything after the demo. The deployment guide lists each command and what it does. An agent runs none of them without the owner's yes to that exact command.
 
 ## What it won't do
 
@@ -98,7 +98,6 @@ Some steps need more rights than the pipeline has: the first small Terraform fol
 8. A release during a check: the check still finishes.
 9. A document of 2,000 paragraphs is checked, and its result and download arrive within CloudFront's time limit. If not, the paragraph limit is lowered. Memory use is noted.
 10. The public logs of a pull request and of a release show no account ID, secret or email address.
-11. Langfuse shows a check without document text and without a file name.
 
 After the demo the owner runs `terraform destroy` and looks at the billing page. The deployment guide says how.
 
@@ -134,5 +133,5 @@ Numbers 1, 2 and 3 do not depend on each other and can be built at the same time
 2. **Checks at once:** 2, because the container is small.
 3. **Largest unpacked size:** 50 MB, for a file of at most 10 MB. It is tested with real-looking documents.
 4. **Budget alert:** an email at $30 in a month. The owner types the address in once, in the first Terraform folder. It then never reaches GitHub, which is safer than the GitHub secret suggested at first.
-5. **Langfuse is on online too.** It receives the counts, times and cost of each check. `capture_content` stays off, so it gets no document text and no file name.
+5. **No Langfuse on AWS.** The owner has no account there, so AWS needs only two secrets. This replaces the first answer of the same day, to keep it on. The code for it stays in the backend and is off without keys.
 6. **No end date.** The app goes live as soon as it is ready. The owner removes it by hand after the demo, and until then it costs about $41 a month.

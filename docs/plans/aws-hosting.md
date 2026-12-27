@@ -17,8 +17,8 @@ A part may not change this table alone, because the others are built against it.
 | Image | arm64, Python 3.14, not root, tag = full Git commit |
 | Version | The build argument `VERSION` becomes the environment variable `DOCQA_VERSION`. `/health` returns it as `version`, or `null` when it is not set |
 | Health check | `GET /health` gives 200. It calls nothing outside the container |
-| Settings of the container | `DOCQA_STORAGE=aws`, `DOCQA_BUCKET`, `DOCQA_TABLE`, `AWS_DEFAULT_REGION`, `LANGFUSE_BASE_URL` |
-| Secrets, from Parameter Store | `/docqa-dev/anthropic-api-key` → `ANTHROPIC_API_KEY`, `/docqa-dev/access-code` → `DOCQA_ACCESS_CODE`, `/docqa-dev/langfuse-public-key` → `LANGFUSE_PUBLIC_KEY`, `/docqa-dev/langfuse-secret-key` → `LANGFUSE_SECRET_KEY` |
+| Settings of the container | `DOCQA_STORAGE=aws`, `DOCQA_BUCKET`, `DOCQA_TABLE`, `AWS_DEFAULT_REGION` |
+| Secrets, from Parameter Store | `/docqa-dev/anthropic-api-key` → `ANTHROPIC_API_KEY`, `/docqa-dev/access-code` → `DOCQA_ACCESS_CODE` |
 | Table | Keys `run_id` and `part`, both text. Expiry field `expires_at`. Paid per request |
 | Daily counter | In the same table: `run_id` = `CHECKS-PER-DAY`, `part` = the UTC date, with `expires_at` |
 | Permissions of the application role | Table: `GetItem`, `PutItem`, `UpdateItem`, `DeleteItem`, `Query`, `ConditionCheckItem`. Bucket: `GetObject`, `PutObject`, `DeleteObject`, `ListBucket`. The check at the start uses only these |
@@ -54,7 +54,7 @@ Two parts never change the same file, except `README.md`, where each has its own
 ## Part 3: Terraform
 
 - [x] `infra/bootstrap`, applied once by the owner: the state bucket, the image store, all four roles, and the budget. The two roles of the container are here too, so **the pipeline needs no right to create or change a role**. The email address is typed in by the owner and never reaches GitHub.
-- [x] `infra/app`, applied by the pipeline: network, load balancer, CloudFront, ECS, documents bucket, table and logs. Inputs: `image_tag` and `langfuse_base_url`. Outputs: the address, and what the pipeline needs.
+- [x] `infra/app`, applied by the pipeline: network, load balancer, CloudFront, ECS, documents bucket, table and logs. Input: `image_tag`. Outputs: the address, and what the pipeline needs.
 - [x] Release settings: `deployment_circuit_breaker` with rollback, `wait_for_steady_state`, `skip_destroy`, `stopTimeout` 120, one container, and two during a release.
 - [x] A test in `infra/` compares keys, expiry field and names with this plan and the code.
 - [x] The guide lists the owner's commands, one by one, with what each does, its cost and how to undo it. It ends with removing everything.

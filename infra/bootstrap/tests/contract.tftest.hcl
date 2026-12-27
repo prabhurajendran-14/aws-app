@@ -69,10 +69,10 @@ run "start_up_role" {
     condition = toset(flatten([
       for s in jsondecode(aws_iam_role_policy.startup.policy).Statement : s.Resource if s.Action == "ssm:GetParameters"
       ])) == toset([
-      for name in ["anthropic-api-key", "access-code", "langfuse-public-key", "langfuse-secret-key"] :
+      for name in ["anthropic-api-key", "access-code"] :
       "arn:aws:ssm:eu-west-2:000000000000:parameter/docqa-dev/${name}"
     ])
-    error_message = "The start-up role must read exactly the four secrets."
+    error_message = "The start-up role must read exactly the two secrets."
   }
 
   assert {
