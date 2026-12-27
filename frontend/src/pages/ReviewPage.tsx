@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { decide, getReport, getReview, previewReplacement, type ApiError } from '../api/client'
-import { AllFixes } from '../components/AllFixes'
+import { AllFixes, type Sent } from '../components/AllFixes'
 import { Checklist } from '../components/Checklist'
 import { FindingsInText } from '../components/FindingsInText'
 import { LastDecision } from '../components/LastDecision'
@@ -96,7 +96,22 @@ function OpenReview({ first, report }: { first: Review; report: Report }) {
     }
   }
 
-  const send = (action: Action, ids: number[]) => save(action, ids).then(() => null, (error: ApiError) => error)
+  /** One decision for many findings. After accepting, the next open item is shown, as after a single one. */
+  async function send(action: 'accept' | 'undo', ids: number[]): Promise<Sent> {
+    try {
+      const after = inOrder((await save(action, ids)).findings)
+      if (action === 'undo' || selectedId === undefined || picked.current !== selectedId) return 'stayed'
+      const current = after.find((finding) => finding.id === selectedId)
+      const next = current?.decision ? nextOpen(after, selectedId) : current
+      if (!next) return 'stayed'
+      select(next)
+      panel.current?.scrollTo?.({ top: 0 })
+      focusItem()
+      return 'moved'
+    } catch (error) {
+      return error as ApiError
+    }
+  }
 
   async function act(action: Action, text?: string) {
     if (selectedId === undefined) return
@@ -221,7 +236,12 @@ function OpenReview({ first, report }: { first: Review; report: Report }) {
               onAct={act} onName={saveName} onMove={move}
               onPreview={(text) => previewReplacement(review.run_id, selected.id, text)}
             />
-            {reviewer && <AllFixes checks={review.checks} findings={findings} saving={saving} onSend={send} />}
+            {reviewer && (
+              <AllFixes
+                checks={review.checks} findings={findings} saving={saving}
+                downloadAddress={downloadAddress(review.run_id)} onSend={send}
+              />
+            )}
           </aside>
         )}
       </div>

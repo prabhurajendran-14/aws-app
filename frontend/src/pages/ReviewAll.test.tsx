@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
-import { beforeEach, expect, test } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import { madeUpFinding } from '../test-api'
-import { date, decided, FONT, item, open, press, REVIEW, sent, spacing, term, user } from '../test-review'
+import { date, decided, FONT, highlight, item, open, press, REVIEW, sent, spacing, term, user } from '../test-review'
 import type { Review } from '../types/api'
 
 const second = madeUpFinding({ id: 4, quote: 'Next. Then', start: 11, end: 12, highlight_start: 6, highlight_end: 16 })
@@ -42,8 +42,7 @@ test('accept all sends one request with every fix of the ticked checks', async (
   expect(sent(fetch)).toEqual([{ action: 'accept', finding_ids: [1, 4, 2], reviewer: 'Asha Example' }])
 
   finish(Response.json(everyFix(MANY)))
-  const words = await within(all()).findByText('Every blue fix has a decision.')
-  expect(document.activeElement).toBe(words)
+  expect(await within(all()).findByText('Every blue fix has a decision.')).toBeTruthy()
   expect(within(all()).queryByRole('button', { name: 'Accept all fixes' })).toBeNull()
   expect(screen.getByText('4 of 5 decided')).toBeTruthy()
 })
@@ -105,6 +104,76 @@ test('the name comes first', async () => {
   expect(screen.queryByRole('region', { name: 'All fixes' })).toBeNull()
 })
 
+// --- After accepting all --------------------------------------------------------------------------
+
+const heading = (name: string) => within(item()).getByRole('heading', { name })
+const DONE = 'Everything is decided. Go to download to get your copy.'
+const allDone = () => within(all()).queryByText((_words, element) => element?.tagName === 'P' && element.textContent === DONE)
+
+async function acceptAll(count: string) {
+  await user.click(button('Accept all fixes'))
+  await user.click(button(`Accept ${count}`))
+}
+
+test('after accepting all fixes the next open item is shown', async () => {
+  await open(MANY, {}, () => Response.json(everyFix(MANY)))
+  vi.mocked(Element.prototype.scrollIntoView).mockClear()
+  await acceptAll('4 fixes')
+  await within(item()).findByText(term.issue)
+  expect(document.activeElement).toBe(heading('Defined terms'))
+  expect(Element.prototype.scrollIntoView).toHaveBeenCalled()
+  expect(allDone()).toBeNull()
+})
+
+test('the fixes of a check that was not ticked are next', async () => {
+  await open({ ...REVIEW, findings: [spacing, date] }, {},
+    () => Response.json(decided({ ...REVIEW, findings: [spacing, date] }, 1, 'accept')))
+  await user.click(button('Accept all fixes'))
+  await user.click(within(all()).getByRole('checkbox', { name: 'Non-breaking spaces: 1' }))
+  await user.click(button('Accept 1 fix'))
+  await within(item()).findByText(date.issue)
+  expect(document.activeElement).toBe(heading('Non-breaking spaces'))
+})
+
+test('an item that is still open itself stays selected', async () => {
+  const other = { ...term, id: 5, quote: 'Paid', paragraph_index: 0, start: 0, end: 4, highlight_start: 0, highlight_end: 4, issue: 'Another flag.' }
+  const review = { ...REVIEW, findings: [other, spacing, date, term] }
+  await open(review, {}, () => Response.json(decided(decided(review, 1, 'accept'), 2, 'accept')))
+  await user.click(highlight(/^Defined terms.*the Provider/))
+  await acceptAll('2 fixes')
+  await within(all()).findByText('Every blue fix has a decision.')
+  expect(within(item()).getByText(term.issue)).toBeTruthy()
+  expect(document.activeElement).toBe(heading('Defined terms'))
+})
+
+test('when nothing is left it says so and points to the download', async () => {
+  const review = { ...REVIEW, findings: [spacing] }
+  await open(review, {}, () => Response.json(decided(review, 1, 'accept')))
+  await acceptAll('1 fix')
+  await waitFor(() => expect(allDone()).toBeTruthy())
+  expect(document.activeElement).toBe(allDone())
+  const link = within(all()).getByRole('link', { name: 'Go to download' })
+  expect(link.getAttribute('href')).toBe('#/download/run-1')
+})
+
+test('after a single last decision it says the same, and the focus stays on the item', async () => {
+  const review = { ...REVIEW, findings: [spacing] }
+  await open(review, {}, () => Response.json(decided(review, 1, 'accept')))
+  await press('Accept')
+  await waitFor(() => expect(allDone()).toBeTruthy())
+  expect(document.activeElement).toBe(heading('Spacing'))
+})
+
+test('someone who picks another item while all fixes are being saved stays there', async () => {
+  let finish = (_answer: Response) => {}
+  await open(MANY, {}, () => new Promise((resolve) => { finish = resolve }))
+  await acceptAll('4 fixes')
+  await user.click(highlight(/^Non-breaking spaces/))
+  finish(Response.json(everyFix(MANY)))
+  await within(all()).findByText('Every blue fix has a decision.')
+  expect(within(item()).getByText(date.issue)).toBeTruthy()
+})
+
 // --- Undo everything ---------------------------------------------------------------------------
 
 test('undo everything asks first and sends every decision, also on flags', async () => {
@@ -118,7 +187,9 @@ test('undo everything asks first and sends every decision, also on flags', async
   await user.click(within(all()).getByRole('checkbox', { name: 'Spacing: 1' }))
   await user.click(button('Undo 2 decisions'))
   expect(sent(fetch)).toEqual([{ action: 'undo', finding_ids: [2, 3], reviewer: 'Asha Example' }])
-  expect(await within(all()).findByText('4 blue fixes are left in the document.')).toBeTruthy()
+  const words = await within(all()).findByText('4 blue fixes are left in the document.')
+  expect(document.activeElement).toBe(words)
+  expect(within(item()).getByText(FONT.issue)).toBeTruthy() // the item that was selected before
   expect(within(all()).queryByRole('button', { name: 'Undo everything' })).toBeNull()
 })
 

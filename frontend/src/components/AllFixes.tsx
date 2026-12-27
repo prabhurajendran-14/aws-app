@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import type { ApiError } from '../api/client'
 import type { CheckState, ReviewFinding } from '../types/api'
@@ -6,6 +6,9 @@ import { Message } from './Message'
 import { Button } from './ui/button'
 
 type Question = 'accept' | 'undo'
+
+/** moved: the page went on to an open item and gave it the focus. */
+export type Sent = ApiError | 'moved' | 'stayed'
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
 
@@ -26,11 +29,12 @@ type Props = {
   checks: CheckState[]
   findings: ReviewFinding[]
   saving: boolean
-  onSend: (action: Question, ids: number[]) => Promise<ApiError | null> // null when it was saved
+  downloadAddress: string
+  onSend: (action: Question, ids: number[]) => Promise<Sent>
 }
 
 /** One decision for many findings. It sends only findings that offer the action. */
-export function AllFixes({ checks, findings, saving, onSend }: Props) {
+export function AllFixes({ checks, findings, saving, downloadAddress, onSend }: Props) {
   const [question, setQuestion] = useState<Question>()
   const [unticked, setUnticked] = useState<string[]>([])
   const [error, setError] = useState<ApiError | null>(null)
@@ -67,13 +71,13 @@ export function AllFixes({ checks, findings, saving, onSend }: Props) {
 
   async function confirm(action: Question, ids: number[]) {
     setError(null)
-    const refused = await onSend(action, ids)
-    if (refused) {
-      setError(refused)
+    const sent = await onSend(action, ids)
+    if (typeof sent !== 'string') {
+      setError(sent)
       return
     }
     show(undefined)
-    summary.current?.focus()
+    if (sent === 'stayed') summary.current?.focus()
   }
 
   let content
@@ -121,8 +125,11 @@ export function AllFixes({ checks, findings, saving, onSend }: Props) {
     )
   } else {
     const openFixes = findings.some((finding) => finding.kind === 'fix' && !finding.decision)
-    let words = 'Every blue fix has a decision.'
-    if (toAccept.length) words = `${plural(toAccept.length, 'blue fix is', 'blue fixes are')} left in the document.`
+    let words: ReactNode = 'Every blue fix has a decision.'
+    if (findings.every((finding) => finding.decision)) {
+      const link = <a href={downloadAddress} className="font-semibold text-primary underline hover:text-primary-hover">Go to download</a>
+      words = <>Everything is decided. {link} to get your copy.</>
+    } else if (toAccept.length) words = `${plural(toAccept.length, 'blue fix is', 'blue fixes are')} left in the document.`
     else if (openFixes) words = 'The blue fixes that are left overlap a change you accepted.'
     else if (!findings.some((finding) => finding.kind === 'fix')) words = 'There are no blue fixes in this document.'
     content = (
