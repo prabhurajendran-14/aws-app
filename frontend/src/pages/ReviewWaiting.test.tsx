@@ -216,6 +216,17 @@ test('when checking again does not work, the message is shown and the button sta
   await opened()
 })
 
+test('when too many documents are being checked, the message is shown and the button stays', async () => {
+  const words = 'Too many documents are being checked. Try again in a minute.'
+  const { api } = open(failed, () => Response.json({ detail: words }, { status: 429 }))
+  await user.click(await againButton())
+  expect((await screen.findByText(words)).getAttribute('role')).toBe('alert')
+  api.again = () => Response.json({ run_id: 'run-1' }, { status: 202 })
+  api.status = ready
+  await user.click(await againButton())
+  await opened()
+})
+
 test('a refused document gives the reason, and nothing to press', async () => {
   open(state('refused', 'Document has 2001 paragraphs; the limit is 2000.'))
   expect((await screen.findByRole('alert')).textContent).toBe('Document has 2001 paragraphs; the limit is 2000.')

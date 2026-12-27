@@ -72,7 +72,8 @@ export function ReviewPage({ runId, wanted }: { runId: string; wanted?: Wanted }
     } catch (reason) {
       const error = reason as ApiError
       if (error.status !== 409) { // 409: someone else was first, so wait for their check
-        setProblem({ message: error.message, next: isClearNo(error) ? undefined : 'check again' })
+        const isOver = isClearNo(error) && error.status !== 429 // 429: too many checks now, so try again later
+        setProblem({ message: error.message, next: isOver ? undefined : 'check again' })
         return
       }
     }
