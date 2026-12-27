@@ -10,7 +10,22 @@ from docx import Document
 from docx.oxml.ns import qn
 from docx.shared import Pt, RGBColor
 from review_setup import Checked
-from word_xml import docx_with, field, in_font, inserted, link, paragraph, real, run, run_with, save, show
+from word_xml import (
+    docx_with,
+    field,
+    in_font,
+    inserted,
+    link,
+    moved_away,
+    moved_here,
+    paragraph,
+    real,
+    run,
+    run_with,
+    save,
+    show,
+    tracked_format,
+)
 
 from docqa.review import service
 from docqa.review.models import FontFix, HistoryEntry, TextEdit
@@ -246,6 +261,31 @@ def test_bold_link_and_insertion_survive(check):
     [p] = Document(io.BytesIO(corrected)).paragraphs
     assert p._p.find(qn("w:hyperlink")).get(qn("w:anchor")) == "target"
     assert p._p.find(qn("w:ins")).get(qn("w:author")) == "Reviewer"
+
+
+def moved_and_reformatted():
+    return [paragraph(run("See Section 4. "), moved_away(run("Pay now."))), paragraph(moved_here(run("Pay now."))),
+            paragraph(run_with(tracked_format("rPr"), "See Section 5."))]
+
+
+def test_moved_and_reformatted_text_is_a_flag_beside_a_fix(check):
+    checked = check(*moved_and_reformatted())
+    found = [f for f in checked.review().findings if f.skill == "leftover_markup"]
+    assert [(f.kind, f.paragraph_index, f.quote) for f in found] == [
+        ("flag", 0, "Pay now."), ("flag", 1, "Pay now."), ("flag", 2, "See Section 5.")]
+    checked.decide("accept", *checked.ids(action="accept"))
+    result, corrected = download(checked)
+    assert result.problems == []
+    assert result.undecided == [f.id for f in found]
+    assert shown(corrected)[2] == "[See Section°5.]"
+
+
+def test_document_checked_before_moved_text_was_reported(check):
+    checked = check(*moved_and_reformatted())
+    with checked.conn:
+        checked.conn.execute("DELETE FROM findings WHERE skill = 'leftover_markup'")
+    checked.decide("accept", *checked.ids(action="accept"))
+    assert download(checked)[0].problems == []
 
 
 def test_command_line_script_writes_a_corrected_file(tmp_path, capsys):

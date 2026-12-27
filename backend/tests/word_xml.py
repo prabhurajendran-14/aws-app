@@ -46,6 +46,15 @@ def moved_away(*runs):
     return f'<w:moveFrom w:id="9" w:author="Reviewer">{"".join(runs)}</w:moveFrom>'
 
 
+def moved_here(*runs):
+    return moved_away(*runs).replace("moveFrom", "moveTo")
+
+
+def tracked_format(kind):
+    old = "<w:rPr><w:b/></w:rPr>" if kind == "rPr" else "<w:pPr/>"
+    return f'<w:{kind}Change w:id="3" w:author="Reviewer">{old}</w:{kind}Change>'
+
+
 def control(*runs):
     return f'<w:sdt><w:sdtContent>{"".join(runs)}</w:sdtContent></w:sdt>'
 

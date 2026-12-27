@@ -78,12 +78,12 @@ You can type new words for defined terms, cross-references and party names, and 
 - **Why:** † the app is a checker, not an editor, and a small change is easy to check.
 - **Next:** † typing over placeholders is the most useful addition.
 
-### Some tracked changes are not reported
+### Tracked changes are only reported
 
-Tracked insertions and deletions are reported. Text that was moved or reformatted with tracked changes is not, and you accept or reject tracked changes in Word.
+Text that was inserted, deleted, moved or reformatted with tracked changes is reported, but you accept or reject the changes in Word. Tracked changes in tables and to the page setup are not reported.
 
-- **Why:** † the check came from the original project, which looked for insertions and deletions only (tested).
-- **Next:** planned next, in the same small pull request: report moved and reformatted text too.
+- **Why:** † accepting or rejecting a change is a decision about the text, and Word already does it well. Tables are not read, and a change to the page setup is not in any text (tested).
+- **Next:** † nothing planned.
 
 ### The AI can be wrong
 

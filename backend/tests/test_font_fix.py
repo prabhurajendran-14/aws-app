@@ -15,11 +15,13 @@ from word_xml import (
     inserted,
     link,
     moved_away,
+    moved_here,
     paragraph,
     run,
     run_with,
     simple_field,
     text_box,
+    tracked_format,
 )
 
 from docqa.fonts import FontReader
@@ -127,11 +129,6 @@ def test_symbol_font_is_left_alone(font):
     assert xml(after) == xml(before)
 
 
-def tracked_format(kind):
-    old = "<w:rPr><w:b/></w:rPr>" if kind == "rPr" else "<w:pPr/>"
-    return f'<w:{kind}Change w:id="3" w:author="Reviewer">{old}</w:{kind}Change>'
-
-
 TRACKED = "This paragraph has tracked changes."
 
 
@@ -139,7 +136,7 @@ TRACKED = "This paragraph has tracked changes."
     ([run("fee "), inserted(run("due"))], TRACKED),
     ([run("fee "), deleted("due")], TRACKED),
     ([run("fee "), moved_away(run("due"))], TRACKED),
-    ([run("fee "), moved_away(run("due")).replace("moveFrom", "moveTo")], TRACKED),
+    ([run("fee "), moved_here(run("due"))], TRACKED),
     ([run_with(tracked_format("rPr"), "fee")], TRACKED),
     ([f"<w:pPr>{tracked_format('pPr')}</w:pPr>", run("fee")], TRACKED),
     ([run("see "), field(run("clause 4"))], "automatic cross-reference"),

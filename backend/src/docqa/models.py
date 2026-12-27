@@ -36,6 +36,9 @@ class Paragraph(BaseModel):
     runs: list[Run]
     inserted_text: list[str] = []
     deleted_text: list[str] = []
+    moved_away_text: list[str] = []  # a tracked move is in the visible text at both places
+    moved_here_text: list[str] = []
+    reformatted_text: list[str] = []
     comments: list[str] = []
 
     @property

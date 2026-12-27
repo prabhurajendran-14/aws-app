@@ -1,8 +1,10 @@
 import pytest
 from docx.enum.text import WD_COLOR_INDEX
 from docx.shared import Pt
+from word_xml import docx_with, inserted, moved_away, moved_here, paragraph, run, run_with, tracked_format
 
 from docqa.models import HouseStyle
+from docqa.parser import parse_docx
 from docqa.skills.rules import (
     RULE_SKILLS,
     font_and_size,
@@ -87,6 +89,50 @@ def test_markup_flags_highlight_and_comment(new_doc, parse):
 def test_markup_clean_document(new_doc, parse):
     new_doc.add_paragraph("Nothing to see.")
     assert leftover_markup.check(parse(new_doc), STYLE) == []
+
+
+@pytest.fixture
+def markup(tmp_path):
+    """What the check finds in these paragraphs: (paragraph, quote, issue)."""
+    def _markup(*paragraphs):
+        path = tmp_path / "markup.docx"
+        path.write_bytes(docx_with(*paragraphs))
+        return [(f.paragraph_index, f.quote, f.issue) for f in leftover_markup.check(parse_docx(path), STYLE)]
+    return _markup
+
+
+MOVED_AWAY = "Unaccepted tracked move: the text was moved away from here."
+MOVED_HERE = "Unaccepted tracked move: the text was moved here."
+REFORMATTED = "Unaccepted tracked formatting change."
+
+
+def test_markup_flags_moved_text_at_both_places(markup):
+    assert markup(paragraph(run("First. "), moved_away(run("Pay "), run("now."))), paragraph(run("Second.")),
+                  paragraph(moved_here(run("Pay "), run("now.")))) == [
+        (0, "Pay now.", MOVED_AWAY), (2, "Pay now.", MOVED_HERE)]
+
+
+def test_markup_ignores_a_moved_paragraph_mark_without_text(markup):
+    mark = '<w:pPr><w:rPr><w:moveTo w:id="4" w:author="Reviewer"/></w:rPr></w:pPr>'
+    assert markup(paragraph(mark, run("Fee"))) == []
+
+
+def test_markup_flags_each_stretch_of_reformatted_text_once(markup):
+    new = tracked_format("rPr")
+    assert markup(paragraph(run("Pay "), run_with(new, "the "), run_with("<w:b/>" + new, "fee"), run(" by "),
+                            run_with(new, "May"), run_with(new, " "))) == [
+        (0, "the fee", REFORMATTED), (0, "May", REFORMATTED)]
+
+
+def test_markup_flags_a_reformatted_paragraph_once(markup):
+    settings = f"<w:pPr>{tracked_format('pPr')}</w:pPr>"
+    assert markup(paragraph(settings, run("Pay "), run_with(tracked_format("rPr"), "now"))) == [
+        (0, "Pay now", REFORMATTED)]
+
+
+def test_markup_flags_inserted_text_that_was_also_reformatted(markup):
+    assert markup(paragraph(inserted(run_with(tracked_format("rPr"), "now")))) == [
+        (0, "now", "Unaccepted tracked insertion."), (0, "now", REFORMATTED)]
 
 
 # numbering_gaps ------------------------------------------------------------

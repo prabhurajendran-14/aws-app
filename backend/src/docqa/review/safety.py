@@ -32,7 +32,14 @@ from docqa.review.word_text import (
     text_of,
     visible_runs,
 )
-from docqa.skills.rules import RULE_SKILLS, font_and_size, numbering_gaps, run_checklist, run_rules
+from docqa.skills.rules import (
+    RULE_SKILLS,
+    font_and_size,
+    leftover_markup,
+    numbering_gaps,
+    run_checklist,
+    run_rules,
+)
 from docqa.skills.rules.spaces import NBSP
 from docqa.word_file import open_word
 
@@ -377,6 +384,8 @@ def other_problems(found: Sequence[Finding], grouped: dict[int, list[TextEdit]],
         if known[key(finding)]:
             known[key(finding)] -= 1
             continue
+        if finding.issue in leftover_markup.ADDED_LATER:
+            continue  # it was in the original: same_document notices a tracked change that a fix adds
         edits = grouped.get(index, [])
         if not edits and finding.skill == numbering_gaps.SKILL:  # an earlier heading can cause it
             earlier = max((other for other in grouped if other < index and grouped[other]), default=index)

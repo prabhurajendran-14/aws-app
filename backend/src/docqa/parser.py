@@ -1,10 +1,12 @@
 """Turn a .docx file into a Document model.
 
 python-docx covers most of what we need, but it has no API for tracked changes,
-so those are read from the underlying XML (w:ins and w:del elements).
+so those are read from the underlying XML (w:ins, w:del, w:moveFrom, w:moveTo, w:rPrChange and
+w:pPrChange elements).
 """
 from __future__ import annotations
 
+from itertools import groupby
 from pathlib import Path
 
 from docx.oxml.ns import qn
@@ -63,11 +65,26 @@ def text_of(runs: list[Run]) -> str:
     return "".join(run.text for run in runs)
 
 
+def reformatted_text(p, runs: list[Run]) -> list[str]:
+    """Each stretch of text with a tracked formatting change, or the whole text when the change is
+    to the paragraph, such as its indent. runs are the paragraph's visible runs."""
+    if p.find(f"{qn('w:pPr')}/{qn('w:pPrChange')}") is not None:
+        return [text_of(runs)]
+    changed = [r.find(f"{qn('w:rPr')}/{qn('w:rPrChange')}") is not None for r in visible_runs(p)]
+    return [text_of([run for run, _ in group])
+            for is_changed, group in groupby(zip(runs, changed, strict=True), key=lambda pair: pair[1])
+            if is_changed]
+
+
 def read_paragraph(index: int, docx_paragraph, comment_text: dict[int, str],
                    fonts: FontReader) -> Paragraph:
     p = docx_paragraph._p
 
     runs = [read_run(r, docx_paragraph, fonts) for r in visible_runs(p)]
+
+    def texts_in(tag: str) -> list[str]:
+        return [text_of([read_run(r, docx_paragraph, fonts) for r in change.iter(qn("w:r"))])
+                for change in p.iter(qn(tag))]
 
     comment_ids = {int(el.get(qn("w:id"))) for el in p.iter(qn("w:commentRangeStart"))}
     comment_ids |= {int(el.get(qn("w:id"))) for el in p.iter(qn("w:commentReference"))}
@@ -83,9 +100,11 @@ def read_paragraph(index: int, docx_paragraph, comment_text: dict[int, str],
         style_font_size=style_font.size,
         heading_level=heading_level(style_name),
         runs=runs,
-        inserted_text=[text_of([read_run(r, docx_paragraph, fonts) for r in ins.iter(qn("w:r"))])
-                       for ins in p.iter(qn("w:ins"))],
+        inserted_text=texts_in("w:ins"),
         deleted_text=["".join(t.text or "" for t in d.iter(qn("w:delText"))) for d in p.iter(qn("w:del"))],
+        moved_away_text=texts_in("w:moveFrom"),
+        moved_here_text=texts_in("w:moveTo"),
+        reformatted_text=reformatted_text(p, runs),
         comments=[comment_text.get(i, "") for i in sorted(comment_ids)],
     )
 

@@ -4,6 +4,10 @@ from __future__ import annotations
 from docqa.models import Document, Finding, HouseStyle
 
 SKILL = "leftover_markup"
+MOVED_AWAY = "Unaccepted tracked move: the text was moved away from here."
+MOVED_HERE = "Unaccepted tracked move: the text was moved here."
+REFORMATTED = "Unaccepted tracked formatting change."
+ADDED_LATER = (MOVED_AWAY, MOVED_HERE, REFORMATTED)  # not in the findings of documents checked earlier
 
 
 def finding(index: int, quote: str, issue: str, fix: str) -> Finding:
@@ -14,14 +18,16 @@ def finding(index: int, quote: str, issue: str, fix: str) -> Finding:
 def check(doc: Document, style: HouseStyle) -> list[Finding]:
     findings = []
     for p in doc.paragraphs:
-        for text in p.inserted_text:
-            if text.strip():
-                findings.append(finding(p.index, text.strip(), "Unaccepted tracked insertion.",
-                                        "Accept or reject the tracked change."))
-        for text in p.deleted_text:
-            if text.strip():
-                findings.append(finding(p.index, text.strip(), "Unaccepted tracked deletion.",
-                                        "Accept or reject the tracked change."))
+        for texts, issue in (
+            (p.inserted_text, "Unaccepted tracked insertion."),
+            (p.deleted_text, "Unaccepted tracked deletion."),
+            (p.moved_away_text, MOVED_AWAY),
+            (p.moved_here_text, MOVED_HERE),
+            (p.reformatted_text, REFORMATTED),
+        ):
+            for text in texts:
+                if text.strip():
+                    findings.append(finding(p.index, text.strip(), issue, "Accept or reject the tracked change."))
         if p.comments:
             findings.append(finding(p.index, p.text.strip() or "(comment)",
                                     f"Comment left in the document: \"{p.comments[0]}\"",
