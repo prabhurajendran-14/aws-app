@@ -290,7 +290,7 @@ Asked for by the owner on 27 December 2026. One commit, tests first.
 - **What it does:** it goes to the Upload page in the same tab, and the focus goes to the title there. With Ctrl or Cmd it opens a new tab, and the tour here goes on.
 - **During the tour** it stays in its corner while the page scrolls, above the dimmed page. The card and the highlighted parts stay below the first 70 pixels of the window, and so does the checklist on a wide screen. The Upload page has the button only during the tour, in place of the name of the app.
 - **Home ends the tour** without a message. The kept place is gone, so neither a refresh nor the browser's Back brings the tour back.
-- **The X and Escape** leave the user on the page, with "Tour closed. Carry on here, or go to Home." It goes away at the next click, or when the page changes. It is added to a live region that is always there, so that screen readers read it out.
+- **The X and Escape** leave the user on the page, with "Tour closed. Carry on here, or go to Home." On the Upload page, which is home, it is only "Tour closed." It goes away at the next click, or when the page changes. It is added to a live region that is always there, so that screen readers read it out.
 - **Finish** is as before.
 
 - [x] **1. Test, then code** (`Home.test.tsx`): the button on every page, Home and closing at each of the 12 steps, the message.

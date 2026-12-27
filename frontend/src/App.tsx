@@ -82,7 +82,12 @@ export default function App() {
       )}
       {/* Always there, because a screen reader only reads out what is added to it. */}
       <div aria-live="polite">
-        {left?.by === 'close' && <TourClosed onGone={() => setLeft((now) => (now?.by === 'close' ? undefined : now))} />}
+        {left?.by === 'close' && (
+          <TourClosed
+            atHome={page.name === 'upload'}
+            onGone={() => setLeft((now) => (now?.by === 'close' ? undefined : now))}
+          />
+        )}
       </div>
     </Home>
   )

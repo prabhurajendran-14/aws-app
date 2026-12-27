@@ -139,8 +139,15 @@ test.each(NUMBERS)('step %i: closing stays on the page and says how to go on', a
   else await user.keyboard('{Escape}')
   expect(card()).toBeNull()
   expect(window.location.hash).toBe(address)
-  expect(message()!.textContent).toBe(CLOSED)
+  const isHome = STEPS[number - 1].page === 'upload'
+  expect(message()!.textContent).toBe(isHome ? 'Tour closed.' : CLOSED)
   expect(live.some((region) => region.contains(message()))).toBe(true) // it was there before, or it would not be read out
+  if (isHome) { // no way home is needed here
+    expect(within(message() as HTMLElement).queryByRole('link')).toBeNull()
+    await user.click(screen.getByRole('heading', { level: 1 }))
+    await waitFor(() => expect(message()).toBeNull())
+    return
+  }
   const link = within(message() as HTMLElement).getByRole('link', { name: 'Home' })
   expect(link.className).toMatch(/\bunderline\b/)
   await user.click(link)

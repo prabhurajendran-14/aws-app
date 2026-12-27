@@ -136,7 +136,7 @@ export const MESSAGES: { title: string; entries: Entry[] }[] = [
     { term: 'Part of the document: not shown', text: 'The app cannot read this part, for example a content control. Check it in Word.' },
     { term: 'This view shows the text, not the exact page layout.', text: 'Open the file in Word to see the pages.' },
     { term: 'This is the sample document.', text: 'It is the document of the tour, with saved AI results. Your own documents never use them.' },
-    { term: 'Tour closed. Carry on here, or go to Home.', text: 'You closed the tour early. The sample stays open and works as before. The message goes away at your next click.' },
+    { term: 'Tour closed. Carry on here, or go to Home.', text: 'You closed the tour early. The sample stays open and works as before. On the Upload page it only says that the tour is closed. The message goes away at your next click.' },
   ] },
   { title: 'When the download is blocked', entries: [
     { term: 'The file could not be built, or the corrected file does not open', text: 'Undo the last changes one by one and look at the Download page again.' },
