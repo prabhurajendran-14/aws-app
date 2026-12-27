@@ -42,6 +42,14 @@ def status_after(record: RunRecord, entry: HistoryEntry) -> str:
     return "final" if queued <= current([*record.history, entry]).keys() else "needs_review"
 
 
+def refused_log(log: RunLog, reason: str) -> RunLog:
+    """The log of a check whose result cannot be kept: no findings, but what the AI cost is still true."""
+    nothing = {"reported": 0, "queued": 0, "dismissed": 0, "blocked": 0}
+    return log.model_copy(update={
+        "status": "rejected_input", "error": reason, "totals": log.totals.model_copy(update=nothing),
+        "skills": {name: stats.model_copy(update=nothing) for name, stats in log.skills.items()}})
+
+
 def failed_skills(log: RunLog) -> dict[str, str]:
     return {name: stats.failed for name, stats in log.skills.items() if stats.failed}
 

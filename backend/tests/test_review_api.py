@@ -282,6 +282,23 @@ def test_refused_upload_is_not_kept_and_shows_no_path(api):
     assert '"document": "notes.txt"' in log and "/tmp" not in log
 
 
+@pytest.mark.parametrize("storage_settings", ["aws"], indirect=True)
+def test_document_with_too_much_text_is_refused(api, monkeypatch):
+    monkeypatch.setattr("docqa.review.aws_stores.MOST_BYTES", 100)
+    response = api.upload(docx_with(paragraph(run(f"{SECRET} See Section 4"))))
+    message = "This document has too much text for this app. Split it and check each part."
+    assert response.status_code == 400
+    assert (response.json()["error"], response.json()["status"]) == (message, "rejected_input")
+    assert saved_files(api.storage) == {}
+    refused = f"/runs/{response.json()['run_id']}"
+    assert api.http.get(refused).json() == response.json()
+    assert api.http.get(f"{refused}/history").json() == []
+    for path in ("/review", "/result", "/corrected"):
+        says(api.http.get(refused + path), 409, "it was refused")
+    [log] = (api.folder / "logs" / "runs.jsonl").read_text().splitlines()
+    assert '"status": "rejected_input"' in log and SECRET not in log
+
+
 @pytest.mark.parametrize("name", ["..", "a" * 300 + ".docx", "ä" * 200 + ".docx", "a\x00b.docx"],
                          ids=["dots", "long", "long with accents", "null"])
 def test_strange_file_names_do_not_break_the_upload(api, name):

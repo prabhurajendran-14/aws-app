@@ -23,6 +23,6 @@ On AWS a run is kept in DynamoDB. Its text must be gone after 24 hours, but the 
 ## What it costs us
 
 - **The findings cannot be searched** in DynamoDB. The app always reads a whole run.
-- **A result can be at most about 4 MB compressed,** the limit of one transaction. If one were larger, the check would end with an error and no result would be saved. The 16,000 findings above are far below it, but a document of 10 MB that is almost only text was not tried.
+- **A result can be at most 3.5 MB compressed.** One transaction holds 4 MB, and the rest is a margin. The app refuses a document with a larger result, saves none of its findings and asks the user to split it. The 16,000 findings above are far below that.
 - **SQLite still keeps text and facts together.** It is only used on a laptop.
 - **`moto` stands in for AWS in the tests.** Whether S3 and DynamoDB behave the same is only known after a test on AWS.

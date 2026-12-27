@@ -30,7 +30,7 @@ class OriginalStore(Protocol):
     """The uploaded files. A file is written once and never changed."""
 
     def save(self, run_id: str, data: bytes) -> None:
-        """Raises FileExistsError if the run already has a file."""
+        """Raises FileExistsError if the run already has another file."""
 
     def read(self, run_id: str) -> bytes | None: ...
 
@@ -45,7 +45,8 @@ class RunStore(Protocol):
         """A new run, which is being checked from now on."""
 
     def finish(self, run_id: str, started: str, log: RunLog, report: Report) -> bool:
-        """Saves the result of the check that began at this time.
+        """Saves the result of the check that began at this time. A result that is too large to keep
+        is saved as refused, with the reason and without its findings.
 
         False, with nothing saved, if the run is not being checked any more, or another check of it
         has begun since."""

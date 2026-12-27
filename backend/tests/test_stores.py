@@ -2,6 +2,8 @@
 
 Every test runs on both versions, a laptop's and the one for AWS, unless it is marked for one of them.
 """
+import base64
+import gzip
 import random
 import sqlite3
 import stat
@@ -10,6 +12,7 @@ from datetime import datetime, timedelta
 
 import boto3
 import pytest
+from boto3.dynamodb.types import Binary
 from botocore.exceptions import ClientError
 from stored import saved_files, saved_runs, table_items, unpacked
 from test_positions import OLD_DATABASE
@@ -19,6 +22,7 @@ from docqa.config import Settings
 from docqa.guardrails import BlockedFinding
 from docqa.llm_client import FakeBackend, LLMClient, LLMResponse, ToolCall
 from docqa.models import CheckChoices, DocumentMeta, Finding, SpaceFinding
+from docqa.review import aws_stores
 from docqa.review.models import HistoryEntry, StoredFinding
 from docqa.review.report import checked_run, report_of
 from docqa.review.stores import HistoryChanged, open_originals, open_runs
@@ -103,6 +107,14 @@ def test_original_is_saved_once_and_never_changed(originals):
     originals.save(RUN, b"the original")
     with pytest.raises(FileExistsError):
         originals.save(RUN, b"something else")
+    assert originals.read(RUN) == b"the original"
+
+
+@aws_only
+def test_a_save_whose_answer_was_lost_is_a_success(originals):
+    """boto3 then sends the file again, and S3 says that it is already there."""
+    originals.save(RUN, b"the original")
+    originals.save(RUN, b"the original")
     assert originals.read(RUN) == b"the original"
 
 
@@ -230,6 +242,97 @@ def test_many_long_findings(runs, settings):
     if settings.storage.kind == "aws":  # it had to be cut, because one record holds at most 400 KB
         parts = [item["part"] for item in table_items(settings.storage)]
         assert len([part for part in parts if part.startswith("TEXT#FINDINGS#")]) > 1
+
+
+TOO_MUCH_TEXT = "This document has too much text for this app. Split it and check each part."
+
+
+def long_report(size):
+    """100 paragraphs of random text, with one finding each. Compressed they take about this many bytes."""
+    letters = base64.b64encode(random.Random(1).randbytes(size)).decode()
+    length = len(letters) // 100
+    texts = [letters[index * length:(index + 1) * length] for index in range(100)]
+    found = [Finding(skill="defined_terms", paragraph_index=index, quote=text[:20], issue="x", suggested_fix="y",
+                     severity="low", confidence=0.9) for index, text in enumerate(texts)]
+    return Report(document="long.docx", status="final", findings=found, context=dict(enumerate(texts)))
+
+
+def compressed_size(report):
+    return len(gzip.compress("".join(report.context.values()).encode()))
+
+
+def dynamodb_size(items):
+    """As AWS counts it: the names and the values. moto does not look at the size of a transaction."""
+    def size(value):
+        return len(value.value) if isinstance(value, Binary) else len(str(value).encode())
+    return sum(len(name) + size(value) for item in items for name, value in item.items())
+
+
+@aws_only
+def test_a_result_just_below_the_limit_is_saved(runs, settings):
+    report = long_report(3_420_000)
+    save_run(runs, report)
+    record = runs.record(RUN)
+    assert (record.status, len(record.findings)) == ("final", 100)
+    assert [f.context for f in record.findings] == list(report.context.values())
+    items = table_items(settings.storage)
+    assert 3_400_000 < dynamodb_size(items) < 3_500_000 and len(items) <= 100
+    assert max(dynamodb_size([item]) for item in items) < 400_000
+
+
+@aws_only
+def test_a_result_just_above_the_limit_is_refused(runs, settings):
+    report = long_report(3_480_000)
+    assert 3_500_000 < compressed_size(report) < 3_600_000
+    refused(runs, settings, report)
+
+
+@aws_only
+def test_a_result_in_too_many_pieces_is_refused(runs, settings, monkeypatch):
+    monkeypatch.setattr(aws_stores, "PIECE", 20)
+    refused(runs, settings, long_report(3_000))
+
+
+def refused(runs, settings, report):
+    log = save_run(runs, report)
+    record = runs.record(RUN)
+    assert (record.status, record.log.status, record.log.error) == ("rejected_input", "rejected_input", TOO_MUCH_TEXT)
+    assert (record.document, record.findings, record.history) == ("long.docx", [], [])
+    assert log.totals.reported == 100 and record.log.totals.reported == 0
+    assert {stats.reported for stats in record.log.skills.values()} == {0}
+    assert {item["part"] for item in table_items(settings.storage)} == {"RUN", "TEXT#NAME"}
+    assert report_of(record)["error"] == TOO_MUCH_TEXT
+
+
+@aws_only
+def test_the_limit_counts_everything_that_is_sent(runs, monkeypatch):
+    sent, send = [], runs.client.transact_write_items
+
+    def watched(TransactItems):
+        sent.append(sum(map(aws_stores.size_of, TransactItems)))
+        return send(TransactItems=TransactItems)
+    monkeypatch.setattr(runs.client, "transact_write_items", watched)
+    report, statuses = long_report(3_000), []
+    for number, less in ((1, None), (2, 0), (3, 1)):
+        if less is not None:
+            monkeypatch.setattr(aws_stores, "MOST_BYTES", sent[1] - less)
+        run_id = str(uuid.UUID(int=number))
+        log = build_run_log(report, None, Settings(), 0.1, run_id=run_id, choices=CHOICES)
+        log.timestamp = STARTED
+        runs.start(run_id, report.document, CHOICES, STARTED)
+        assert runs.finish(run_id, STARTED, log, report) is True
+        statuses.append(runs.record(run_id).status)
+    assert statuses == ["final", "final", "rejected_input"]
+
+
+@aws_only
+def test_a_late_result_that_is_too_large_is_thrown_away_too(runs, monkeypatch):
+    monkeypatch.setattr(aws_stores, "MOST_BYTES", 100)
+    report = long_report(3_000)
+    log = build_run_log(report, None, Settings(), 0.1, run_id=RUN, choices=CHOICES)
+    runs.start(RUN, report.document, CHOICES, STARTED)
+    assert runs.finish(RUN, "2026-12-27T09:00:00+00:00", log, report) is False
+    assert runs.record(RUN).status == "checking"
 
 
 def test_a_late_result_is_thrown_away(runs):

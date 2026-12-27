@@ -28,7 +28,7 @@ from botocore.exceptions import ClientError
 
 from docqa.models import CheckChoices, RunLog
 from docqa.review.models import HistoryEntry, RunRecord, StoredFinding
-from docqa.review.report import in_document_order, status_after, stored_findings
+from docqa.review.report import in_document_order, refused_log, status_after, stored_findings
 from docqa.review.stores import HistoryChanged, file_name, is_run_id
 
 if TYPE_CHECKING:
@@ -36,6 +36,9 @@ if TYPE_CHECKING:
 
 TEXT_KEPT, RUN_KEPT = timedelta(hours=24), timedelta(days=30)
 PIECE = 300_000  # bytes
+# One transaction holds at most 4 MB and 100 steps. The margin is for what AWS counts and we cannot see.
+MOST_BYTES, MOST_STEPS = 3_500_000, 100
+TOO_MUCH_TEXT = "This document has too much text for this app. Split it and check each part."
 FACTS = {"id", "route", "skill", "severity", "confidence", "paragraph_index"}
 LIMITS = Config(connect_timeout=5, read_timeout=10, retries={"total_max_attempts": 3, "mode": "standard"})
 
@@ -57,9 +60,11 @@ class S3OriginalStore:
         try:
             self.client.put_object(Bucket=self.bucket, Key=file_name(run_id), Body=data, IfNoneMatch="*")
         except ClientError as error:
-            if error.response["Error"]["Code"] == "PreconditionFailed":
-                raise FileExistsError(f"Run {run_id} already has a file.") from error
-            raise
+            if error.response["Error"]["Code"] != "PreconditionFailed":
+                raise
+            # The same bytes: an earlier try did save them, and only the answer of S3 was lost.
+            if self.read(run_id) != data:
+                raise FileExistsError(f"Run {run_id} already has another file.") from error
 
     def read(self, run_id: str) -> bytes | None:
         if not is_run_id(run_id):
@@ -92,19 +97,14 @@ class DynamoRunStore:
         findings = [finding.model_dump() for finding in stored_findings(report)]
         facts = [{name: value for name, value in f.items() if name in FACTS} for f in findings]
         text = [{name: value for name, value in f.items() if name == "id" or name not in FACTS} for f in findings]
-        try:
-            self.client.transact_write_items(TransactItems=[
-                {"Update": {
-                    "TableName": self.table, "Key": self.key(run_id, "RUN"),
-                    "UpdateExpression": "SET #status = :status, #log = :log",
-                    "ConditionExpression": "#status = :checking AND check_started_at = :started",
-                    "ExpressionAttributeNames": {"#status": "status", "#log": "log"},
-                    "ExpressionAttributeValues": typed({
-                        ":status": log.status, ":log": log.model_dump_json(exclude={"document"}),
-                        ":checking": "checking", ":started": started})}},
-                *(self.new(run_id, f"{part}#{number:03}", uploaded_at, data=piece)
+        steps = [self.finished(run_id, started, log)]
+        steps += [self.new(run_id, f"{part}#{number:03}", uploaded_at, data=piece)
                   for part, values in (("FACTS", facts), ("TEXT#FINDINGS", text))
-                  for number, piece in enumerate(packed(values), start=1))])
+                  for number, piece in enumerate(packed(values), start=1)]
+        if len(steps) > MOST_STEPS or sum(map(size_of, steps)) > MOST_BYTES:
+            steps = [self.finished(run_id, started, refused_log(log, TOO_MUCH_TEXT))]
+        try:
+            self.client.transact_write_items(TransactItems=steps)
         except ClientError as error:
             if cancelled_because(error)[:1] == ["ConditionalCheckFailed"]:
                 return False
@@ -163,6 +163,17 @@ class DynamoRunStore:
     def key(self, run_id: str, part: str) -> dict:
         return typed({"run_id": run_id, "part": part})
 
+    def finished(self, run_id: str, started: str, log: RunLog) -> dict:
+        """One step of a transaction: the end of the check that began at this time, if it still counts."""
+        return {"Update": {
+            "TableName": self.table, "Key": self.key(run_id, "RUN"),
+            "UpdateExpression": "SET #status = :status, #log = :log",
+            "ConditionExpression": "#status = :checking AND check_started_at = :started",
+            "ExpressionAttributeNames": {"#status": "status", "#log": "log"},
+            "ExpressionAttributeValues": typed({
+                ":status": log.status, ":log": log.model_dump_json(exclude={"document"}),
+                ":checking": "checking", ":started": started})}}
+
     def new(self, run_id: str, part: str, since: str, **values: Any) -> dict:
         """One step of a transaction: a record that must not exist yet, and when AWS may delete it."""
         kept = TEXT_KEPT if part.startswith("TEXT#") else RUN_KEPT
@@ -197,7 +208,14 @@ def packed(rows: list[dict]) -> list[bytes]:
 
 def unpacked(parts: dict[str, dict], prefix: str) -> list[dict]:
     data = b"".join(item["data"].value for part, item in parts.items() if part.startswith(prefix))
-    return json.loads(gzip.decompress(data))
+    return json.loads(gzip.decompress(data)) if data else []  # a refused run has no findings
+
+
+def size_of(value: Any) -> int:
+    """The bytes of a step of a transaction: all names and values. AWS counts a little less."""
+    if isinstance(value, dict):
+        return sum(size_of(name) + size_of(inner) for name, inner in value.items())
+    return len(value) if isinstance(value, bytes) else len(str(value).encode())
 
 
 def cancelled_because(error: ClientError) -> list[str]:

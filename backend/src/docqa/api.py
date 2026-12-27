@@ -185,11 +185,12 @@ def check(file: UploadFile,
         path = Path(folder) / name
         path.write_bytes(data)  # an oversized file is rejected by the input-limit guardrail
         report, log = check_document_run(path, settings, client, run_id, choices)
-    write_jsonl(log, settings.storage.log_path())
     runs.finish(run_id, started, log, report)
+    record = runs.record(run_id)
+    write_jsonl(record.log, settings.storage.log_path())  # as saved: the storage can refuse a result too
 
-    result = report_for_javascript(report_of(runs.record(run_id)))
-    if report.status == "rejected_input":
+    result = report_for_javascript(report_of(record))
+    if record.status == "rejected_input":
         originals.delete(run_id)
         return JSONResponse(status_code=400, content=result)
     return result

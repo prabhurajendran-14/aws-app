@@ -514,3 +514,5 @@ What is most likely to go wrong for a user, and the test that covers it:
 - **SQLite has no column for the choices of a run that is being checked** (Task 2). Until the result is there, the column `data` holds only the choices.
 - **If a check stops with an unexpected error, its file and its run now stay** (Task 2), because `/check` saves both first. The run says "This document is still being checked." until Task 3 marks it as failed.
 - **A refused file is saved and deleted again** (Task 2). From Task 3 on, a wrong type, size or format is refused before anything is saved.
+- **`moto` does not look at the size of a transaction** (Task 2). AWS refuses more than 4 MB, and then a run would have stayed "still being checked". `finish` now adds up the size itself and refuses the document above 3.5 MB or 100 records, with a message to split it. Task 3 must show this message as `refused`.
+- **S3 can save a file while its answer is lost** (Task 2). boto3 then tries again, and S3 says that the file is already there. `save` now compares the bytes, and the same bytes are a success.

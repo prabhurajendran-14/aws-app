@@ -79,6 +79,7 @@ export const MESSAGES: { title: string; entries: Entry[] }[] = [
     { term: 'Only .docx files are accepted', text: 'Open the file in Word and save it as a Word document (.docx).' },
     { term: 'File is … MB; the limit is … MB.', text: 'Make the file smaller, for example by compressing its pictures in Word.' },
     { term: 'Document has … paragraphs; the limit is …', text: 'Split the document and check each part.' },
+    { term: 'This document has too much text for this app.', text: 'The result is too large to save. Split the document and check each part.' },
     { term: 'This is not a valid .docx file.', text: 'The file has the right ending but is something else. Save it again from Word.' },
     { term: 'The .docx file could not be read.', text: 'The file may be damaged. Open it in Word, save it under a new name and try again.' },
     { term: 'Checking your document… Keep this page open.', text: 'The check is running. If you close the page, you lose the link to the document.' },
