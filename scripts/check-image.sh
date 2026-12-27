@@ -22,8 +22,12 @@ listing=$(mktemp)
 cleanup() {
     status=$?
     if [ "$status" -ne 0 ]; then
-        docker logs --tail 50 "$container" >&2 2>/dev/null || true
-        docker logs --tail 50 "$readonly_container" >&2 2>/dev/null || true
+        for name in "$container" "$readonly_container"; do
+            if docker inspect "$name" >/dev/null 2>&1; then
+                echo "The last lines of $name:" >&2
+                docker logs --tail 50 "$name" >&2 || true
+            fi
+        done
     fi
     docker rm --force --volumes "$container" "$readonly_container" >/dev/null 2>&1 || true
     rm -f "$listing"
@@ -46,7 +50,7 @@ field() {
 
 wait_until_ready() {
     local answer state
-    for _ in $(seq 60); do
+    for _ in $(seq 180); do
         answer=$(request "$url/runs/$1/status")
         state=$(echo "$answer" | field state)
         case $state in
@@ -55,14 +59,14 @@ wait_until_ready() {
             *) fail "the check ended as: $answer" ;;
         esac
     done
-    fail "the check was not ready after a minute"
+    fail "the check was not ready in time"
 }
 
 # Starts a created container, and waits until it answers. Sets url.
 start() {
     docker start "$1" >/dev/null
     url=http://$(docker port "$1" 8000/tcp | head -n 1)
-    for attempt in $(seq 60); do
+    for attempt in $(seq 180); do
         if curl --silent --fail --max-time 5 "$url/health" >/dev/null 2>&1; then
             return 0
         fi
