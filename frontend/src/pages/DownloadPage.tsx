@@ -1,21 +1,18 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { correctedUrl, decide, getResult, getReview, type ApiError } from '../api/client'
+import { correctedUrl, decide, getResult, type ApiError } from '../api/client'
 import { MarkedText, type MarkLook } from '../components/MarkedText'
 import { Message } from '../components/Message'
 import { NameForm } from '../components/NameForm'
 import { Opening } from '../components/Opening'
 import { Paper } from '../components/Paper'
 import { Button } from '../components/ui/button'
-import { reviewAddress, UPLOAD_ADDRESS } from '../lib/address'
+import { reportAddress, reviewAddress, UPLOAD_ADDRESS } from '../lib/address'
 import { isFontFix } from '../lib/findings'
+import { changesIn, plural, RESULTS, summary } from '../lib/result'
 import { rememberReviewer, reviewerName } from '../lib/reviewer'
-import type { CheckState, Mark, ParagraphBlock, Problem, Result, Review, ReviewFinding, SafetyCheck } from '../types/api'
+import { useResult, type Opened } from '../lib/useResult'
+import type { CheckState, Mark, ParagraphBlock, Problem, Result, ReviewFinding, SafetyCheck } from '../types/api'
 
-const LOOKS = {
-  ready: { title: 'Ready', band: 'bg-done' },
-  draft: { title: 'Draft', band: 'bg-draft' },
-  blocked: { title: 'Blocked', band: 'bg-flag' },
-}
 const STATUS = {
   passed: { name: 'Passed', colour: '' },
   failed: { name: 'Failed', colour: 'text-flag' },
@@ -28,8 +25,6 @@ const SAFETY = {
 }
 const MOST_PROBLEMS = 5 // one mistake can damage every paragraph
 
-const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`
-
 function safetyText({ check, status }: SafetyCheck, fixes: number, typed: number): string {
   if (status === 'failed') return SAFETY[check].failed
   if (status === 'not_run') return 'It runs when nothing else is wrong.'
@@ -39,17 +34,6 @@ function safetyText({ check, status }: SafetyCheck, fixes: number, typed: number
   }
   if (typed) return `Only the ${plural(typed, 'change')} you typed ${typed === 1 ? 'is' : 'are'} different.`
   return 'The text says exactly what your original says.'
-}
-
-/** The sentence under the title. */
-function summary(result: Result, fixes: number, typed: number): string {
-  if (result.result === 'blocked') return 'A safety check failed, so you cannot download this copy yet.'
-  const parts = [fixes && plural(fixes, 'fix', 'fixes'), typed && `your ${plural(typed, 'text change')}`].filter(Boolean)
-  const made = parts.length ? `We made ${parts.join(' and ')}.` : 'We changed nothing in this document.'
-  if (result.result === 'ready') return parts.length ? `${made} Nothing else in the text has changed.` : made
-  const open = result.undecided.length
-  const why = open ? `${plural(open, 'item still needs', 'items still need')} a decision` : 'Some checks did not run'
-  return `${made} ${why}, so this is not the final version.`
 }
 
 function hint(result: Result): string {
@@ -132,23 +116,12 @@ function WhatWentWrong({ problems, marks, canUndo, saving, onUndo }: WrongProps)
 }
 
 export function DownloadPage({ runId }: { runId: string }) {
-  const [opened, setOpened] = useState<{ review: Review; result: Result }>()
-  const [problem, setProblem] = useState('')
-
-  useEffect(() => {
-    let left = false
-    Promise.all([getReview(runId), getResult(runId)]).then(
-      ([review, result]) => { if (!left) setOpened({ review, result }) },
-      (error: ApiError) => { if (!left) setProblem(error.message) },
-    )
-    return () => { left = true }
-  }, [runId])
-
+  const { opened, problem } = useResult(runId)
   if (opened) return <OpenResult first={opened} />
   return <Opening page="Download" waiting="Making the new copy and checking it…" problem={problem} />
 }
 
-function OpenResult({ first }: { first: { review: Review; result: Result } }) {
+function OpenResult({ first }: { first: Opened }) {
   const [{ review, result }, setShown] = useState(first)
   const [reviewer, setReviewer] = useState(reviewerName)
   const [saving, setSaving] = useState(false)
@@ -158,14 +131,12 @@ function OpenResult({ first }: { first: { review: Review; result: Result } }) {
 
   const byId = new Map(review.findings.map((finding) => [finding.id, finding]))
   const listed = (ids: number[]) => ids.flatMap((id) => byId.get(id) ?? [])
-  const count = (action: string) => review.findings.filter((finding) => finding.decision?.action === action).length
   const names = Object.fromEntries(review.checks.map((check) => [check.skill, check.name]))
-  const fixes = count('accept')
-  const typed = count('replace')
+  const { fixes, typed } = changesIn(review)
   const undecided = listed(result.undecided)
   const forWord = listed(result.correct_in_word)
   const blocked = result.result === 'blocked'
-  const { title: name, band } = LOOKS[result.result]
+  const { name, band } = RESULTS[result.result]
   const canUndo = (id: number) => byId.get(id)?.actions.includes('undo') ?? false
   const needsName = !reviewer && result.problems.some(({ finding_id: id }) => id !== null && canUndo(id))
 
@@ -220,16 +191,19 @@ function OpenResult({ first }: { first: { review: Review; result: Result } }) {
             <h1 ref={title} tabIndex={-1} aria-describedby="summary" className="text-[44px]/[1.05] font-semibold tracking-tight outline-none">
               {name}
             </h1>
-            <p id="summary" className="max-w-[36em] text-lg">{summary(result, fixes, typed)}</p>
+            <p id="summary" className="max-w-[36em] text-lg">{summary(result, { fixes, typed })}</p>
             <p className="text-[15px] wrap-anywhere">{review.document}</p>
           </div>
-          {!blocked && (
-            <Button asChild variant="light" size="lg">
-              <a href={correctedUrl(review.run_id)} download>
-                {result.result === 'draft' ? 'Download draft' : 'Download Word file'}
-              </a>
-            </Button>
-          )}
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5">
+            <a href={reportAddress(review.run_id)} className={link}>Change report</a>
+            {!blocked && (
+              <Button asChild variant="light" size="lg">
+                <a href={correctedUrl(review.run_id)} download>
+                  {result.result === 'draft' ? 'Download draft' : 'Download Word file'}
+                </a>
+              </Button>
+            )}
+          </div>
         </div>
       </header>
 

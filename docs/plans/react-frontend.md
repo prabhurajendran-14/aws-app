@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task, in one session without subagents. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 Spec: [../specs/smart-checklist.md](../specs/smart-checklist.md), sections 1, 5, 6, 9 and 10. Screens: [../design/screens/](../design/screens/README.md).
-Status: Tasks 1 to 4 are approved, 27 December 2026. The last round of polish is below.
+Status: Tasks 1 to 4 are approved, 27 December 2026. The last round of polish is built and waits for the owner.
 
 **Goal:** a person can upload a Word document, review every finding and download the corrected copy, in a React page.
 
@@ -102,7 +102,7 @@ Checked against all six screens.
 
 ## Decisions
 
-- **Page addresses** are `#/`, `#/review/<run id>` and `#/download/<run id>`. A refresh or a bookmark works, which undo needs. No library is needed, and nothing can clash with the API's own `/runs/...` addresses.
+- **Page addresses** are `#/`, `#/review/<run id>`, `#/download/<run id>` and `#/report/<run id>`. A refresh or a bookmark works, which undo needs. No library is needed, and nothing can clash with the API's own `/runs/...` addresses.
 - **Waiting for a check.** Pages call `checkDocument()` and get a run ID when the check is finished. On AWS only the inside of that function changes, to start the check and ask until it is ready.
 - **Reviewer's name.** Asked on the Upload page, remembered in that browser and shown on the Review page.
 - **Highlights.** The paragraph is cut wherever a finding starts or ends. Each piece takes the look of the shortest finding covering it.
@@ -121,7 +121,7 @@ Checked against all six screens.
 | `src/api/client.ts` | **Every** API call, time limits and error messages |
 | `src/types/api.ts` | The shapes the API sends, copied from `review/models.py` |
 | `src/lib/` | Page addresses, the reviewer's name, highlighted pieces |
-| `src/pages/` | `UploadPage`, `ReviewPage`, `DownloadPage` |
+| `src/pages/` | `UploadPage`, `ReviewPage`, `DownloadPage`, `ReportPage` |
 | `src/components/` | `Paper` (the document), `ExamplePage` (the example beside the upload form), `VisibleSpaces`, `Message`, and the parts of the Review page |
 | `src/components/ui/` | The shadcn/ui parts, only those in use |
 
@@ -246,6 +246,7 @@ Asked for by the owner on 27 December 2026, as three commits.
 
 - [x] **1. Real text colours.** Each piece from the API also has `colour` (six hex digits or null), `bold` and `italic`, from `review/text_look.py`. Formatting by hand comes first, then the styles, then the defaults. As in Word, bold in both the character style and the paragraph style switches it off. Theme colours are worked out, with their lighter and darker forms. The page draws only six hex digits, and only with a contrast of at least 3 to 1 against white, so ordinary red stays red and yellow does not. No check uses any of this.
 - [x] **2. Easier reviewing.** The Review page also has "Check another document". After Accept, Reject, Correct in Word or Not a problem it moves to the next undecided item, in the order of the document and then from the start. `LastDecision` says what was saved, with its Undo. After the last decision the item stays. A typed replacement stays too, so that the new text can be read. If the user picks another item while a decision is being saved, the page stays there. Progress bar, teal, blue "Accept all fixes" and our own tab icon.
+- [x] **3. Change report.** `ReportPage` uses the review and the result, which already have the decisions from the saved history, each with its person and time. The API only gained `Review.checked_at`. Times are shown in the time zone of the computer that makes the report, and the report names it. On paper the head of a table is repeated on every page and no row is cut in two. On a phone each row becomes a block.
 
 ---
 
@@ -253,7 +254,7 @@ Asked for by the owner on 27 December 2026, as three commits.
 
 - The access code, deletion, "Try a sample document" and asking "is it ready?". They come with the AWS work or later.
 - The Docker image, and running these tests on pull requests.
-- Showing the history. The API has it, but it is not on the screens.
+- Showing the whole history, with undone decisions. The API has it. The change report shows the decisions that count now.
 - Removing Streamlit.
 
 **The app must not go online after this plan.** There is no access code, and uploaded files are never deleted.
@@ -266,6 +267,8 @@ Asked for by the owner on 27 December 2026, as three commits.
 
 - **"Accept all" with 1,200 fixes** (400 paragraphs, each with a wrong font and two wrong spaces) takes about 2.5 to 3 seconds in the browser: 2 or more on the server, which tries every fix alone and then together, and 0.1 to 0.4 on the page. On a busy computer it took up to 8.
 - Drawing the real fonts did not make that slower: 2.1 to 2.3 seconds, against 2.1 to 2.6 just before. The server needs up to 0.2 seconds more, which is less than the difference between two runs.
+- After the last round, on a quiet computer: accept all 1.4 to 2.0 seconds, accept one 0.9, opening the Download page or the change report 1.6 to 2.4.
+- **A highlight passed its look on.** Bold, italic and colour of its first words spread over the rest of the highlight. It now has only the font and the size, which it needs for its height.
 - `uvicorn --reload` reads every Python file under `backend/` again and again, `.venv` included, and used half a processor core. With `--reload-dir src` it used under 1%.
 - The last safety check compares findings by their wording. Documents checked earlier have "11.0 pt", so the comparison accepts both forms. Without that, their downloads would have been blocked.
 - Vite allows one development server for each project. To check a change while the owner's is running, serve the built page from a temporary FastAPI on another port.

@@ -1,6 +1,7 @@
 """Reviewing through the API: real HTTP requests, a fake LLM and temporary storage."""
 import io
 import logging
+from datetime import datetime
 from urllib.parse import unquote
 
 import pytest
@@ -152,6 +153,12 @@ def test_position_of_a_problem_works_in_javascript(api, monkeypatch):
     [problem] = api.http.get(f"{api.run}/result").json()["problems"]
     assert javascript_slice(problem["original_text"], problem["start"], problem["end"]) == " "
     assert (problem["start"], problem["end"]) == (14, 15)
+
+
+def test_review_says_when_the_document_was_checked(api):
+    checked_at = api.start(paragraph(run("Text")))["checked_at"]
+    assert checked_at == api.http.get("/runs").json()[0]["timestamp"]
+    assert datetime.fromisoformat(checked_at).tzinfo is not None  # or the browser would guess the time zone
 
 
 # --- Errors ---------------------------------------------------------------------------------

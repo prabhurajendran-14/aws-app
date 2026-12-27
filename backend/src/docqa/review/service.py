@@ -177,7 +177,7 @@ class OpenReview:
     def review(self) -> Review:
         findings = [self.describe(finding) for finding in self.run.findings]
         return Review(
-            run_id=self.run.run_id, document=self.run.document,
+            run_id=self.run.run_id, checked_at=self.run.timestamp, document=self.run.document,
             document_type=self.run.choices.document_type, font=self.run.choices.font,
             checks=check_states(findings, self.run.failed_skills), findings=findings,
             blocks=with_fonts(self.blocks, self.paragraphs, self.looks, self.accepted_fonts),

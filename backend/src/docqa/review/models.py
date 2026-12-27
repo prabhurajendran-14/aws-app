@@ -53,6 +53,7 @@ class CheckedRun(BaseModel):
     """A checked document, as far as a review needs it."""
 
     run_id: str
+    timestamp: str  # when it was checked: ISO 8601, UTC
     document: str
     status: str
     choices: CheckChoices | None
@@ -173,6 +174,7 @@ class CheckState(BaseModel):
 
 class Review(BaseModel):
     run_id: str
+    checked_at: str  # ISO 8601, UTC
     document: str
     document_type: DocumentType
     font: FontChoice

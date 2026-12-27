@@ -87,6 +87,7 @@ export type CheckState = {
 
 export type Review = {
   run_id: string
+  checked_at: string // ISO 8601, with its time zone
   document: string
   document_type: DocumentType
   font: FontChoice

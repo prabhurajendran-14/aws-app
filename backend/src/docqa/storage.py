@@ -187,6 +187,7 @@ def run_report(conn: sqlite3.Connection, run_id: str) -> dict | None:
               or (f["route"] == "queued" and f["accepted"] == 1)]
     return {
         "run_id": run_id,
+        "timestamp": run["timestamp"],
         "document": run["document"],
         "status": run["status"],
         "partial": bool(run["partial"]),

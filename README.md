@@ -21,7 +21,7 @@ Those checks were built and evaluated in the original project. This repository a
 | Font and size as a fix | Done, in the API and the web page |
 | GitHub to AWS sign-in (OIDC) | Done, tested |
 | Architecture | Approved: ECS Fargate. Not built yet |
-| React web page: upload, review and download | In `frontend/`, runs locally. Without access code, deletion or sample document |
+| React web page: upload, review, download and change report | In `frontend/`, runs locally. Without access code, deletion or sample document |
 | Docker images | Not started |
 | Terraform | Not started |
 | Pull request and deploy pipelines | Not started |

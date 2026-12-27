@@ -1,7 +1,7 @@
 # Smart checklist with approved fixes
 
 Status: Approved
-Approved by and date: project owner, 26 December 2026. The owner extended sections 3 and 4 the same day, then approved the review screen, typed replacements, a stricter "Same words" check and the two answers for a flag (sections 2 and 5 to 10). On 27 December 2026 the owner asked for the real look of the text and for moving on after a decision (section 10).
+Approved by and date: project owner, 26 December 2026. The owner extended sections 3 and 4 the same day, then approved the review screen, typed replacements, a stricter "Same words" check and the two answers for a flag (sections 2 and 5 to 10). On 27 December 2026 the owner asked for the real look of the text and for moving on after a decision (section 10), and for a change report (section 11).
 
 ## The problem
 
@@ -178,6 +178,14 @@ A flag is decided when a person marks it "correct in Word" or "not a problem", o
 - The screen shows how many items are decided, in words and as a bar.
 - The text is drawn with its real font, size, colour, bold and italic, as it stands after the accepted fixes. This is for reading only: no check, fix or safety check uses the colour, bold or italic.
 - A text colour that is too pale to read on white is drawn in the normal text colour. The document's own underlines are not drawn, because an underline means "fixed" here.
+
+### 11. Give a change report
+
+- A page opened from the Download page. It can be printed or saved as a PDF through the browser's print window.
+- It starts with the document name, the document type, the font, when it was checked, the result, and the number of fixes and typed changes.
+- Then every decision that counts now, in the order of the document: check, before, after, action, person and time. Undone decisions are left out.
+- Then what is still open, and what was not checked.
+- The app does not save the report. It is made from the saved history each time, so it is gone once the document is deleted.
 
 ## What it won't do
 

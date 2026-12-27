@@ -9,11 +9,10 @@ import { Paper } from '../components/Paper'
 import { SelectedItem } from '../components/SelectedItem'
 import { Button } from '../components/ui/button'
 import { downloadAddress, UPLOAD_ADDRESS } from '../lib/address'
+import { DOCUMENT_TYPES, FONTS } from '../lib/choices'
+import { inOrder } from '../lib/findings'
 import { rememberReviewer, reviewerName } from '../lib/reviewer'
 import type { Action, Report, Review, ReviewFinding } from '../types/api'
-
-const TYPES = { us: 'US document', european: 'European, financial or marketing document' }
-const FONTS = { arial_10: 'Arial 10', times_new_roman_12: 'Times New Roman 12', calibri_11: 'Calibri 11' }
 
 export function ReviewPage({ runId }: { runId: string }) {
   const [opened, setOpened] = useState<{ review: Review; report: Report }>()
@@ -30,12 +29,6 @@ export function ReviewPage({ runId }: { runId: string }) {
 
   if (opened) return <OpenReview first={opened.review} report={opened.report} />
   return <Opening page="Review" waiting="Opening your document…" problem={problem} />
-}
-
-/** The findings in the order of the document. Of two that start together, the longer one first. */
-function inOrder(findings: ReviewFinding[]): ReviewFinding[] {
-  return [...findings].sort((a, b) => a.paragraph_index - b.paragraph_index
-    || a.highlight_start - b.highlight_start || b.highlight_end - a.highlight_end || a.id - b.id)
 }
 
 /** After these the next open item is shown. A typed replacement stays, so that the new text can be read. */
@@ -148,7 +141,7 @@ function OpenReview({ first, report }: { first: Review; report: Report }) {
           <h1 ref={pageTitle} tabIndex={-1} className="text-2xl/tight font-semibold wrap-anywhere outline-none">
             {review.document}
           </h1>
-          <p className="text-[15px]">{TYPES[review.document_type]}, {FONTS[review.font]}</p>
+          <p className="text-[15px]">{DOCUMENT_TYPES[review.document_type]}, {FONTS[review.font]}</p>
         </div>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5">
           <div className="flex flex-col gap-1">

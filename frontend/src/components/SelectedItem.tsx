@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from 'react'
-import { decisionText } from '../lib/findings'
+import { decisionText, fewWords } from '../lib/findings'
 import { fontName, fontStyle } from '../lib/fonts'
 import type { Action, CheckState, FontLook, ReviewFinding } from '../types/api'
 import { ChangeText } from './ChangeText'
@@ -24,17 +24,14 @@ function Version({ name, text }: { name: string; text: string }) {
   )
 }
 
-const FEW = 5
-
 /** A few words of the text in the font, with its name and size. */
 function Sample({ name, words, look }: { name: string; words: string; look: FontLook }) {
-  const all = words.split(' ')
   return (
     <div className="flex gap-3">
       <dt className="w-13 flex-none text-[15px]/7 font-semibold">{name}</dt>
       <dd className="min-w-0 wrap-anywhere">
         <span className="block leading-7" style={fontStyle(look)}>
-          {all.slice(0, FEW).join(' ')}{all.length > FEW && '…'}
+          {fewWords(words)}
         </span>
         <span className="text-sm text-ink-soft">{fontName(look)}</span>
       </dd>

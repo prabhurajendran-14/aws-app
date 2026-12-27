@@ -44,7 +44,7 @@ beforeEach(() => {
 test('a ready document can be downloaded', async () => {
   await open(DONE, READY)
   const title = screen.getByRole('heading', { level: 1, name: 'Ready' })
-  expect(document.activeElement).toBe(title)
+  await waitFor(() => expect(document.activeElement).toBe(title))
   expect(screen.getByText('We made 2 fixes and your 1 text change. Nothing else in the text has changed.')).toBeTruthy()
   const link = screen.getByRole('link', { name: 'Download Word file' })
   expect(link.getAttribute('href')).toBe('/runs/run-1/corrected')

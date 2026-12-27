@@ -33,6 +33,13 @@
   --color-divider: #d5d9e2;
 }
 
+/* A phone, but not a sheet of paper, which is about as narrow. */
+@custom-variant phone (@media screen and (max-width: 767px));
+
+@page {
+  margin: 15mm;
+}
+
 @layer base {
   body {
     @apply bg-white font-sans text-ink;
