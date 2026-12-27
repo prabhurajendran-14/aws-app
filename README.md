@@ -27,7 +27,7 @@ Those checks were built and evaluated in the original project. This repository a
 | Deleting documents after 24 hours, or at once with Delete now | Done, for both kinds of storage. Not tried on AWS yet |
 | One shared access code | Done, in the API and the web page. Off on a laptop unless it is set. Not tried on AWS yet |
 | React web page: upload, review, download, change report, Help and a guided tour | In `frontend/`, runs locally |
-| Docker images | Not started |
+| Docker images | One image for the page and the API. It runs on a laptop. Not tried on AWS yet |
 | Terraform | Not started |
 | Pull request and deploy pipelines | Not started |
 
@@ -74,8 +74,33 @@ You need Python 3.11 or newer, [uv](https://docs.astral.sh/uv/) and, for the web
 cd backend
 uv venv
 source .venv/bin/activate
-uv pip install -r requirements.txt -e .
+uv pip install -r requirements-dev.txt -e .
 ```
+
+`requirements.txt` is what the app needs to run. `requirements-dev.txt` includes it and adds the test tools.
+
+### Run it as a Docker image
+
+You need [Docker](https://docs.docker.com/get-started/get-docker/). No AWS account and no API key is needed. Run this from the repository's root folder, the one above `backend/`:
+
+```bash
+docker build --build-arg VERSION=$(git rev-parse HEAD) -t docqa .
+docker run --rm -p 127.0.0.1:8000:8000 -v docqa-data:/data docqa
+```
+
+Open <http://127.0.0.1:8000>. Stop it with Ctrl+C.
+
+- The image keeps its database, documents and log in `/data`. `-v docqa-data:/data` keeps them in a Docker volume, so they are still there next time. Leave it out, and they are gone when the container is removed. `docker volume rm docqa-data` deletes them.
+- The code in the image cannot be changed by the app, and the app does not run as root.
+- To use the AI checks, set `ANTHROPIC_API_KEY` in your terminal and add `-e ANTHROPIC_API_KEY` to `docker run`. Each check then costs money. The image never holds a key, and `backend/.env` is not copied into it.
+
+To check an image (it needs no keys and costs nothing):
+
+```bash
+scripts/check-image.sh docqa
+```
+
+It starts the image, runs the tour, checks a made-up document, and looks for a root user and for files that do not belong there.
 
 ### Run the tests
 
