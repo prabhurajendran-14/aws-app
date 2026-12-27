@@ -75,6 +75,13 @@ def test_long_documents_names_the_real_limits():
     assert f"only up to {settings.llm.longest_document}." in limit.text
 
 
+def test_the_limits_online_are_the_real_ones():
+    limits = load_settings().limits
+    [limit] = [limit for limit in KNOWN_LIMITS if limit.title == "Online, only some documents a day"]
+    assert f"at most {limits.max_checks_at_once} documents are checked at once" in limit.text
+    assert f"and {limits.max_checks_per_day} a day" in limit.text
+
+
 def test_help_through_the_api():
     app.dependency_overrides[get_settings] = lambda: Settings(limits=Limits(max_file_mb=7, max_paragraphs=300))
     try:

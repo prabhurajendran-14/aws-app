@@ -188,6 +188,12 @@ KNOWN_LIMITS = [
              "Press Check again. You do not have to upload the document again.",
     ),
     KnownLimit(
+        title="Online, only some documents a day",
+        text="When the app runs online, at most 2 documents are checked at once and 50 a day, for "
+             "everyone together. The page says when you can try again, and a refused upload is not "
+             "saved. Check again counts too. The tour does not.",
+    ),
+    KnownLimit(
         title="The sample's AI results are saved ones",
         text="The tour's sample document shows AI results from an earlier check. The rest of it is checked"
              " for real, and your own documents always get a new check.",

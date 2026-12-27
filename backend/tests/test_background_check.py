@@ -173,9 +173,11 @@ def test_nothing_is_raised_when_the_storage_is_down_too(api, never_run, broken, 
     ("notes.txt", b"hello", "Only .docx files are accepted, not '.txt'."),
     ("notes.docx", b"hello", "This is not a valid .docx file."),
     ("large.docx", b"x" * (1024 * 1024 + 1), "File is 1.0 MB; the limit is 1 MB."),
+    ("unpacked.docx", docx_with(paragraph(run("x" * 2_000_000))),
+     "This file unpacks to more than 1 MB, which is the limit."),
 ])
 def test_a_wrong_file_is_refused_at_once(api, storage_settings, never_run, name, data, message):
-    api.settings.limits.max_file_mb = 1
+    api.settings.limits.max_file_mb = api.settings.limits.max_unpacked_mb = 1
     says(api.upload(data, name=name), 400, message)
     assert (saved_runs(storage_settings), saved_files(storage_settings), never_run) == (set(), {}, [])
 

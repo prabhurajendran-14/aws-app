@@ -134,6 +134,13 @@ If the server stops during a check, the page says so after at most 10 minutes. P
 - **Why:** the check runs in the background of the same server, without a queue, which is the simplest way for one container ([Option 2](architecture/02-ecs-fargate.md)). A normal stop waits for a running check. After a crash nobody can report the loss, so a check without a result counts as lost ten minutes after it started (both tested). AI requests that were already made are paid for again.
 - **Next:** † a queue that gives a lost check to another worker, if checks are lost often.
 
+### Online, only some documents a day
+
+When the app runs online, at most 2 documents are checked at once and 50 a day, for everyone together. The page says when you can try again, and a refused upload is not saved. Check again counts too. The tour does not.
+
+- **Why:** the container is small, and each check costs money for the AI. Both numbers are the owner's choice and are in `config.yaml`. A day begins at midnight UTC. The checks at once are counted in memory, so during a release, when two versions run for a short time, there can be twice as many. The checks of the day are counted in the table, so a restart changes nothing. A check that fails has still used up one.
+- **Next:** † change the numbers after the demo has shown what is needed.
+
 ### The sample's AI results are saved ones
 
 The tour's sample document shows AI results from an earlier check. The rest of it is checked for real, and your own documents always get a new check.
@@ -145,7 +152,8 @@ The tour's sample document shows AI results from an earlier check. The rest of i
 
 | Limit | Why | Next |
 |---|---|---|
-| **Do not put it online yet.** The hosting and some of its safeguards are not built | They belong to the next step, the hosting plan | The list at the end of [the plan](plans/aws-storage.md#what-differs-from-the-approved-architecture) |
+| **Do not put it online yet.** The hosting is not built, and nothing was tried on AWS | It is the next step | [The hosting plan](plans/aws-hosting.md) |
+| The check at the start does not notice a role that may not write to the table or the bucket | It only looks for a record and a file that do not exist, so that it changes nothing | † The first upload on AWS shows it |
 | One visitor cannot be signed out alone. A new access code signs everyone out | The cookie is only signed, not kept on the server ([0010](decisions/0010-access-code-and-cookie.md)) | † Real accounts, if they are ever needed |
 | Wrong access codes are counted in memory, so a restart forgets them, and two containers would count apart | One container runs at a time ([0010](decisions/0010-access-code-and-cookie.md)) | † Count them in the table, if there are ever more containers |
 | That a visitor cannot send a false `CloudFront-Viewer-Address` was not tested | AWS's documentation does not say it in so many words | Test it on AWS before anyone gets the address |
@@ -155,11 +163,13 @@ The tour's sample document shows AI results from an earlier check. The rest of i
 | `check_one.py` asks for no choices, so it leaves those two checks out | It came with the original project | † Let it take the two choices |
 | A fix to a check may be needed in two repositories | The original stays as it was shown ([0002](decisions/0002-separate-repository-for-aws.md)) | † Stop maintaining the original |
 | The database and files are on the local disk | † Simple, and enough for one computer | DynamoDB and S3. A container's disk is erased with it |
-| No limit on how many checks run at once | † One person uses it today | † Set one with the hosting work |
+| A laptop has no limit on how many checks run at once or per day | † One person uses it there | † Nothing planned |
+| A file made on purpose can still use too much memory. With 48 MB of very many tiny pieces of text, reading it took more than 1 GB, and it was not done after six minutes (tried on a busy laptop). The same size with ordinary text took about 220 MB | The unpacked size is limited to 50 MB, and the count of paragraphs does not see tiny pieces inside them. Online, only people with the access code can upload | † Lower `max_unpacked_mb`, or count the pieces before the file is read |
 | The paragraph limit is applied after the file is read, so a small file with very many paragraphs keeps the server busy | † The limit was added to the finished reader | Count the paragraphs first |
 | Headings and the file name are sent to the AI without the protection that paragraphs have, so they could hold false instructions. The effect was not tested | Found in the audit, not fixed yet | Protect them in the same way |
 | For an unexpected error the server logs only its type, its place in the code and the address, not its words | The words of an error can quote the document | † Nothing planned |
-| `/health` answers "ok" without an AI key, and only a second field shows it | † The app works without a key, with fewer checks | † Watch that field when hosting |
+| On a laptop, `/health` answers "ok" without an AI key, and only a second field shows it | † The app works without a key, with fewer checks. Online it does not start without one | † Nothing planned |
+| `/health` stays "ok" when S3, DynamoDB or the AI does not answer | A short failure elsewhere must not restart a healthy container | † Nothing planned |
 | The server's log does not show which page someone opened | The page address comes after the `#` ([0007](decisions/0007-page-addresses-after-the-hash.md)) | † Nothing planned |
 | The page does not show undone decisions. The API has the full history | The report shows what counts now | † A history page, if someone asks |
 | Pull requests cannot sign in to AWS | The role accepts only the `development` environment ([0001](decisions/0001-sign-in-to-aws-with-oidc.md)) | A second role that can only read |

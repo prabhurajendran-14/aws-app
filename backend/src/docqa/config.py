@@ -1,4 +1,5 @@
-"""Load settings from config.yaml, and the API key and the access code from the environment or .env.
+"""Load settings from config.yaml, the API key and the access code from the environment or .env, and the version
+from the environment.
 
 Keeping numbers like the model name and limits in a config file means you can
 change them without editing code, and every run can log exactly what it used.
@@ -12,7 +13,7 @@ from typing import Literal
 
 import yaml
 from dotenv import dotenv_values, load_dotenv
-from pydantic import BaseModel, SecretStr, model_validator
+from pydantic import BaseModel, Field, SecretStr, model_validator
 
 from docqa.models import HouseStyle
 
@@ -43,7 +44,11 @@ class LLMSettings(BaseModel):
 
 class Limits(BaseModel):
     max_file_mb: float = 10
+    max_unpacked_mb: float = 50  # a .docx is a zip file
     max_paragraphs: int = 2000
+    # Online only, for everyone together (check_limits.py).
+    max_checks_at_once: int = Field(default=2, ge=1)
+    max_checks_per_day: int = Field(default=50, ge=1)
 
 
 class Routing(BaseModel):
@@ -107,6 +112,7 @@ class Settings(BaseModel):
     storage: Storage = Storage()
     tracing: Tracing = Tracing()
     access_code: SecretStr | None = None  # only from DOCQA_ACCESS_CODE, because config.yaml is public
+    version: str | None = None  # the Git commit of the image, from DOCQA_VERSION. None on a laptop
     prompt_versions: dict[str, str] = {
         "defined_terms": "v3",
         "cross_references": "v3",
@@ -125,6 +131,7 @@ def load_settings(path: Path | None = None) -> Settings:
     settings.storage = Storage.model_validate(settings.storage.model_dump() | from_environment)
     code = os.environ.get("DOCQA_ACCESS_CODE", dotenv_values(REPO_ROOT / ".env").get("DOCQA_ACCESS_CODE"))
     settings.access_code = SecretStr(code.strip()) if code and code.strip() else None
+    settings.version = os.environ.get("DOCQA_VERSION") or None
     return settings
 
 

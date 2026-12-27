@@ -65,6 +65,10 @@ class RunStore(Protocol):
         """Raises HistoryChanged, with nothing saved, if the number is already taken, and DocumentDeleted if the
         run is marked as deleted."""
 
+    def count_check(self, now: datetime, most: int) -> bool:
+        """Adds one to the checks of this day (UTC), all in one step. False, with nothing added, if there are
+        already so many. Only online: a laptop has no limit and does not count."""
+
     # Deleting a document, in this order. review/deletion.py is the only caller. Every step can be repeated.
 
     def mark_deleted(self, run_id: str, now: datetime) -> None:
@@ -102,6 +106,14 @@ def open_runs(settings: Settings) -> Iterator[RunStore]:
         yield SqliteRunStore(conn)
     finally:
         conn.close()
+
+
+def storage_problems(settings: Settings) -> list[str]:
+    """What of the storage cannot be used, in words that are safe to log. A laptop makes its own when it needs it."""
+    if settings.storage.kind == "aws":
+        from docqa.review import aws_stores
+        return aws_stores.storage_problems(settings.storage.bucket, settings.storage.table)
+    return []
 
 
 def is_run_id(run_id: str) -> bool:
@@ -158,6 +170,9 @@ class SqliteRunStore:
 
     def record(self, run_id: str) -> RunRecord | None:
         return storage.get_record(self.conn, run_id)
+
+    def count_check(self, now: datetime, most: int) -> bool:
+        return True
 
     def mark_deleted(self, run_id: str, now: datetime) -> None:
         storage.mark_deleted(self.conn, run_id, now)

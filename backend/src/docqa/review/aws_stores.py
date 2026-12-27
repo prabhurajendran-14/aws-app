@@ -15,6 +15,8 @@ The app deletes the text itself (review/deletion.py). expires_at is for AWS's ow
 One more partition, TO-DELETE, has a record for each run that still has text: part is the run ID, and due the time to
 delete it. It never expires, because AWS would then forget a file that could not be deleted.
 
+The partition CHECKS-PER-DAY has a record for each day: part is the date in UTC, and checks how many have begun.
+
 Findings are compressed and cut into pieces, because one record holds at most 400 KB.
 """
 from __future__ import annotations
@@ -22,7 +24,9 @@ from __future__ import annotations
 import gzip
 import json
 import logging
-from datetime import datetime
+import uuid
+from collections.abc import Callable
+from datetime import UTC, datetime
 from functools import lru_cache
 from time import sleep
 from typing import TYPE_CHECKING, Any
@@ -30,7 +34,7 @@ from typing import TYPE_CHECKING, Any
 import boto3
 from boto3.dynamodb.types import TypeDeserializer, TypeSerializer
 from botocore.config import Config
-from botocore.exceptions import ClientError
+from botocore.exceptions import BotoCoreError, ClientError
 
 from docqa.models import CheckChoices, RunLog
 from docqa.review.models import HistoryEntry, RunRecord, StoredFinding
@@ -41,7 +45,7 @@ from docqa.review.stores import HistoryChanged, file_name, is_run_id
 if TYPE_CHECKING:
     from docqa.workflow import Report
 
-TO_DELETE = "TO-DELETE"
+TO_DELETE, CHECKS_PER_DAY = "TO-DELETE", "CHECKS-PER-DAY"
 MARK_TRIES = 5  # when something else changes the run at the same moment
 PIECE = 300_000  # bytes
 # One transaction holds at most 4 MB and 100 steps. The margin is for what AWS counts and we cannot see.
@@ -57,6 +61,27 @@ def aws_client(service: str) -> Any:
     # At level DEBUG, botocore logs whole requests and answers, so also document text.
     logging.getLogger("botocore").setLevel(logging.INFO)
     return boto3.Session().client(service, config=LIMITS)
+
+
+def storage_problems(bucket: str, table: str) -> list[str]:
+    """Looks for a file and a record that do not exist, which changes nothing. This finds a wrong name, wrong keys,
+    no network and a role that may not read. It does not find a role that may not write."""
+    nobody = str(uuid.uuid4())
+    looks = {
+        "the table in DOCQA_TABLE": lambda: DynamoRunStore(aws_client("dynamodb"), table).run(nobody),
+        "the bucket in DOCQA_BUCKET": lambda: S3OriginalStore(aws_client("s3"), bucket).read(nobody)}
+    return [f"{name} cannot be used ({reason})" for name, look in looks.items() if (reason := why_not(look))]
+
+
+def why_not(look: Callable[[], Any]) -> str | None:
+    """Only the kind of error. The words of AWS can hold the number of the account."""
+    try:
+        look()
+    except ClientError as error:
+        return error.response["Error"]["Code"]
+    except BotoCoreError as error:  # no answer, no sign-in or no region
+        return type(error).__name__
+    return None
 
 
 class S3OriginalStore:
@@ -99,10 +124,10 @@ class DynamoRunStore:
             self.to_delete(run_id, due_at(now))])
 
     def finish(self, run_id: str, started: str, log: RunLog, report: Report) -> bool:
-        run = self.client.get_item(TableName=self.table, Key=self.key(run_id, "RUN"), ConsistentRead=True).get("Item")
+        run = self.run(run_id)
         if run is None:
             return False
-        uploaded_at = plain(run)["uploaded_at"]
+        uploaded_at = run["uploaded_at"]
         findings = [finding.model_dump() for finding in stored_findings(report)]
         facts = [{name: value for name, value in f.items() if name in FACTS} for f in findings]
         text = [{name: value for name, value in f.items() if name == "id" or name not in FACTS} for f in findings]
@@ -142,7 +167,7 @@ class DynamoRunStore:
         return True
 
     def record(self, run_id: str) -> RunRecord | None:
-        if not is_run_id(run_id):  # the table also has a partition that is not a run
+        if not is_run_id(run_id):  # the table also has partitions that are not a run
             return None
         parts = self.parts(run_id)
         if "RUN" not in parts:
@@ -197,15 +222,27 @@ class DynamoRunStore:
                 raise HistoryChanged from error
             raise
 
+    def count_check(self, now: datetime, most: int) -> bool:
+        """When only the answer of AWS is lost, the next try adds one more. So it can count too many, never too few."""
+        try:
+            self.client.update_item(
+                TableName=self.table, Key=self.key(CHECKS_PER_DAY, now.astimezone(UTC).date().isoformat()),
+                UpdateExpression="SET expires_at = :expires_at ADD checks :one",
+                ConditionExpression="attribute_not_exists(checks) OR checks < :most",
+                ExpressionAttributeValues=typed({
+                    ":one": 1, ":most": most, ":expires_at": int((now + RUN_KEPT).timestamp())}))
+        except self.client.exceptions.ConditionalCheckFailedException:
+            return False
+        return True
+
     # --- Deleting -------------------------------------------------------------------------
 
     def mark_deleted(self, run_id: str, now: datetime) -> None:
         for tries_left in reversed(range(MARK_TRIES)):
-            run = self.client.get_item(
-                TableName=self.table, Key=self.key(run_id, "RUN"), ConsistentRead=True).get("Item")
+            run = self.run(run_id)
             steps = [self.to_delete(run_id, now)]
             if run is not None:
-                status = plain(run)["status"]
+                status = run["status"]
                 steps.append({"Update": {
                     "TableName": self.table, "Key": self.key(run_id, "RUN"),
                     "UpdateExpression": "SET has_text = :no, #status = :new", "ConditionExpression": "#status = :old",
@@ -235,6 +272,11 @@ class DynamoRunStore:
         """DynamoDB does this by itself."""
 
     # --- Records --------------------------------------------------------------------------
+
+    def run(self, run_id: str) -> dict[str, Any] | None:
+        """The record RUN."""
+        answer = self.client.get_item(TableName=self.table, Key=self.key(run_id, "RUN"), ConsistentRead=True)
+        return plain(answer["Item"]) if "Item" in answer else None
 
     def key(self, run_id: str, part: str) -> dict:
         return typed({"run_id": run_id, "part": part})

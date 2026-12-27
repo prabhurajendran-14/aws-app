@@ -18,8 +18,8 @@ def table_items(storage):
 
 
 def run_items(storage):
-    """The records of runs, without the list of what is still to delete."""
-    return [item for item in table_items(storage) if item["run_id"] != "TO-DELETE"]
+    """The records of runs, without the list of what is still to delete and the numbers of checks."""
+    return [item for item in table_items(storage) if item["run_id"] not in ("TO-DELETE", "CHECKS-PER-DAY")]
 
 
 def unpacked(items):

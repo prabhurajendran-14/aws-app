@@ -2,7 +2,7 @@
 
 A proof of concept based on the [AI Document QA Workflow](https://github.com/prabhurajendran-14/ai-document-qa-workflow). The aim is to run it as a web application on AWS. Today this repository holds the backend, the web page and a tested sign-in from GitHub to AWS. Nothing is hosted yet.
 
-> **Do not put this app online yet.** The hosting is not built. Still missing are limits on how many checks run at once and per day, a limit on the unpacked size of a file, and a test on AWS that wrong access codes are counted for the right visitor. The whole list is at the end of [the plan](docs/plans/aws-storage.md#what-differs-from-the-approved-architecture).
+> **Do not put this app online yet.** The hosting is not built, and nothing was tried on AWS. What is still to do, with the tests that come before anyone gets the address, is in [the hosting plan](docs/plans/aws-hosting.md).
 >
 > **It deletes documents.** 24 hours after its upload, a document is deleted with its name, the quotes and the typed text. The first start after an update from an older version also deletes the older documents in `backend/uploads`. Save any corrected copy you still need before you start it.
 
@@ -26,6 +26,7 @@ Those checks were built and evaluated in the original project. This repository a
 | Storage in S3 and DynamoDB | The code is done and tested with a stand-in. Not tried on AWS yet |
 | Deleting documents after 24 hours, or at once with Delete now | Done, for both kinds of storage. Not tried on AWS yet |
 | One shared access code | Done, in the API and the web page. Off on a laptop unless it is set. Not tried on AWS yet |
+| Safeguards for the app online: what it needs to start, and limits on checks and on the unpacked size | Done. Not tried on AWS yet |
 | React web page: upload, review, download, change report, Help and a guided tour | In `frontend/`, runs locally |
 | Docker images | Not started |
 | Terraform | Not started |
@@ -124,7 +125,7 @@ Open <http://127.0.0.1:8000/docs> and use `POST /check` to upload a `.docx`. Two
 
 `POST /sample` checks the made-up sample document of the tour instead. It takes no input, needs no API key and costs nothing, because its AI answers are saved ones ([decision 0008](docs/decisions/0008-tour-uses-saved-ai-answers.md)).
 
-`POST /check` answers at once with a `run_id`, and the check runs in the background. A wrong file type, a file that is too large and one that is not a real `.docx` are refused in that answer. Ask for the status until it is `ready`, then review the document:
+`POST /check` answers at once with a `run_id`, and the check runs in the background. A wrong file type, a file that is too large and one that is not a real `.docx` are refused in that answer. A `.docx` is a zip file, so a small one that unpacks to more than 50 MB is refused too. Ask for the status until it is `ready`, then review the document:
 
 | Endpoint | What it does |
 |---|---|
@@ -156,6 +157,19 @@ Without a setting, a laptop needs no code. To try it, set `DOCQA_ACCESS_CODE` in
 
 Without the cookie, everything except these two, `/health` and the files of the page answers 401. That includes `/docs`. A new code signs everyone out. Why it works like this is in [decision 0010](docs/decisions/0010-access-code-and-cookie.md).
 
+### What is different online
+
+With `DOCQA_STORAGE=aws` the app counts as online. A laptop has none of these rules.
+
+- **It does not start without what it needs:** an access code, `ANTHROPIC_API_KEY`, and a table and a bucket that it can read. The message names what is missing. It checks this before it deletes anything.
+- **Only 2 checks run at once.** When both places are taken, an upload and **Check again** answer 429 with "Too many documents are being checked. Try again in a minute."
+- **Only 50 checks a day,** for everyone together, from midnight to midnight UTC. After that they answer 429 too. The number is in the table, so a restart changes nothing.
+- A refused upload saves nothing, and a wrong file uses up no check. The tour never counts.
+
+The numbers are `max_checks_at_once`, `max_checks_per_day` and `max_unpacked_mb` in `backend/config.yaml`. The last one also applies on a laptop.
+
+`GET /health` says which version runs, from `DOCQA_VERSION`. Without that variable it is `null`. It calls nothing outside the app.
+
 ### Where the data is kept
 
 Without any setting, everything stays on this computer. These environment variables choose AWS instead:
@@ -180,7 +194,7 @@ The app refuses a document from the 24th hour on. It deletes what is due when it
 
 The first start after an update from an older version says how many documents are older than 24 hours, and deletes them. It also takes the file names out of the old lines in `logs/runs.jsonl`.
 
-With `aws` and a name missing, the app does not start and says which one. The bucket and the table do not exist yet: Terraform will make them. The table's records are described in `backend/src/docqa/review/aws_stores.py`, and the reasons are in [decision 0009](docs/decisions/0009-keep-document-text-apart.md).
+With `aws` and a name missing or wrong, the app does not start and says which one. The bucket and the table do not exist yet: Terraform will make them. The table's records are described in `backend/src/docqa/review/aws_stores.py`, and the reasons are in [decision 0009](docs/decisions/0009-keep-document-text-apart.md).
 
 ### Run a check from the command line
 

@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from docqa.check_limits import LimitReached
 from docqa.guardrails import InputError
 from docqa.models import DocumentType, FontChoice
 from docqa.review.decisions import DecisionRefused
@@ -111,6 +112,10 @@ def add_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(InputError)
     def file_refused(request: Request, error: InputError) -> JSONResponse:
         return answer(400, str(error))
+
+    @app.exception_handler(LimitReached)
+    def try_later(request: Request, error: LimitReached) -> JSONResponse:
+        return answer(429, str(error))
 
     @app.exception_handler(TypedTextError)
     def text_not_allowed(request: Request, error: TypedTextError) -> JSONResponse:

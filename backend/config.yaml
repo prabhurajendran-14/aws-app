@@ -25,7 +25,11 @@ routing:
 
 limits:
   max_file_mb: 10
+  max_unpacked_mb: 50            # a .docx is a zip file, and a small one can unpack to something huge
   max_paragraphs: 2000
+  # The next two apply only online, and to everyone together.
+  max_checks_at_once: 2          # the container is small
+  max_checks_per_day: 50         # a day begins at midnight UTC. The tour does not count
 
 tracing:
   enabled: true          # sends traces to Langfuse only when LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY are set

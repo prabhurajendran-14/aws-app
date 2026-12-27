@@ -502,7 +502,8 @@ What is most likely to go wrong for a user, and the test that covers it:
 
 **For the hosting plan, not built here.** The app must not go online before these:
 
-- Refuse to start without the API key, report the version and wrong settings in `/health`, limit the unpacked size of a file, limit how many checks run at once and per day, and the Dockerfile.
+- **Built since then:** the app refuses to start online without the API key or with wrong settings, `/health` shows the version, and there are limits on the unpacked size of a file and on the checks at once and per day.
+- The Dockerfile.
 - **CloudFront must add `CloudFront-Viewer-Address` with an origin request policy**, pass cookies on and cache no API answer. AWS's documentation says that the header contains the visitor's address. It does not say in so many words that a header sent by the visitor is replaced. **Test this on AWS before anyone gets the address:** send a made-up one and see that it changes nothing.
 - Terraform must match this code: the table keys, `expires_at` as the expiry field, the one-day S3 rule without versioning, no DynamoDB backups (they would keep deleted text), logs kept for 30 days, and `stopTimeout = 120`. Uvicorn is the main process of the container and runs with `--no-proxy-headers`.
 - The application role needs `s3:ListBucket` besides reading, writing and deleting files. Without it, S3 answers "access denied" instead of "not found" for a missing file. It needs no `Scan` on the table.
