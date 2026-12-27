@@ -1,8 +1,8 @@
 # AI Document QA Workflow on AWS
 
-A proof of concept based on the [AI Document QA Workflow](https://github.com/prabhurajendran-14/ai-document-qa-workflow). The aim is to run it as a web application on AWS. Today this repository holds the backend, the web page and a tested sign-in from GitHub to AWS. Nothing is hosted yet.
+A proof of concept based on the [AI Document QA Workflow](https://github.com/prabhurajendran-14/ai-document-qa-workflow). The aim is to run it as a web application on AWS. Today this repository holds the backend, the web page, and the code that puts them on AWS. Nothing is hosted yet.
 
-> **Do not put this app online yet.** The hosting is not built, and nothing was tried on AWS. What is still to do, with the tests that come before anyone gets the address, is in [the hosting plan](docs/plans/aws-hosting.md).
+> **Do not put this app online yet.** The hosting is written, but nothing was tried on AWS. What is still to do, with the tests that come before anyone gets the address, is in [the hosting plan](docs/plans/aws-hosting.md).
 >
 > **It deletes documents.** 24 hours after its upload, a document is deleted with its name, the quotes and the typed text. The first start after an update from an older version also deletes the older documents in `backend/uploads`. Save any corrected copy you still need before you start it.
 
@@ -22,15 +22,15 @@ Those checks were built and evaluated in the original project. This repository a
 | Accepting fixes, typed replacements, undo and the corrected `.docx` | Done, in the API and the web page |
 | Font and size as a fix | Done, in the API and the web page |
 | GitHub to AWS sign-in (OIDC) | Done, tested |
-| Architecture | Approved: ECS Fargate. Not built yet |
+| Architecture | Approved: ECS Fargate. Written, not on AWS yet |
 | Storage in S3 and DynamoDB | The code is done and tested with a stand-in. Not tried on AWS yet |
 | Deleting documents after 24 hours, or at once with Delete now | Done, for both kinds of storage. Not tried on AWS yet |
 | One shared access code | Done, in the API and the web page. Off on a laptop unless it is set. Not tried on AWS yet |
 | Safeguards for the app online: what it needs to start, and limits on checks and on the unpacked size | Done. Not tried on AWS yet |
 | React web page: upload, review, download, change report, Help and a guided tour | In `frontend/`, runs locally |
 | Docker images | One image for the page and the API. It runs on a laptop. Not tried on AWS yet |
-| Terraform | Not started |
-| Pull request and deploy pipelines | Not started |
+| Terraform | In `infra/`, checked without AWS. Not applied yet |
+| Pull request and deploy pipelines | In `.github/workflows/`. No release yet |
 
 Update this table in the pull request that changes it.
 
@@ -59,11 +59,13 @@ Update this table in the pull request that changes it.
 | `docs/known-limits.md` | What the app does not do yet, why, and what comes next |
 | `docs/architecture/` | Hosting options and their comparison |
 | `docs/decisions/` | Why we chose what we chose |
-| `docs/deployment/` | The AWS setup so far, and what is still to decide |
+| `infra/` | The Terraform code: `bootstrap/` is applied once by the owner, `app/` by the pipeline |
+| `scripts/` | Checks of an image and of a release |
+| `docs/deployment/` | How to set the app up on AWS, release it and remove it |
 | `docs/design/screens/` | The approved screens |
 | `docs/specs/` | What each feature must do |
 | `docs/plans/` | The steps to build each feature |
-| `.github/` | The pull request template |
+| `.github/` | The pipelines and the pull request template |
 
 ## Quick start
 

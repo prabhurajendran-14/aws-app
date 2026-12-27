@@ -2,7 +2,19 @@
 
 How the application gets from GitHub to AWS. Update this in the same pull request as any change to Docker, the workflows or Terraform.
 
-**State on 27 December 2026:** the Terraform code is written and checked without AWS. Nothing in it has been applied yet, so none of the commands below has been tried. The pipelines are not built yet ([plan](../plans/aws-hosting.md)).
+**State on 27 December 2026:** the Terraform code and the pipelines are written and checked without AWS. Nothing has been applied yet, so none of the commands below has been tried ([plan](../plans/aws-hosting.md)).
+
+## The pipelines
+
+| When | File | What happens |
+|---|---|---|
+| Pull request into `develop` | `.github/workflows/pull-request.yml` | Lint and tests, the image is built and tried, and `terraform plan` shows what a merge would change. Nothing changes on AWS |
+| Merge to `develop` | `.github/workflows/deploy.yml` | The same checks, then the image is built, tried and pushed, `terraform apply` runs, and the new version is checked from outside |
+
+- Both use `checks.yml` for lint and tests, `scripts/check-image.sh` for the image, and the last step of a release is `scripts/check-release.sh`.
+- **The logs are public.** The account ID, the roles, the state bucket and the address of the app are hidden in them. Do not add a step that prints one of these in another form.
+- A pull request from somebody else's copy of the repository gets no plan, because it gets no access to AWS.
+- Two releases never run at once. When several wait, GitHub keeps only the newest, which holds the changes of the others.
 
 ## The parts
 
@@ -125,7 +137,7 @@ terraform -chdir=infra/bootstrap output -raw state_bucket | gh secret set TF_STA
 ```
 
 - **What it does:** saves the three values in GitHub. The first is only for the environment `development`. The other two are for the whole repository, because a pull request does not use that environment.
-- **Then remove the old variable,** which has the account ID in it: `gh variable delete AWS_ROLE_ARN --env development`. Only do this once `oidc-test.yml` is gone.
+- **Then remove the old variable,** which has the account ID in it: `gh variable delete AWS_ROLE_ARN --env development`. Nothing uses it any more.
 - **Cost:** none. **To undo:** `gh secret delete NAME`.
 
 ### 8. Set a spend limit at Anthropic
@@ -137,7 +149,12 @@ In the Anthropic Console, set a monthly limit for the workspace of this key. It 
 Merge a pull request into `develop`. **From then on it costs about $41 a month**, also without visitors ([estimate](../architecture/02-ecs-fargate.md#estimated-cost)).
 
 1. The pipeline builds the image, pushes it and runs `terraform apply` in `infra/app`. The first time can take half an hour, because CloudFront alone can take 15 minutes.
-2. It then shows the address of the app, `https://….cloudfront.net`.
+2. The log does not show the address of the app, because everybody can read it. This command does:
+
+   ```bash
+   aws cloudfront list-distributions --query "DistributionList.Items[?Comment=='docqa-dev'].DomainName" --output text
+   ```
+
 3. Before anyone gets the address, do the tests in the [spec](../specs/aws-hosting.md#how-we-will-know-it-works).
 
 **If the first release fails,** there is no earlier version to go back to. Look at why the container stopped:
@@ -151,6 +168,9 @@ aws logs tail docqa-dev --region eu-west-2 --since 1h
 |---|---|
 | `not authorized to perform` in the pipeline | A permission is missing. Add it in `infra/bootstrap`, repeat step 5, and run the pipeline again |
 | `ResourceInitializationError` with `ssm` | One of the four secrets is missing or has another name. Repeat step 6 |
+| `Error acquiring the state lock` | A release was stopped in the middle. If no other is running, connect to the state as in [Remove the app](#2-remove-the-app), then: `terraform -chdir=infra/app force-unlock` with the ID from the message |
+
+To run the pipeline again, open the run on GitHub and choose **Re-run failed jobs**.
 
 ## Every later release
 
@@ -175,7 +195,7 @@ Names only. Never write values here.
 | `/docqa-dev/langfuse-secret-key` | AWS Parameter Store | `LANGFUSE_SECRET_KEY`, for the same |
 | Budget email address | Only the owner's computer and AWS | An email when the month passes $30 |
 
-The address of Langfuse is not secret. It is the variable `langfuse_base_url` in `infra/app`.
+The address of Langfuse is not secret. It is the variable `langfuse_base_url` in `infra/app/variables.tf`, and it must be the region of the Langfuse account: `https://cloud.langfuse.com` for the EU, as now, or `https://us.cloud.langfuse.com` for the US.
 
 ## What the image must hold
 

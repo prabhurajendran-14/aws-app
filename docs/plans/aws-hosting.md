@@ -1,7 +1,7 @@
 # Hosting on AWS: plan
 
 Spec: [../specs/aws-hosting.md](../specs/aws-hosting.md)
-Status: In progress. Parts 1 to 3 are built at the same time, each on its own branch. Part 4 waits for them.
+Status: In progress. Parts 1 to 4 are built and checked without AWS. Part 5 waits for the owner's steps in the [guide](../deployment/README.md#setting-it-up-once).
 
 **Goal:** the app is live on AWS, a failed release goes back by itself, and the tests of the spec have been run there.
 
@@ -38,35 +38,35 @@ Two parts never change the same file, except `README.md`, where each has its own
 
 ## Part 1: Safeguards in the app
 
-- [ ] Online, no start without an API key, or when the table or the bucket cannot be used. The message names what is missing, and no secret.
-- [ ] `/health` returns `version`.
-- [ ] A `.docx` that would unpack to more than 50 MB is refused before it is unpacked. The sizes written in the file can be false, so reading also stops at the limit.
-- [ ] At most 2 checks at once and 50 a day, both in `config.yaml`, both only online. A place is given back when a check fails too. The daily number is raised in one step in the table, so two uploads cannot take the last place together. "Check again" counts. The tour does not.
-- [ ] Refused uploads answer 429 or 503 with a plain sentence, save nothing, and are explained on the Help page.
+- [x] Online, no start without an API key, or when the table or the bucket cannot be used. The message names what is missing, and no secret.
+- [x] `/health` returns `version`.
+- [x] A `.docx` that would unpack to more than 50 MB is refused before it is unpacked. The sizes written in the file can be false, so reading also stops at the limit.
+- [x] At most 2 checks at once and 50 a day, both in `config.yaml`, both only online. A place is given back when a check fails too. The daily number is raised in one step in the table, so two uploads cannot take the last place together. "Check again" counts. The tour does not.
+- [x] Refused uploads answer 429 with a plain sentence, save nothing, and are explained on the Help page.
 
 ## Part 2: The image
 
-- [ ] `requirements-dev.txt`, and the README says to install it.
-- [ ] A `Dockerfile` in stages: Node builds the page, Python holds the app. Base images are fixed by digest.
-- [ ] `.dockerignore` lets in only what is needed, so a new file stays out unless someone adds it.
-- [ ] `scripts/check-image.sh IMAGE` starts the image without AWS, checks a made-up document, runs the tour, and fails when it runs as root or holds anything from the "has no" list of the spec.
+- [x] `requirements-dev.txt`, and the README says to install it.
+- [x] A `Dockerfile` in stages: Node builds the page, Python holds the app. Base images are fixed by digest.
+- [x] `.dockerignore` lets in only what is needed, so a new file stays out unless someone adds it.
+- [x] `scripts/check-image.sh IMAGE` starts the image without AWS, checks a made-up document, runs the tour, and fails when it runs as root or holds anything from the "has no" list of the spec.
 
 ## Part 3: Terraform
 
-- [ ] `infra/bootstrap`, applied once by the owner: the state bucket, the image store, all four roles, and the budget. The two roles of the container are here too, so **the pipeline needs no right to create or change a role**. The email address is typed in by the owner and never reaches GitHub.
-- [ ] `infra/app`, applied by the pipeline: network, load balancer, CloudFront, ECS, documents bucket, table and logs. Inputs: `image_tag` and `langfuse_base_url`. Outputs: the address, and what the pipeline needs.
-- [ ] Release settings: `deployment_circuit_breaker` with rollback, `wait_for_steady_state`, `skip_destroy`, `stopTimeout` 120, one container, and two during a release.
-- [ ] A test in `infra/` compares keys, expiry field and names with this plan and the code.
-- [ ] The guide lists the owner's commands, one by one, with what each does, its cost and how to undo it. It ends with removing everything.
-- [ ] Decision 0011: why the roles are in the first folder.
+- [x] `infra/bootstrap`, applied once by the owner: the state bucket, the image store, all four roles, and the budget. The two roles of the container are here too, so **the pipeline needs no right to create or change a role**. The email address is typed in by the owner and never reaches GitHub.
+- [x] `infra/app`, applied by the pipeline: network, load balancer, CloudFront, ECS, documents bucket, table and logs. Inputs: `image_tag` and `langfuse_base_url`. Outputs: the address, and what the pipeline needs.
+- [x] Release settings: `deployment_circuit_breaker` with rollback, `wait_for_steady_state`, `skip_destroy`, `stopTimeout` 120, one container, and two during a release.
+- [x] A test in `infra/` compares keys, expiry field and names with this plan and the code.
+- [x] The guide lists the owner's commands, one by one, with what each does, its cost and how to undo it. It ends with removing everything.
+- [x] Decision 0011: why the roles are in the first folder.
 
 ## Part 4: Pipelines
 
-- [ ] `checks.yml` (lint, tests, image, `terraform validate`), used by `pull-request.yml` and `deploy.yml`.
-- [ ] The plan on pull requests uses the read-only role, and is skipped for other people's copies.
-- [ ] Logs show no account ID, secret or address of a person.
-- [ ] After `apply`, `/health` must return the new commit, and the access code must be asked for.
-- [ ] The role addresses are GitHub secrets, not variables, because GitHub prints a variable in the log. The account ID is masked as well.
+- [x] `checks.yml` (lint, tests, `terraform validate` and its tests), used by `pull-request.yml` and `deploy.yml`. The image is not in it: a release pushes the same image that it has just checked, so both build it in their own job.
+- [x] The plan on pull requests uses the read-only role, and is skipped for other people's copies.
+- [ ] Logs show no account ID, secret or address of a person. Written that way, and to be looked at after the first run with AWS.
+- [x] After `apply`, `/health` must return the new commit, and the access code must be asked for: `scripts/check-release.sh`.
+- [x] The role addresses are GitHub secrets, not variables, because GitHub prints a variable in the log. The account ID is masked as well.
 
 ## Part 5: First release
 
