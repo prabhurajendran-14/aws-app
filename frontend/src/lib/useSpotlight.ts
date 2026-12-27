@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
+import { flushSync } from 'react-dom'
 import {
-  anchorFor, between, boxesOf, inWindow, outline, partsOf, scrollTo, sideFor, together, windowBox, within, type Box,
+  anchorFor, between, boxesOf, inWindow, outline, panelsOf, partsOf, scrollTo, seenIn, sideFor, together, windowBox, within, type Box,
   type Side,
 } from './spotlight'
-import type { Step } from './tour'
+import { wordsFor, type Step } from './tour'
 
 const GLIDE = 250 // milliseconds
 const MISSING = 400 // a page that is still loading is not worth a message
@@ -16,6 +17,7 @@ const slowDown = (time: number) => 1 - (1 - time) ** 3
 export function useSpotlight(step: Step, card: RefObject<HTMLElement | null>) {
   const [lit, setLit] = useState(false)
   const [missing, setMissing] = useState(false)
+  const [read, setRead] = useState({ step, words: step.words[0].text })
   const [side, setSide] = useState<Side>('top')
   const drawing = useRef<SVGSVGElement>(null)
   const shown = useRef<Box[]>([]) // where the last step was, to glide from there
@@ -36,6 +38,10 @@ export function useSpotlight(step: Step, card: RefObject<HTMLElement | null>) {
     let glide: { began: number; from: Box[]; to: Box[]; scrolls: ReturnType<typeof scrollTo> } | undefined
     let beside: Side | undefined
     let path = ''
+    let said = step.words[0].text
+    // The parts, their heights, and the selected item if the page moves on to another. When one of them
+    // changes, the parts are brought into view again.
+    let about: (Element | number | null)[] = []
 
     function draw(boxes: Box[]) {
       shown.current = boxes
@@ -55,17 +61,23 @@ export function useSpotlight(step: Step, card: RefObject<HTMLElement | null>) {
     function follow() {
       frame = requestAnimationFrame(follow)
       const now = performance.now()
-      const parts = partsOf(step.target)
+      const parts = partsOf(step)
       if (!parts.length || !card.current) {
         setLit(false)
         if (now - since > MISSING) setMissing(true)
         return
       }
       setMissing(false)
+      const words = wordsFor(step, seenIn(parts))
+      if (words !== said) flushSync(() => setRead({ step, words })) // before this frame is drawn
+      said = words
+      const selected = document.querySelector('[data-paragraph] [data-selected]')
+      const next = [...parts, ...parts.map((part) => part.offsetHeight), panelsOf(parts[0]).length ? selected : null]
+      if (glide && (next.length !== about.length || next.some((one, at) => one !== about[at]))) glide = undefined
+      about = next
       const size = { width: card.current.offsetWidth, height: card.current.offsetHeight }
       if (!glide) {
-        const selected = step.select && document.querySelector('[data-paragraph] [data-selected]')
-        const scrolls = scrollTo(parts, card.current, selected || null)
+        const scrolls = scrollTo(parts, card.current, step.select && selected)
         const to = boxesOf(parts, size) // where they will be
         for (const { box, from } of scrolls) box.scrollTop = from // nothing of this has been seen
         const from = shown.current.length ? shown.current : to
@@ -94,5 +106,6 @@ export function useSpotlight(step: Step, card: RefObject<HTMLElement | null>) {
     return () => cancelAnimationFrame(frame)
   }, [step, card])
 
-  return { lit, missing, side, anchor, drawing }
+  // A new step starts with its usual words, and has the exact ones before the browser draws it.
+  return { words: read.step === step ? read.words : step.words[0].text, lit, missing, side, anchor, drawing }
 }

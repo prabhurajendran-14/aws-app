@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task, in one session without subagents. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 Spec: the owner's request of 27 December 2026 is the spec, as the owner confirmed the same day. The app itself: [../specs/smart-checklist.md](../specs/smart-checklist.md).
-Status: Approved by the owner, 27 December 2026. Built, and its content is approved. Task 4 changed how the tour looks and moves.
+Status: Approved by the owner, 27 December 2026. Built, and its content is approved. Task 4 changed how the tour looks and moves, and Task 5 made it work without a name.
 
 **Goal:** someone who has never seen the app understands it in about two minutes, and finds the answer to any later question on one page.
 
@@ -42,7 +42,7 @@ The sample went through the API with its saved answers, as a US document in Aria
 - **Help opens in a new tab,** and the link says so, on the page and for screen readers. The file chosen on the Upload page, the selected item and the tour are not lost.
 - **Text that must agree with something else lives in the backend:** the checks and the known limits. There, one test can compare them with `CHECKS` and `docs/known-limits.md`. All other Help text is in the page.
 - **The highlight is one CSS rule** for the element with the step's `data-tour` name. It appears when the element does, also when a page is still loading, and it covers nothing.
-- **The tour lives in memory.** A refresh ends it, and the document stays open.
+- **The tour lives in memory, with its place in this browser tab.** A refresh goes on at the same step (changed in Task 5; before, a refresh ended the tour).
 
 ## Review focus
 
@@ -183,23 +183,23 @@ TourButton({ onStart: (runId: string) => void })
 TourCard({ step, number, onMove: (steps: 1 | -1) => void, onEnd: () => void })
 ```
 
-**Task 4 replaced part of this:** the parts and texts of steps 2, 4, 5 and 6, the place of the card, Skip, and what Finish does. The table is up to date, the rules that changed are in Task 4.
+**Tasks 4 and 5 replaced part of this:** the parts and texts of several steps, the place of the card, Skip, what Finish does, the name, and what a refresh does. The table has the texts for a sample without decisions. The others are in Task 5 and in `lib/tour.ts`.
 
 **The steps:**
 
 | # | Page | `data-tour` | Title | Text |
 |---|---|---|---|---|
 | 1 | Upload | `purpose`, the heading | Check before it goes out | This app finds style and consistency problems in a Word document and helps you correct them. Small mistakes are easy to miss when you check by hand. |
-| 2 | Upload | `choices`, the document type and the font | Two choices, and your name | The document type sets the spacing rules and the font is what the text is checked against, here US and Arial 10. Enter your name above them to try the buttons, because it is saved with each decision. |
+| 2 | Upload | `choices`, the document type and the font | Two choices | The document type sets the spacing rules, and the font is what the text is checked against. The sample is checked as US with Arial 10. |
 | 3 | Review | `checklist`, its lines | What was checked | Each line is one check, with the number of items left to decide. Choose a line to go to its first open item, so that nothing is forgotten. |
 | 4 | Review | `marks`, one blue and one red mark in the text | Blue and red | Blue is something the app can fix, with a blue line for a wrong font or size. Red needs your judgement, so spend your time there. |
-| 5 | Review | `buttons`: Accept, Reject, Previous, Next | Decide one at a time | Accept makes the change, Reject keeps the text, and Undo takes a decision back. Previous and Next go through every item, and nothing changes without your yes. |
-| 6 | Review | `red-buttons`, of a selected Defined terms item | Red items are yours | This Defined terms item is selected for you, but not decided. Type other words with Change text, or press Correct in Word or Not a problem, because only you know what is meant. |
-| 7 | Review | `all-fixes` | Many fixes at once | Accept all fixes asks first and leaves the red items alone. Undo everything takes decisions back, so you can try it safely. |
+| 5 | Review | `last-decision` with its Undo, and `buttons`: Accept, Reject, Previous, Next | Decide one at a time | Press Accept to try it. An Undo then appears, so you can always go back. |
+| 6 | Review | `red-buttons`, of a selected red item | Red items are yours | This red item is selected for you, but not decided. Type other words with Change text, or press Correct in Word or Not a problem, because only you know what is meant. |
+| 7 | Review | `all-fixes` | Many fixes at once | Accept all fixes asks first and leaves the red items alone. After that, Undo everything takes them all back. |
 | 8 | Download | `safety` | The new copy is checked | Three safety checks compare the new copy with your original and run the rule checks again. They catch a change that nobody approved. |
 | 9 | Download | `result`, the word and its sentence | Ready, Draft or Blocked | Ready means that everything is decided, Draft that something is open or was not checked, and Blocked that a safety check failed and there is no download. You cannot see Blocked in this sample, because nothing in it fails. |
 | 10 | Download | `download`, the button and Change report | Your copy and its report | You download a new Word file, and your original is never changed. Change report opens a list of every decision, to keep with the file. |
-| 11 | Report | `decisions` | Who decided what | The report shows the text before and after, with the person and the time. Print it or save it as a PDF, for when someone asks what was changed. |
+| 11 | Report | `decisions` | Who decided what | Your decisions are listed here, with the person and the time, and you have made none yet. You can print the report or save it as a PDF, for when someone asks what was changed. |
 | 12 | Report | `not-checked` | What the app does not do | Tables, headers, footers and footnotes are not checked, so read those yourself. The Help page lists every other limit. |
 
 **Rules:**
@@ -244,7 +244,7 @@ Asked for by the owner on 27 December 2026, after trying Task 3. One commit, tes
 - The card is a Popover of `radix-ui`, with an arrow. It is on the right, left, below or above, the first of these with room. Below 768 pixels it is only below or above. It keeps its side while there is room.
 - The card never covers the part. When a part is too tall to leave room for the card, such as a long list of decisions, only its start is highlighted.
 - Step 4 takes the blue and the red mark that are nearest to each other, and rather two that are alone on one line. A mark over two lines gets a ring for each line.
-- Step 6 selects the first open Defined terms item, and step 5 the first open blue one, unless such an item is selected already. The tour never decides, and the focus stays in the card.
+- Steps 5 and 6 select an item, see Task 5. The tour never decides, and the focus stays in the card.
 - The ring, the card and the page move together in 250 ms. The page scrolls only when it must. With "reduce motion" all three are there at once.
 - When the user scrolls the part out of sight, the dimming is lifted until it is back. When the part does not exist, the card stays where it is, without an arrow, and after 0.4 seconds it says "You cannot see this part right now."
 - Escape and the X close the tour, and the page stays where it is. Escape works on the whole page, but first closes an open question of "Accept all fixes".
@@ -256,6 +256,27 @@ Asked for by the owner on 27 December 2026, after trying Task 3. One commit, tes
 - [x] **2. Test, then change the card and the pages:** what each step points at, step 6 and Back, arrow keys, Tab, Escape, the X, Finish, with and without movement.
 - [x] **3. Measure in a real browser** at 1440 x 900, 1280 x 720 and 390 x 844, all 12 steps, with nothing decided and with all fixes accepted.
 - [x] **4. Update this plan, run the checks and commit:** `feat: a spotlight and a card beside each part of the tour`
+
+### Task 5: The tour without a name, and in every state of the sample
+
+Asked for by the owner on 27 December 2026: without a name, steps 5 to 7 showed the name box. One commit, tests first.
+
+**Files:** create `src/lib/storage.ts`, `src/test-tour.tsx`, `src/pages/TourWords.test.tsx`; modify `lib/tour.ts`, `lib/reviewer.ts`, `lib/spotlight.ts`, `lib/useSpotlight.ts`, `App`, the Upload, Review and Download pages, `LastDecision`, `SelectedItem`, `HighlightedText`, `lib/help.ts`.
+
+**Rules:**
+
+- **Name:** the sample, and only the sample, is reviewed as "Tour guest" when no name is saved. The API says which document is the sample. The guest's name is never remembered, and an own document still needs a real name.
+- **Refresh:** the tour goes on at the same step. Its place is in `sessionStorage`, which is for one browser tab, and is removed by Finish, by closing, and by opening another document. When the browser refuses storage, the tour works without it.
+- **Choices:** the Upload page shows US and Arial 10 during the tour. The user can try the others. When the tour ends, what the user had chosen before is back, or nothing.
+- **Items:** step 5 selects an open blue item, or else a decided one with its Undo. Step 6 selects an open Defined terms item, or another open red one, or a decided one with its Undo.
+- **Undo:** after a decision at step 5 the line about it is highlighted too. That line now stays in view when the panel scrolls, also outside the tour, because on a phone it was too far from the buttons.
+- **Words:** steps 3 to 7 and 11 have several texts. The one that is shown depends on the buttons, marks or words that are in the highlighted part now, and it changes with them, before the browser draws the step.
+- **In view:** when a highlighted part changes, grows, or the page moves on to another item, it is brought into view again. When the user scrolls it away, it is not.
+
+- [x] **1. Test, then code:** the name, the refresh, the choices, which item is selected.
+- [x] **2. The test of all steps** (`TourWords.test.tsx`): it reads the names of the buttons in each text, and looks for exactly these in the highlighted part. It runs with a name, without one, from Help without one, after Accept all, after every red item, after everything, and after a refresh at every step. What a text says about colours, decisions and the result must be true as well.
+- [x] **3. The same in a real browser** with a fresh profile, at 1440 x 900 and 390 x 844. A button counts only when nothing covers it and the ring is around it.
+- [x] **4. Update the Help page and the documents, run the checks and commit:** `fix: the tour works without a name and says what is on the screen`
 
 ---
 
@@ -286,7 +307,7 @@ Every button, check, colour, mark, result, message and page, found by reading th
 | Word document, choose or drop a file | `UploadPage` | Help: H6 |
 | Check document | `UploadPage` | Help: H3 |
 | "What we fix" example: Before, After, Fix, Flag | `ExamplePage` | Help: H4 |
-| Take the tour; Next, Back, the X, Finish | `TourButton`, `TourCard` | Help: H1. The card explains itself |
+| Take the tour; Next, Back, the X, Finish; Tour guest | `TourButton`, `TourCard`, `lib/reviewer` | Help: H1. The card explains itself |
 | A line of the checklist | `Checklist` | Both: T3, H3 |
 | A highlight or blue line in the text, to select an item | `HighlightedText`, `FindingsInText` | Both: T4, H3 |
 | Accept, Reject | `SelectedItem` | Both: T5, H3 |
@@ -378,7 +399,7 @@ All in H7, unless another section is named. The tour explains none of them, exce
 ## Not in this plan
 
 - The access code, deletion, and anything on AWS.
-- Starting the tour by itself on a first visit, remembering the step after a refresh, and other languages.
+- Starting the tour by itself on a first visit, going on with it in another tab or on another day, and other languages.
 - A second sample, or a sample that shows Blocked.
 - Naming content controls in the "Not checked" list, and reporting text that was moved or reformatted with tracked changes. They come next, in a small pull request of their own.
 
@@ -413,3 +434,9 @@ The points above are about Task 3. In Task 4:
 - **What only the browser showed:** a ring around a wrapped mark also held words that are not marked; the arrow pointed between the two marks; the page jumped from step 4 to 5 instead of gliding; and after "Accept all fixes" the whole page stayed dimmed, because the panel had moved to the next item. All four are fixed.
 - **On a phone, after deciding the item of step 6,** the card stays where it was and covers the start of the next item until Next is pressed or the tour is closed.
 - **The Popover adds an empty Tab stop** at the start and the end of the page while the tour is open. It comes with the library.
+
+In Task 5:
+
+- **All earlier tests of the whole tour had a name saved,** and so had the browser runs. The one test without a name expected the name box. That is why nobody saw how bad it was.
+- **What the new tests found:** the old page stayed on the screen next to the new one, because two parts had the same React key; the words of a step were wrong for one frame; the question of "Accept all fixes" made its part taller than the window, and on a phone the part was out of sight afterwards.
+- **A file chosen before the tour is gone when the tour leaves the Upload page.** Browsers do not let a page put it back. The document type and the font do come back.

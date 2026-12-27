@@ -21,6 +21,7 @@ beforeEach(() => reduceMotion(true))
 afterEach(() => {
   cleanup()
   localStorage.clear()
+  sessionStorage.clear()
   window.location.hash = ''
   vi.unstubAllGlobals()
 })

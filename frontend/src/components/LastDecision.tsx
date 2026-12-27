@@ -13,7 +13,12 @@ type Props = {
 export function LastDecision({ finding, decision, check, saving, onUndo }: Props) {
   const about = `${decisionText(decision)}: ${check?.name}`
   return (
-    <section aria-label="Last decision" className="flex items-center justify-between gap-2 rounded-md bg-panel-light py-1 pr-1 pl-3.5 text-[15px]">
+    <section
+      aria-label="Last decision" data-tour={`last-decision ${finding.kind === 'flag' ? 'last-red-decision' : ''}`}
+      // It stays in view when the panel scrolls, so that its Undo is never far from the buttons.
+      // The numbers are the space at the top of the panel, and the white edge covers the text that passes below.
+      className="sticky -top-5 z-1 flex min-[1030px]:-top-6 items-center justify-between gap-2 rounded-md bg-panel-light py-1 pr-1 pl-3.5 text-[15px] shadow-[0_0_0_8px_white]"
+    >
       <p role="status" className="line-clamp-2 min-w-0 wrap-anywhere">
         <span className="font-semibold">{about}</span>, “{finding.quote}”
       </p>

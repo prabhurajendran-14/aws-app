@@ -2,27 +2,17 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import App from '../App'
-import { partsOf } from '../lib/spotlight'
 import { STEPS } from '../lib/tour'
 import { apiAnswers, madeUpResult, REPORT } from '../test-api'
 import { decided, highlight, item, itemButtons, press, REVIEW, user } from '../test-review'
 import { reduceMotion } from '../test-setup'
+import { card, goTo, inCard, lit, next, rememberingApi, title } from '../test-tour'
 
 const SAMPLE = { ...REVIEW, saved_ai_answers: true }
 const OWN = { ...REVIEW, run_id: 'run-2', document: 'own.docx' }
 const NOT_HERE = 'You cannot see this part right now.'
 const NOTE = /^This is the sample document/
-
-const card = () => screen.queryByRole('region', { name: 'Tour' })
-const inCard = (name: string) => within(card()!).queryByRole('button', { name })
-const next = (name = 'Next') => user.click(inCard(name)!)
-const title = () => within(card()!).getByRole('heading').textContent
 const close = () => next('Close tour')
-/** The parts that are bright now. */
-const lit = () => {
-  const name = document.querySelector('[data-tour-spotlight]')?.getAttribute('data-lit')
-  return name ? partsOf(name) : []
-}
 
 type Answers = Parameters<typeof apiAnswers>[0]
 
@@ -50,14 +40,6 @@ async function take(more: Answers = {}) {
   return fetch
 }
 
-/** Goes on with Next until this step, 1 to 12. Waits until each page is there. */
-async function goTo(number: number) {
-  while (!within(card()!).queryByText(`${number} of ${STEPS.length}`)) {
-    await next()
-    await waitFor(() => expect(lit()).not.toEqual([]))
-  }
-}
-
 const posts = (fetch: Awaited<ReturnType<typeof take>>) => fetch.mock.calls
   .filter(([, options]) => options?.method === 'POST').map(([address]) => address)
 
@@ -71,8 +53,7 @@ test('it goes through all pages, highlights a real part each time, and decides n
   for (const [at, step] of STEPS.entries()) {
     expect(within(card()!).getByText(`${at + 1} of ${STEPS.length}`)).toBeTruthy()
     expect(title()).toBe(step.title)
-    expect(within(card()!).getByText(step.text)).toBeTruthy()
-    await waitFor(() => expect(lit()).toHaveLength(step.target === 'marks' ? 2 : 1))
+    await waitFor(() => expect(lit()).toHaveLength(step.title === 'Blue and red' ? 2 : 1))
     expect(within(card()!).queryByText(NOT_HERE)).toBeNull()
     expect(document.activeElement).toBe(within(card()!).getByRole('heading'))
     expect(inCard('Close tour')).toBeTruthy()
@@ -147,14 +128,6 @@ test('someone who picks another item at step 6 keeps it', async () => {
   expect(await within(card()!).findByText(NOT_HERE)).toBeTruthy() // the red buttons
 })
 
-test('a red item that is decided is not selected again', async () => {
-  await take({ '/runs/run-1/review': () => Response.json({ ...decided(SAMPLE, 3, 'not_a_problem'), saved_ai_answers: true }) })
-  await goTo(5)
-  await next()
-  expect(within(item()).getByRole('heading').textContent).toBe('Spacing')
-  expect(await within(card()!).findByText(NOT_HERE)).toBeTruthy()
-})
-
 // --- The spotlight ---
 
 test('the dimmed page cannot be clicked, so the page below it can', async () => {
@@ -174,6 +147,24 @@ test('nothing is dimmed while the part is out of sight', async () => {
   expect(within(card()!).queryByText(NOT_HERE)).toBeNull() // it can be scrolled back
   top = 100
   await waitFor(() => expect(lit()).not.toEqual([]))
+  vi.restoreAllMocks()
+})
+
+test('a part that grows is brought into view again, and one that the user scrolls away is not', async () => {
+  let [top, height] = [100, 50]
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(() => new DOMRect(50, top, 200, height))
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(() => height)
+  await take()
+  await waitFor(() => expect(lit()).not.toEqual([]))
+  const page = document.documentElement
+  const before = page.scrollTop
+  const wait = () => new Promise((resolve) => setTimeout(resolve, 100))
+  top = 700
+  await wait()
+  expect(page.scrollTop).toBe(before)
+  height = 300 // such as the question of Accept all fixes
+  await wait()
+  expect(page.scrollTop).toBeGreaterThan(before)
   vi.restoreAllMocks()
 })
 
@@ -211,9 +202,147 @@ test('Back goes all the way back', async () => {
   expect(window.location.hash).toBe('#/')
 })
 
-test('nothing on the Upload page is chosen by the tour', async () => {
+// --- The name ---
+
+test('without a name the sample is reviewed as Tour guest, which is not remembered', async () => {
+  localStorage.clear()
+  window.location.hash = '#/'
+  const { decisions } = rememberingApi()
+  render(<App />)
+  await user.click(screen.getByRole('button', { name: 'Take the tour' }))
+  await screen.findByRole('region', { name: 'Tour' })
+  await goTo(5)
+  expect(screen.getByText('Reviewing as Tour guest')).toBeTruthy()
+  await press('Accept')
+  await screen.findByRole('region', { name: 'Last decision' })
+  expect(decisions.map(({ reviewer }) => reviewer)).toEqual(['Tour guest'])
+  await goTo(11)
+  expect(lit()[0].textContent).toContain('Tour guest')
+  await goTo(12)
+  await next('Finish')
+  expect(screen.getByLabelText<HTMLInputElement>('Your name').value).toBe('')
+  expect(localStorage).toHaveLength(0)
+})
+
+test('a saved name is used for the sample too', async () => {
   await take()
-  expect(screen.getAllByRole<HTMLInputElement>('radio').some((radio) => radio.checked)).toBe(false)
+  await goTo(3)
+  expect(screen.getByText('Reviewing as Asha Example')).toBeTruthy()
+})
+
+test('an uploaded file still asks for a name', async () => {
+  localStorage.clear()
+  window.location.hash = '#/review/run-2'
+  apiAnswers(answers())
+  render(<App />)
+  expect(await screen.findByRole('button', { name: 'Save name' })).toBeTruthy()
+  expect(screen.queryByText(/^Reviewing as/)).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull()
+})
+
+test('an own document cannot be sent without a name, also after the tour', async () => {
+  localStorage.clear()
+  const fetch = await take()
+  await goTo(3)
+  await close()
+  await user.click(screen.getByRole('link', { name: 'Check another document' }))
+  await screen.findByRole('heading', { name: 'Check a Word document' })
+  expect(screen.getByLabelText<HTMLInputElement>('Your name').validity.valueMissing).toBe(true)
+  await user.click(screen.getByRole('button', { name: 'Check document' }))
+  expect(posts(fetch)).toEqual(['/sample'])
+})
+
+// --- The choices ---
+
+const chosen = () => screen.getAllByRole<HTMLInputElement>('radio').filter((radio) => radio.checked).map(({ value }) => value)
+
+test('US and Arial 10 are shown as chosen, and nothing is chosen after closing', async () => {
+  await take()
+  expect(chosen()).toEqual(['us', 'arial_10'])
+  await user.click(screen.getByRole('radio', { name: 'Calibri 11' })) // it can be tried
+  expect(chosen()).toEqual(['us', 'calibri_11'])
+  await close()
+  expect(chosen()).toEqual([])
+})
+
+test.each([['closing', 2], ['closing on another page', 4], ['Finish', 12]])(
+  'what the user had chosen is back after %s, also with a refresh in between', async (_name, number) => {
+    apiAnswers(answers())
+    const page = render(<App />)
+    await user.click(screen.getByRole('radio', { name: /^European/ }))
+    await user.click(screen.getByRole('button', { name: 'Take the tour' }))
+    await screen.findByRole('region', { name: 'Tour' })
+    expect(chosen()).toEqual(['us', 'arial_10'])
+    await goTo(number)
+    page.unmount()
+    render(<App />)
+    await waitFor(() => expect(lit()).not.toEqual([]))
+    if (number === 12) await next('Finish')
+    else await close()
+    if (number === 4) await user.click(screen.getByRole('link', { name: 'Check another document' }))
+    await screen.findByRole('heading', { name: 'Check a Word document' })
+    expect(chosen()).toEqual(['european'])
+  })
+
+test('nothing is chosen for the next document after one was sent', async () => {
+  apiAnswers(answers())
+  render(<App />)
+  await uploadOwn()
+  act(() => { window.location.hash = '#/' })
+  await screen.findByRole('heading', { name: 'Check a Word document' })
+  expect(chosen()).toEqual([])
+})
+
+// --- A refresh ---
+
+test('the place is kept for this tab only, and is gone after closing and after Finish', async () => {
+  const kept = () => sessionStorage.getItem('docqa.tour')
+  await take()
+  await goTo(2)
+  expect(JSON.parse(kept()!)).toMatchObject({ runId: 'run-1', at: 1 })
+  expect(Object.keys(localStorage)).toEqual(['docqa.reviewer'])
+  await close()
+  expect(kept()).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Take the tour' }))
+  await screen.findByRole('region', { name: 'Tour' })
+  await goTo(12)
+  await next('Finish')
+  expect(kept()).toBeNull()
+})
+
+test.each([
+  'nonsense', 'null', '[]', '{"runId":"run-1"}', '{"runId":"run-1","at":12}', '{"runId":"run-1","at":-1}', '{"runId":5,"at":1}',
+])('a kept place that makes no sense is ignored: %s', (kept) => {
+  sessionStorage.setItem('docqa.tour', kept)
+  apiAnswers(answers())
+  render(<App />)
+  expect(card()).toBeNull()
+  expect(screen.getByRole('heading', { name: 'Check a Word document' })).toBeTruthy()
+})
+
+test('a kept place does not open the tour on another document', async () => {
+  sessionStorage.setItem('docqa.tour', '{"runId":"run-1","at":4,"chosen":{}}')
+  window.location.hash = '#/review/run-2'
+  apiAnswers(answers())
+  render(<App />)
+  await screen.findByRole('heading', { level: 1, name: 'own.docx' })
+  expect(card()).toBeNull()
+  expect(sessionStorage.getItem('docqa.tour')).toBeNull()
+})
+
+test('without storage in the browser the tour still works', async () => {
+  const refuse = () => { throw new DOMException('Blocked', 'SecurityError') }
+  for (const name of ['localStorage', 'sessionStorage'] as const) vi.spyOn(window, name, 'get').mockImplementation(refuse)
+  try {
+    await take()
+    await goTo(5)
+    expect(screen.getByText('Reviewing as Tour guest')).toBeTruthy()
+    await goTo(12)
+    await next('Finish')
+    expect(card()).toBeNull()
+  } finally {
+    vi.restoreAllMocks()
+  }
 })
 
 // --- The real buttons ---
@@ -295,23 +424,6 @@ test('Escape closes a question on the page first, and then the tour', async () =
 })
 
 // --- When something is missing ---
-
-test('without a name, the name form is what is highlighted, and the tour goes on', async () => {
-  localStorage.clear()
-  await take()
-  await goTo(5)
-  expect(within(lit()[0]).getByLabelText('Your name')).toBeTruthy()
-  await next()
-  await next()
-  expect(title()).toBe(STEPS[6].title)
-  expect(await within(card()!).findByText(NOT_HERE)).toBeTruthy()
-  expect(lit()).toEqual([])
-  await user.type(screen.getByLabelText('Your name'), 'Asha Example')
-  await user.click(screen.getByRole('button', { name: 'Save name' }))
-  await waitFor(() => expect(within(card()!).queryByText(NOT_HERE)).toBeNull()) // as soon as it is there
-  await next()
-  expect(title()).toBe(STEPS[7].title)
-})
 
 test('a name typed on the Upload page is there on the next page', async () => {
   localStorage.clear()

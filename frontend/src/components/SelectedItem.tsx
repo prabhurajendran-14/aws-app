@@ -135,7 +135,7 @@ export function SelectedItem(props: Props) {
       )}
       {problem && <Message>{problem}</Message>}
       <div data-tour="buttons" className="flex flex-col gap-3.5">
-        <div data-tour={kind === 'flag' && !decision ? 'red-buttons' : undefined} className="flex flex-col gap-3.5">
+        <div data-tour={kind === 'flag' ? 'red-buttons' : undefined} className="flex flex-col gap-3.5">
           {choices}
         </div>
         <div className="flex gap-2.5">

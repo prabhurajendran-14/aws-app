@@ -36,6 +36,9 @@ function PieceText({ piece }: { piece: Segment }) {
   )
 }
 
+/** What the tour finds it by: open, or decided with something to see. */
+const markOf = (finding: ReviewFinding) => (finding.decision ? (textLook(finding) && 'done') || undefined : finding.kind)
+
 /** Pieces next to each other that look the same, because the same finding comes first. */
 function groups(pieces: Segment[]): Segment[][] {
   const found: Segment[][] = []
@@ -70,7 +73,7 @@ export function HighlightedText({ text, fonts, findings, names, selectedId, onPi
     return (
       <span
         key={position} {...shared} role="button" tabIndex={0} aria-pressed={finding.id === selectedId}
-        aria-label={findingLabel(finding, names)} data-mark={finding.decision ? undefined : finding.kind}
+        aria-label={findingLabel(finding, names)} data-mark={markOf(finding)}
         onKeyDown={(event: KeyboardEvent) => {
           if (event.key !== 'Enter' && event.key !== ' ') return
           event.preventDefault() // a space would scroll the page

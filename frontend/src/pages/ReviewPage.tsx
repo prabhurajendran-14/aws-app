@@ -14,11 +14,11 @@ import { downloadAddress, UPLOAD_ADDRESS } from '../lib/address'
 import { DOCUMENT_TYPES, FONTS } from '../lib/choices'
 import { focusTitle } from '../lib/focus'
 import { inOrder } from '../lib/findings'
-import { rememberReviewer, reviewerName } from '../lib/reviewer'
-import type { Wanted } from '../lib/tour'
+import { rememberReviewer, reviewerOf } from '../lib/reviewer'
+import { wantedItem, type Wanted } from '../lib/tour'
 import type { Action, Report, Review, ReviewFinding } from '../types/api'
 
-/** wanted: the item that the tour talks about. */
+/** wanted: the kind of item that the tour talks about. */
 export function ReviewPage({ runId, wanted }: { runId: string; wanted?: Wanted }) {
   const [opened, setOpened] = useState<{ review: Review; report: Report }>()
   const [problem, setProblem] = useState('')
@@ -49,7 +49,7 @@ const firstOpen = (findings: ReviewFinding[]) => findings.find((finding) => !fin
 
 function OpenReview({ first, report, wanted }: { first: Review; report: Report; wanted?: Wanted }) {
   const [review, setReview] = useState(first)
-  const [reviewer, setReviewer] = useState(reviewerName)
+  const [reviewer, setReviewer] = useState(() => reviewerOf(first))
   const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState('')
   const findings = inOrder(review.findings)
@@ -66,10 +66,7 @@ function OpenReview({ first, report, wanted }: { first: Review; report: Report; 
   const [shownFor, setShownFor] = useState<Wanted>()
   if (wanted !== shownFor) {
     setShownFor(wanted)
-    const fits = ({ decision, kind, skill }: ReviewFinding) =>
-      !decision && (wanted === 'fix' ? kind === 'fix' : skill === wanted)
-    const now = findings.find((finding) => finding.id === selectedId)
-    const next = now && fits(now) ? undefined : findings.find(fits)
+    const next = wanted && wantedItem(findings, wanted, selectedId)
     if (next) {
       setSelectedId(next.id)
       setProblem('')
@@ -164,7 +161,7 @@ function OpenReview({ first, report, wanted }: { first: Review; report: Report; 
 
   function saveName(name: string) {
     rememberReviewer(name)
-    setReviewer(reviewerName())
+    setReviewer(name.trim())
     focusItem()
   }
 

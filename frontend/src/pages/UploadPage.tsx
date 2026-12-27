@@ -9,6 +9,7 @@ import { Input } from '../components/ui/input'
 import { Label } from '../components/ui/label'
 import { reviewAddress } from '../lib/address'
 import { rememberReviewer, reviewerName } from '../lib/reviewer'
+import { SAMPLE_CHOSEN, type Chosen } from '../lib/tour'
 import type { DocumentType, FontChoice } from '../types/api'
 
 const TYPES: { value: DocumentType; name: string; rule: string }[] = [
@@ -54,15 +55,25 @@ function Choice({ name, value, chosen, onChoose, width, children }: ChoiceProps)
   )
 }
 
-type Props = { onTour: (runId: string) => void; finished: boolean } // finished: the tour, just now
+type Props = {
+  chosen: Chosen
+  onChoose: (chosen: Chosen) => void
+  touring: boolean // the tour is at this page
+  finished: boolean // the tour, just now
+  onTour: (runId: string) => void
+}
 
-export function UploadPage({ onTour, finished }: Props) {
+export function UploadPage({ chosen, onChoose, touring, finished, onTour }: Props) {
   const title = useRef<HTMLHeadingElement>(null)
   useEffect(() => { if (finished) title.current?.focus() }, [finished])
   const [checking, setChecking] = useState(false)
   const [problem, setProblem] = useState('')
-  const [documentType, setDocumentType] = useState<DocumentType>()
-  const [font, setFont] = useState<(typeof FONTS)[number]>()
+  // The tour shows the choices of its sample. What the user tries then is gone when it ends.
+  const [tried, setTried] = useState<Chosen>()
+  if (!touring && tried) setTried(undefined)
+  const shown = touring ? { ...SAMPLE_CHOSEN, ...tried } : chosen
+  const choose = (choice: Chosen) => (touring ? setTried({ ...tried, ...choice }) : onChoose({ ...chosen, ...choice }))
+  const font = FONTS.find(({ value }) => value === shown.font)
 
   // The browser itself refuses to send the form while the name or a choice is missing, and says which one.
   async function send(event: FormEvent<HTMLFormElement>) {
@@ -80,6 +91,7 @@ export function UploadPage({ onTour, finished }: Props) {
     try {
       const runId = await checkDocument(
         file, answers.get('document_type') as DocumentType, answers.get('font') as FontChoice)
+      onChoose({}) // the next document starts without a choice
       if (form.isConnected) window.location.hash = reviewAddress(runId) // unless the person has left this page
     } catch (error) {
       setProblem((error as ApiError).message)
@@ -125,7 +137,7 @@ export function UploadPage({ onTour, finished }: Props) {
               {TYPES.map(({ value, name, rule }) => (
                 <Choice
                   key={value} name="document_type" value={value} width="flex-[1_1_220px]"
-                  chosen={documentType} onChoose={() => setDocumentType(value)}
+                  chosen={shown.documentType} onChoose={() => choose({ documentType: value })}
                 >
                   <span className="flex flex-col gap-0.5">
                     <span className="font-medium">{name}</span>
@@ -139,7 +151,7 @@ export function UploadPage({ onTour, finished }: Props) {
               {FONTS.map((choice) => (
                 <Choice
                   key={choice.value} name="font" value={choice.value} width="flex-[1_1_150px]"
-                  chosen={font?.value} onChoose={() => setFont(choice)}
+                  chosen={shown.font} onChoose={() => choose({ font: choice.value })}
                 >
                   <span className={choice.face}>{choice.name}</span>
                 </Choice>
@@ -174,7 +186,7 @@ export function UploadPage({ onTour, finished }: Props) {
           running this app. Text for the AI checks is sent to Anthropic, which may keep it for a limited time.
         </p>
       </main>
-      <ExamplePage documentType={documentType} face={font && `${font.face} ${font.size}`} />
+      <ExamplePage documentType={shown.documentType} face={font && `${font.face} ${font.size}`} />
     </div>
   )
 }

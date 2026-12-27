@@ -12,7 +12,7 @@ import { reportAddress, reviewAddress, UPLOAD_ADDRESS } from '../lib/address'
 import { focusTitle } from '../lib/focus'
 import { isFontFix } from '../lib/findings'
 import { changesIn, plural, RESULTS, SAFETY, summary } from '../lib/result'
-import { rememberReviewer, reviewerName } from '../lib/reviewer'
+import { rememberReviewer, reviewerOf } from '../lib/reviewer'
 import { useResult, type Opened } from '../lib/useResult'
 import type { CheckState, Mark, ParagraphBlock, Problem, Result, ReviewFinding, SafetyCheck } from '../types/api'
 
@@ -121,7 +121,7 @@ export function DownloadPage({ runId }: { runId: string }) {
 
 function OpenResult({ first }: { first: Opened }) {
   const [{ review, result }, setShown] = useState(first)
-  const [reviewer, setReviewer] = useState(reviewerName)
+  const [reviewer, setReviewer] = useState(() => reviewerOf(first.review))
   const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState('')
   const title = useRef<HTMLHeadingElement>(null)
@@ -227,7 +227,7 @@ function OpenResult({ first }: { first: Opened }) {
                 canUndo={(id) => Boolean(reviewer) && canUndo(id)}
               />
               {needsName && (
-                <NameForm onName={(given) => { rememberReviewer(given); setReviewer(reviewerName()) }} />
+                <NameForm onName={(given) => { rememberReviewer(given); setReviewer(given.trim()) }} />
               )}
               {problem && <Message>{problem}</Message>}
               <p role="status">{saving && 'Undoing the fix and checking the new copy…'}</p>

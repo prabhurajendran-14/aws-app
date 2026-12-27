@@ -1,4 +1,5 @@
-/** Where the spotlight of the tour is, and where there is room for its card. All sizes are in pixels. */
+/** Where the spotlight of the tour is, what is in it, and where there is room for its card. All sizes are in pixels. */
+import type { Seen, Step } from './tour'
 
 export type Box = { left: number; top: number; right: number; bottom: number }
 export type Side = 'right' | 'left' | 'bottom' | 'top'
@@ -70,22 +71,38 @@ export const inWindow = ({ left, top, right, bottom }: Box) =>
 const isAlone = (mark: Element) => mark.getClientRects().length < 2
   && ![mark.previousSibling, mark.nextSibling].some((beside) => beside instanceof Element && beside.matches('[data-mark]'))
 
-/** The parts with this data-tour name. For "marks" it is an open blue and an open red mark in the text:
- * rather two that are easy to see, and then the two nearest to each other. Never in the same paragraph,
- * where their rings could touch. */
-export function partsOf(name: string): HTMLElement[] {
-  if (name !== 'marks') return [...document.querySelectorAll<HTMLElement>(`[data-tour="${name}"]`)].slice(0, 1)
-  const blue = [...document.querySelectorAll<HTMLElement>('[data-mark="fix"]')]
-  const red = [...document.querySelectorAll<HTMLElement>('[data-mark="flag"]')]
+/** An open blue and an open red mark in the text: rather two that are easy to see, and then the two nearest
+ * to each other. In the same paragraph, where their rings could touch, only when there are no others.
+ * With one colour left it is one mark, and with none a decided one. */
+function marks(): HTMLElement[] {
+  const all = (kind: string) => [...document.querySelectorAll<HTMLElement>(`[data-mark="${kind}"]`)]
   const paragraph = (mark: Element) => mark.closest('[data-paragraph]')
-  const cost = (pair: Element[]) => {
-    const { top, bottom } = together(pair.map((mark) => mark.getBoundingClientRect()))
-    return bottom - top + pair.filter((mark) => !isAlone(mark)).length * window.innerHeight
+  const cost = (group: Element[]) => {
+    const { top, bottom } = together(group.map((mark) => mark.getBoundingClientRect()))
+    return bottom - top + window.innerHeight * (group.filter((mark) => !isAlone(mark)).length
+      + (group.length > 1 && paragraph(group[0]) === paragraph(group[1]) ? 10 : 0))
   }
-  const pairs = blue.flatMap((one) => red.filter((other) => paragraph(one) !== paragraph(other))
-    .map((other) => ({ pair: [one, other], cost: cost([one, other]) })))
-  if (!pairs.length) return [...blue, ...red].slice(0, 1)
-  return pairs.reduce((best, other) => (other.cost < best.cost ? other : best)).pair
+  const [blue, red] = [all('fix'), all('flag')]
+  const pairs = blue.flatMap((one) => red.map((other) => [one, other]))
+  const groups = pairs.length ? pairs : [...blue, ...red].map((mark) => [mark])
+  if (!groups.length) return all('done').slice(0, 1)
+  return groups.map((group) => ({ group, cost: cost(group) }))
+    .reduce((best, other) => (other.cost < best.cost ? other : best)).group
+}
+
+/** The parts that a step highlights now. */
+export function partsOf({ targets, or }: Pick<Step, 'targets' | 'or'>): HTMLElement[] {
+  const find = (name: string) => (name === 'marks' ? marks()
+    : [...document.querySelectorAll<HTMLElement>(`[data-tour~="${name}"]`)].slice(0, 1))
+  const parts = targets.flatMap(find)
+  return parts.length || !or ? parts : find(or)
+}
+
+/** What can be read in these parts. */
+export function seenIn(parts: HTMLElement[]): Seen {
+  const buttons = parts.flatMap((part) => [...part.querySelectorAll('button, a')].map((one) => one.textContent.trim()))
+  const kinds = parts.flatMap((part) => part.dataset.mark ?? [])
+  return { buttons, marks: kinds, text: parts.map((part) => part.textContent).join(' ') }
 }
 
 /** The panels with their own scroll bar that a part is in, from the inside out. */
@@ -107,9 +124,11 @@ export function boxesOf(parts: Element[], card: Size): Box[] {
   })
   return pieces.map(({ part, box }) => {
     const { top, bottom } = box
-    for (const panel of panelsOf(part)) box = within(box, panel.getBoundingClientRect())
+    const panels = panelsOf(part).map((panel) => panel.getBoundingClientRect())
+    for (const panel of panels) box = within(box, panel)
     if (box.top === box.bottom && top !== bottom) return box
-    const around = { left: box.left - AROUND, top: box.top - AROUND, right: box.right + AROUND, bottom: box.bottom + AROUND }
+    let around = { left: box.left - AROUND, top: box.top - AROUND, right: box.right + AROUND, bottom: box.bottom + AROUND }
+    for (const panel of panels) around = within(around, panel)
     const beside = roomFor(around, card, size).some(([side, left]) => (side === 'left' || side === 'right') && left >= 0)
     const most = size.height - (beside ? 2 * CLEAR : 2 * EDGE + card.height + BESIDE + ARROW)
     return { ...around, bottom: Math.min(around.bottom, around.top + most) }
@@ -133,15 +152,19 @@ export function scrollTo(
   parts: Element[], card: HTMLElement, selected?: Element | null,
 ): { box: Element; from: number; to: number }[] {
   const page = document.documentElement
-  const panels = panelsOf(parts[0])
+  const last = parts[parts.length - 1] // the last decision, if it is a part too, always stays in view
+  const panels = panelsOf(last)
   const start = [...panels, page].map((box) => ({ box, from: box.scrollTop }))
   const size = { width: card.offsetWidth, height: card.offsetHeight }
   selected?.scrollIntoView({ block: 'nearest' })
 
   for (const panel of panels) {
-    const [part, box] = [parts[0].getBoundingClientRect(), panel.getBoundingClientRect()]
-    if (part.top - AROUND >= box.top + EDGE && part.bottom + AROUND <= box.bottom - EDGE) continue
-    panel.scrollTop += part.top - box.top - Math.max(EDGE + AROUND, (box.height - part.height) / 2)
+    const [part, box] = [last.getBoundingClientRect(), panel.getBoundingClientRect()]
+    const above = panel.querySelector<HTMLElement>('[data-tour~="last-decision"]')?.offsetHeight ?? 0
+    if (part.top - AROUND >= box.top + above + EDGE && part.bottom + AROUND <= box.bottom - EDGE) continue
+    const middle = Math.max(above + EDGE + AROUND, (box.height + above - part.height) / 2)
+    const lowest = box.height - part.height - AROUND // where a tall part still ends inside the panel
+    panel.scrollTop += part.top - box.top - Math.max(above + AROUND, Math.min(middle, lowest))
   }
 
   const all = together(boxesOf(parts, size))

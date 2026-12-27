@@ -1,10 +1,10 @@
 import type { RefObject } from 'react'
 
 /** Dims the page around the parts. It takes no clicks, so everything below it still works. */
-export function Spotlight({ lit, drawing, target }: { lit: boolean; drawing: RefObject<SVGSVGElement | null>; target: string }) {
+export function Spotlight({ lit, drawing }: { lit: boolean; drawing: RefObject<SVGSVGElement | null> }) {
   return (
     <svg
-      ref={drawing} aria-hidden="true" data-tour-spotlight data-lit={lit ? target : undefined}
+      ref={drawing} aria-hidden="true" data-tour-spotlight data-lit={lit || undefined}
       className={`pointer-events-none fixed inset-0 z-10 size-full transition-opacity duration-250 motion-reduce:transition-none print:hidden ${lit ? '' : 'opacity-0'}`}
     >
       <mask id="tour-spotlight">

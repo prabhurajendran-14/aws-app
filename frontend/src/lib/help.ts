@@ -10,12 +10,14 @@ export const JOURNEY: Entry[] = [
   { term: 'Review', text: 'See the text with every problem marked, and decide on each one. This page is saved as you go, and its address opens the same document again.' },
   { term: 'Download', text: 'Get a new Word file with the changes you approved. It is checked again first.' },
   { term: 'Change report', text: 'See every decision with the person and the time, and print it or save it as a PDF.' },
+  { term: 'Take the tour', text: 'It shows all of this with a sample document, and you can try every button. You need no name: without one, the sample is reviewed as Tour guest. While the tour is on the Upload page it shows US and Arial 10, and your own choices come back when it ends. After a refresh it goes on at the same step.' },
+  { term: 'Leaving the tour', text: 'The X or the Escape key closes it, and the page stays where it is. The left and right arrow keys go back and forward.' },
 ]
 
 /** Every action, and what it does to the Word file. */
 export const ACTIONS: { title: string; entries: Entry[] }[] = [
   { title: 'Before the check', entries: [
-    { term: 'Your name', text: 'It is saved with every decision and shown in the change report. It is remembered in this browser. It is not written in the Word file.' },
+    { term: 'Your name', text: 'It is saved with every decision and shown in the change report. It is remembered in this browser. It is not written in the Word file. Your own documents always need it.' },
     { term: 'Document type', text: 'It sets the spaces after a sentence: two for a US document, one for a European, financial or marketing document.' },
     { term: 'Body font', text: 'Body text in any other font or size is reported.' },
     { term: 'Check document', text: 'It uploads the document and checks it. Your original file is never changed.' },
@@ -33,7 +35,7 @@ export const ACTIONS: { title: string; entries: Entry[] }[] = [
     { term: 'Confirm', text: 'The new file gets the words you typed, in the look of the words they replace. Nothing is saved before you press it.' },
     { term: 'Correct in Word', text: 'It is a real problem and you will correct it yourself. The file does not change, and the item is listed on the Download page.' },
     { term: 'Not a problem', text: 'The text is right as it is. The file does not change.' },
-    { term: 'Undo', text: 'It takes back one decision, in any order, and leaves the others. It is in the item and beside the last decision. A file you have already downloaded does not change.' },
+    { term: 'Undo', text: 'It takes back one decision, in any order, and leaves the others. It is in the item and beside the last decision, which stays in view above the item. A file you have already downloaded does not change.' },
   ] },
   { title: 'Deciding on many items', entries: [
     { term: 'Accept all fixes', text: 'It shows how many fixes each check has. Untick a check to leave its fixes out, then confirm. Red items are never included. Cancel or the Escape key closes it without a change.' },

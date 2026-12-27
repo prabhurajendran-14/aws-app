@@ -20,7 +20,7 @@ type Props = {
 export function TourCard({ step, number, count, onMove, onClose, onFinish }: Props) {
   const card = useRef<HTMLDivElement>(null)
   const title = useRef<HTMLHeadingElement>(null)
-  const { lit, missing, side, anchor, drawing } = useSpotlight(step, card)
+  const { words, lit, missing, side, anchor, drawing } = useSpotlight(step, card)
 
   function move(steps: 1 | -1) {
     if (number + steps < 1 || number + steps > count) return
@@ -50,7 +50,7 @@ export function TourCard({ step, number, count, onMove, onClose, onFinish }: Pro
 
   return (
     <>
-      <Spotlight lit={lit} drawing={drawing} target={step.target} />
+      <Spotlight lit={lit} drawing={drawing} />
       <Popover.Root open>
         <Popover.Anchor virtualRef={anchor} />
         <Popover.Content
@@ -71,7 +71,7 @@ export function TourCard({ step, number, count, onMove, onClose, onFinish }: Pro
           >
             <div aria-live="polite" className="flex flex-col gap-1.5">
               <h2 ref={title} tabIndex={-1} className="pr-9 text-lg/tight font-semibold outline-none">{step.title}</h2>
-              <p className="text-[15px]">{step.text}</p>
+              <p className="text-[15px]">{words}</p>
             </div>
             {missing && <p className="text-sm text-ink-soft">You cannot see this part right now.</p>}
             <div className="flex items-center gap-2">
