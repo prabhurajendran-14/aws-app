@@ -1,10 +1,12 @@
 """Guardrail tests. API failures are simulated with FakeBackend; nothing calls the network."""
+import tracemalloc
 import zipfile
+import zlib
 
 import httpx
 import pytest
 
-from docqa.config import Limits, LLMSettings, Settings
+from docqa.config import CONFIG_PATH, Limits, LLMSettings, Settings, load_settings
 from docqa.guardrails import (
     InputError,
     check_paragraph_limit,
@@ -147,6 +149,98 @@ def test_rejects_oversized_file(new_doc, tmp_path):
     new_doc.save(path)
     with pytest.raises(InputError, match="limit"):
         validate_input(path, Limits(max_file_mb=0.001))
+
+
+MB = 1024 * 1024
+TOO_LARGE = "This file unpacks to more than 1 MB, which is the limit."
+
+
+def packed(path, text=b"<w:document/>", others=(), says=None, method=zipfile.ZIP_DEFLATED):
+    """A zip that looks like a .docx. says: the size it gives for its text, with a checksum that fits that size."""
+    with zipfile.ZipFile(path, "w", method) as archive:
+        archive.writestr("word/document.xml", text)
+        for number, data in enumerate(others):
+            archive.writestr(f"word/media/image{number}.png", data)
+        if says is not None:  # the list at the end of a zip is written when it is closed
+            info = archive.getinfo("word/document.xml")
+            info.file_size, info.CRC = says, zlib.crc32(text[:says])
+    return path
+
+
+def test_a_file_can_unpack_to_exactly_the_limit(tmp_path):
+    validate_input(packed(tmp_path / "a.docx", b"x" * MB), Limits(max_unpacked_mb=1))
+
+
+@pytest.mark.parametrize("text, others", [
+    (b"x" * (MB + 1), []), (b"x", [b"x" * (MB // 2)] * 2)], ids=["one part", "all parts together"])
+def test_rejects_a_small_file_that_unpacks_to_too_much(tmp_path, monkeypatch, text, others):
+    path = packed(tmp_path / "a.docx", text, others)
+    assert path.stat().st_size < 10_000
+    monkeypatch.setattr(zipfile.ZipFile, "open", lambda *args: pytest.fail("The file was unpacked."))
+    with pytest.raises(InputError) as error:
+        validate_input(path, Limits(max_unpacked_mb=1))
+    assert str(error.value) == TOO_LARGE
+
+
+@pytest.mark.parametrize("says", [0, 100, MB])
+def test_a_file_cannot_lie_about_its_size(tmp_path, says):
+    """Python gives only as much as the file says, but by then it has unpacked the rest into memory too."""
+    path = packed(tmp_path / "a.docx", b"x" * (40 * MB), says=says)
+    tracemalloc.start()
+    try:
+        with pytest.raises(InputError) as error:
+            validate_input(path, Limits(max_unpacked_mb=1))
+        assert tracemalloc.get_traced_memory()[1] < MB
+    finally:
+        tracemalloc.stop()
+    assert str(error.value) == TOO_LARGE
+
+
+@pytest.mark.parametrize("says", [100, 2000])
+def test_rejects_a_wrong_size_below_the_limit(tmp_path, says):
+    with pytest.raises(InputError, match="could not be read"):
+        validate_input(packed(tmp_path / "a.docx", b"x" * 1000, says=says), Limits())
+
+
+@pytest.mark.parametrize("method", [zipfile.ZIP_BZIP2, zipfile.ZIP_LZMA])
+def test_rejects_a_compression_that_word_does_not_use(tmp_path, method):
+    """For these, Python has no limit on what one step unpacks."""
+    with pytest.raises(InputError, match="not a valid .docx"):
+        validate_input(packed(tmp_path / "a.docx", method=method), Limits())
+
+
+def test_rejects_a_damaged_part(tmp_path):
+    path = packed(tmp_path / "a.docx", b"some text", method=zipfile.ZIP_STORED)
+    path.write_bytes(path.read_bytes().replace(b"some text", b"same text"))
+    with pytest.raises(InputError, match="could not be read"):
+        validate_input(path, Limits())
+
+
+def test_rejects_a_part_with_a_password(tmp_path):
+    path = packed(tmp_path / "a.docx")
+    data = bytearray(path.read_bytes())
+    data[data.index(b"PK\x01\x02") + 8] |= 1  # the mark for a password, in the list at the end
+    path.write_bytes(data)
+    with pytest.raises(InputError, match="could not be read"):
+        validate_input(path, Limits())
+
+
+def test_a_long_document_with_pictures_is_far_below_the_limit(tmp_path, new_doc):
+    """The most paragraphs that the app takes, each with 90 words, and 8 MB of pictures."""
+    for number in range(Limits().max_paragraphs):
+        new_doc.add_paragraph(f"{number}. " + "The Supplier shall provide the Services under this Agreement. " * 10)
+    path = tmp_path / "long.docx"
+    new_doc.save(path)
+    with zipfile.ZipFile(path, "a") as archive:
+        archive.writestr("word/media/image1.png", bytes(8 * MB))
+    validate_input(path, load_settings().limits)
+    with zipfile.ZipFile(path) as archive:
+        assert sum(info.file_size for info in archive.infolist()) < 20 * MB
+
+
+@pytest.mark.parametrize("path", sorted((CONFIG_PATH.parent / "data").rglob("*.docx")), ids=lambda path: path.stem)
+def test_accepts_the_sample_documents(path):
+    validate_input(path, load_settings().limits)
 
 
 def test_rejects_too_many_paragraphs(sample):

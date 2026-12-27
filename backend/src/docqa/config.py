@@ -43,6 +43,7 @@ class LLMSettings(BaseModel):
 
 class Limits(BaseModel):
     max_file_mb: float = 10
+    max_unpacked_mb: float = 50  # a .docx is a zip file
     max_paragraphs: int = 2000
 
 

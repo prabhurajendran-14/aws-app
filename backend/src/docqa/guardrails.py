@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import html
 import re
+import sys
 import zipfile
+import zlib
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -27,6 +29,12 @@ def without_ending(message: str) -> str:
 
 # --- Input limits -------------------------------------------------------------
 
+MB = 1024 * 1024
+CHUNK = 64 * 1024  # bytes unpacked at a time
+WORD_USES = {zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED}
+NOT_VALID, NOT_READABLE = "This is not a valid .docx file.", "The .docx file could not be read."
+
+
 def validate_input(path: Path, limits: Limits) -> None:
     """Reject wrong file types, oversized files and files that are not real .docx."""
     path = Path(path)
@@ -34,15 +42,46 @@ def validate_input(path: Path, limits: Limits) -> None:
         raise InputError(f"Only .docx files are accepted, not '{path.suffix or 'no extension'}'.")
     if not path.is_file():
         raise InputError("File not found.")
-    size_mb = path.stat().st_size / (1024 * 1024)
+    size_mb = path.stat().st_size / MB
     if size_mb > limits.max_file_mb:
         raise InputError(f"File is {size_mb:.1f} MB; the limit is {limits.max_file_mb:g} MB.")
     # A .docx is a zip archive with word/document.xml inside. Renamed files fail here.
     if not zipfile.is_zipfile(path):
-        raise InputError("This is not a valid .docx file.")
-    with zipfile.ZipFile(path) as archive:
-        if "word/document.xml" not in archive.namelist():
-            raise InputError("This is not a valid .docx file.")
+        raise InputError(NOT_VALID)
+    try:
+        with zipfile.ZipFile(path) as archive:
+            if "word/document.xml" not in archive.namelist():
+                raise InputError(NOT_VALID)
+            check_unpacked_size(archive, limits)
+    # RuntimeError: a part has a password, or is packed in a way that Python does not know.
+    except (zipfile.BadZipFile, zlib.error, EOFError, RuntimeError, UnicodeDecodeError) as error:
+        raise InputError(NOT_READABLE) from error
+
+
+def check_unpacked_size(archive: zipfile.ZipFile, limits: Limits) -> None:
+    """Refuse a small file that would fill the memory once it is unpacked.
+
+    First by the sizes that the file gives. They can be false, so every part is then unpacked in small pieces,
+    which are counted and thrown away, and a part must have the size it gives.
+    """
+    too_large = f"This file unpacks to more than {limits.max_unpacked_mb:g} MB, which is the limit."
+    room = int(limits.max_unpacked_mb * MB)
+    parts = archive.infolist()
+    if sum(part.file_size for part in parts) > room:
+        raise InputError(too_large)
+    if any(part.compress_type not in WORD_USES for part in parts):  # Python cannot unpack others in small pieces
+        raise InputError(NOT_VALID)
+    for part in parts:
+        given, part.file_size = part.file_size, sys.maxsize  # Python would stop at the given size
+        size = 0
+        with archive.open(part) as file:
+            while piece := file.read(CHUNK):
+                size += len(piece)
+                if size > room:
+                    raise InputError(too_large)
+        if size != given:
+            raise InputError(NOT_READABLE)
+        room -= size
 
 
 def check_paragraph_limit(doc: Document, limits: Limits) -> None:

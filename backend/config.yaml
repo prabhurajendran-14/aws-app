@@ -25,6 +25,7 @@ routing:
 
 limits:
   max_file_mb: 10
+  max_unpacked_mb: 50            # a .docx is a zip file, and a small one can unpack to something huge
   max_paragraphs: 2000
 
 tracing:

@@ -8,7 +8,7 @@ from pathlib import Path
 
 from docqa import tracing
 from docqa.config import Settings
-from docqa.guardrails import InputError, check_paragraph_limit, validate_input
+from docqa.guardrails import NOT_READABLE, InputError, check_paragraph_limit, validate_input
 from docqa.llm_client import CallBudgetExceeded, LLMClient, LLMUnavailableError
 from docqa.models import Document, Finding
 from docqa.parser import parse_docx
@@ -21,7 +21,7 @@ def load_document(path: Path, settings: Settings) -> Document:
     try:
         doc = parse_docx(path)
     except Exception as error:  # python-docx raises many kinds of error on broken files
-        raise InputError("The .docx file could not be read.") from error
+        raise InputError(NOT_READABLE) from error
     check_paragraph_limit(doc, settings.limits)
     return doc
 
