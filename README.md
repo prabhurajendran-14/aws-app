@@ -46,7 +46,7 @@ The owner did these tests on 28 December 2026. All of them passed. The automatic
 | Wrong access codes, with a made-up visitor address in each request | After ten wrong codes the app answers 429, so the made-up addresses did not help |
 | Delete now | The file and the text records were gone from S3 and DynamoDB |
 | Going around CloudFront | The load balancer is internal, and three direct requests got no answer |
-| A release during a check | The old container finished the check, and `/health` kept answering |
+| A release during a check | A check of 400 paragraphs, started while a new version (#26) was being released, finished normally. `/health` kept answering |
 | A release that is broken on purpose | AWS went back to the old version by itself. `/health` was asked 206 times in 17 minutes, and every answer was good |
 
 ## Tech stack
@@ -271,6 +271,8 @@ python scripts/correct_one.py data/synthetic/dev/engagement_letter_19.docx corre
 It runs no AI checks, never changes the original and never overwrites a file.
 
 ## How changes are made
+
+`develop` is the default branch, and every merge into it releases to AWS. `main` is kept for a future production version, and nothing is released from it.
 
 1. Create a branch from `develop`.
 2. Write a short spec and get it approved.

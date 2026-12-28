@@ -56,7 +56,7 @@ After a rollback the old version is live, the pipeline is red, and the faulty co
 - A container that starts and looks healthy but gives wrong answers. Tests must catch that.
 - Other Terraform changes in the same release, such as a changed permission. Only the container goes back.
 
-This comes from the AWS documentation and the Terraform provider's source code. **It has not been tried.** The first task after building should be to release a deliberately broken image and watch it roll back.
+This comes from the AWS documentation and the Terraform provider's source code. **It was tried on 28 December 2026** with a deliberately broken release: ECS went back after about 10 minutes, the pipeline turned red, and the old version kept answering.
 
 ## Diagram
 

@@ -2,7 +2,9 @@
 
 How the application gets from GitHub to AWS. Update this in the same pull request as any change to Docker, the workflows or Terraform.
 
-**State on 27 December 2026:** the Terraform code and the pipelines are written and checked without AWS. Nothing has been applied yet, so none of the commands below has been tried ([plan](../plans/aws-hosting.md)).
+**State on 28 December 2026:** the app is live on AWS. The owner has done the setup below, and every merge to `develop` releases a new version. The commands under [Removing everything](#removing-everything) have not been tried yet. What was tested is in the [README](../../README.md#what-was-tested-on-aws).
+
+`develop` is the default branch on GitHub. `main` is kept for a future production version, and no pipeline runs for it.
 
 ## The pipelines
 
@@ -153,7 +155,7 @@ Merge a pull request into `develop`. **From then on it costs about $41 a month**
    aws cloudfront list-distributions --query "DistributionList.Items[?Comment=='docqa-dev'].DomainName" --output text
    ```
 
-3. Before anyone gets the address, do the tests in the [spec](../specs/aws-hosting.md#how-we-will-know-it-works).
+3. Before anyone gets the address, do the tests in the [spec](../specs/aws-hosting.md#how-we-will-know-it-works). For the app that is live now, they were done on 28 December 2026.
 
 **If the first release fails,** there is no earlier version to go back to. Look at why the container stopped:
 
@@ -173,7 +175,7 @@ To run the pipeline again, open the run on GitHub and choose **Re-run failed job
 ## Every later release
 
 - The new container starts beside the old one. When it is healthy, visitors get the new one, and the old one has 120 seconds to finish a check.
-- **If the new container fails three times, ECS goes back to the version before**, and the pipeline turns red. The faulty code is still on `develop`, so fix or revert it with a new pull request.
+- **If the new container fails three times, ECS goes back to the version before**, and the pipeline turns red. The faulty code is still on `develop`, so fix or revert it with a new pull request. This was tried on 28 December 2026: it took about 10 minutes, and the old version kept answering.
 - Only the container goes back. Other changes to AWS in the same release stay.
 - `terraform plan` on a pull request only shows what would change. The role for it can change nothing. It cannot take the lock on the state either, so it needs `-lock=false`.
 - The pipeline cannot delete the table or the documents bucket. A change that would replace one of them fails, and the owner decides.

@@ -34,7 +34,7 @@ The app checks 1, 2, 3 at the start of main headings. It does not check numbers 
 The app does not check curly or straight quotes, justification, page breaks, headings left alone at the end of a page, page numbers, margins, section breaks, the table of contents or the order of definitions.
 
 - **Why:** the owner moved these to keep the proof of concept small.
-- **Next:** quotes, justification, page breaks and headings, once the app is live. The rest later.
+- **Next:** quotes, justification, page breaks and headings, now that the app is live. The rest later.
 
 ### Spacing follows fixed rules
 
@@ -150,19 +150,20 @@ The tour's sample document shows AI results from an earlier check. The rest of i
 
 ## For people who run the app
 
+The app has been live on AWS since 28 December 2026. The [README](../README.md#what-was-tested-on-aws) lists what was tested there. **Use made-up documents only.** The limits of the hosting, such as cost, rollback and traffic inside AWS that is not encrypted, are in [decision 0005](decisions/0005-host-on-ecs-fargate.md).
+
 | Limit | Why | Next |
 |---|---|---|
-| **Do not put it online yet.** The hosting is written, but nothing was tried on AWS | It is the next step | [The hosting plan](plans/aws-hosting.md) |
-| The check at the start does not notice a role that may not write to the table or the bucket | It only looks for a record and a file that do not exist, so that it changes nothing | † The first upload on AWS shows it |
+| On AWS, nobody has seen yet that a document is deleted after 24 hours, or that the limits of 2 checks at once and 50 a day refuse an upload | Only the automatic tests cover them, with a stand-in for AWS | † Look in S3 and DynamoDB a day after an upload |
+| The check at the start does not notice a role that may not write to the table or the bucket | It only looks for a record and a file that do not exist, so that it changes nothing | † The first upload on AWS shows it. With today's roles it worked |
 | One visitor cannot be signed out alone. A new access code signs everyone out | The cookie is only signed, not kept on the server ([0010](decisions/0010-access-code-and-cookie.md)) | † Real accounts, if they are ever needed |
 | Wrong access codes are counted in memory, so a restart forgets them, and two containers would count apart | One container runs at a time ([0010](decisions/0010-access-code-and-cookie.md)) | † Count them in the table, if there are ever more containers |
-| That a visitor cannot send a false `CloudFront-Viewer-Address` was not tested | AWS's documentation does not say it in so many words | Test it on AWS before anyone gets the address |
 | Deleting empties the app's own files. It does not reach backups, copies made by other programs, or parts of the disk that a file has given back | † The app cannot see them | † Encrypted storage on AWS, and no backups of documents |
 | On a computer with Langfuse keys and `capture_content` on, the AI requests with document text are also in Langfuse, and the app does not delete them there | Both are off unless someone sets them. The AWS setup has no Langfuse | † Leave it off for real documents |
 | No evaluation score covers the two checks on spaces, only tests with made-up text | The labels of the samples do not include them ([0003](decisions/0003-new-checks-stay-out-of-the-evaluation.md)) | † Label the samples again if the checks change much |
 | `check_one.py` asks for no choices, so it leaves those two checks out | It came with the original project | † Let it take the two choices |
 | A fix to a check may be needed in two repositories | The original stays as it was shown ([0002](decisions/0002-separate-repository-for-aws.md)) | † Stop maintaining the original |
-| The database and files are on the local disk | † Simple, and enough for one computer | DynamoDB and S3. A container's disk is erased with it |
+| On a laptop, the database and files are on the local disk | † Simple, and enough for one computer | Done for AWS, with DynamoDB and S3, because a container's disk is erased with it |
 | A laptop has no limit on how many checks run at once or per day | † One person uses it there | † Nothing planned |
 | A file made on purpose can still use too much memory. With 48 MB of very many tiny pieces of text, reading it took more than 1 GB, and it was not done after six minutes (tried on a busy laptop). The same size with ordinary text took about 220 MB | The unpacked size is limited to 50 MB, and the count of paragraphs does not see tiny pieces inside them. Online, only people with the access code can upload | † Lower `max_unpacked_mb`, or count the pieces before the file is read |
 | The paragraph limit is applied after the file is read, so a small file with very many paragraphs keeps the server busy | † The limit was added to the finished reader | Count the paragraphs first |
@@ -173,5 +174,3 @@ The tour's sample document shows AI results from an earlier check. The rest of i
 | The server's log does not show which page someone opened | The page address comes after the `#` ([0007](decisions/0007-page-addresses-after-the-hash.md)) | † Nothing planned |
 | The page does not show undone decisions. The API has the full history | The report shows what counts now | † A history page, if someone asks |
 | A pull request from somebody else's copy of the repository shows no `terraform plan` | It gets no access to AWS | † Nothing planned |
-
-The hosting on AWS is written but not running yet. Its limits, such as cost, rollback and traffic inside AWS that is not encrypted, are in [decision 0005](decisions/0005-host-on-ecs-fargate.md).

@@ -1,6 +1,6 @@
 # Comparison and recommendation
 
-**Status: approved on 26 December 2026.** The choice is recorded in [decision 0005](../decisions/0005-host-on-ecs-fargate.md). Nothing has been built on AWS yet.
+**Status: approved on 26 December 2026.** The choice is recorded in [decision 0005](../decisions/0005-host-on-ecs-fargate.md). Option 2 has been live on AWS since 28 December 2026.
 
 **Approved: [Option 2, standard ECS on Fargate](02-ecs-fargate.md), not ECS Express Mode.** For a two-week demo it costs about $19, and it is the only option where AWS rolls back a failed release by itself.
 
@@ -142,7 +142,7 @@ For Options 1 and 2. The review code already reaches its data through two small 
 
 Each AI check has at most 8 turns and reads up to 60 paragraphs at a time, so it cannot finish on documents of more than 420 paragraphs. The app leaves the AI checks out for those and says so. Text in tables, headers, footers and footnotes isn't checked today, and the report says so.
 
-The corrected copy is built and checked again for every result and download. That took 4.6 seconds for 400 paragraphs with 2,800 fixes ([decision 0004](../decisions/0004-change-text-in-place.md)), and the app accepts up to 2,000 paragraphs. A small container or function may be slower, and web requests have time limits: 30 seconds at API Gateway in Option 1, and 30 by default at CloudFront in Option 2. Measure it on AWS, then lower the paragraph limit if needed.
+The corrected copy is built and checked again for every result and download. That took 4.6 seconds for 400 paragraphs with 2,800 fixes ([decision 0004](../decisions/0004-change-text-in-place.md)), and the app accepts up to 2,000 paragraphs. A small container or function may be slower, and web requests have time limits: 30 seconds at API Gateway in Option 1, and 30 by default at CloudFront in Option 2. On AWS, 1,950 paragraphs with Calibri 11 took 5 seconds on the Download page, so the paragraph limit was not lowered.
 
 ### Pipeline
 
@@ -153,7 +153,7 @@ In all three options, GitHub Actions runs the pipeline and Terraform defines the
 | Pull request into `develop` | Lint, tests, image build, `terraform plan` |
 | Merge to `develop` | Lint, tests, image build, push to ECR tagged with the commit, `terraform apply`, check the live address |
 
-- GitHub signs in to AWS with OIDC, so there are no stored AWS keys. Sign-in already works, but the role has no permissions yet.
+- GitHub signs in to AWS with OIDC, so there are no stored AWS keys. The role gets its permissions from the first Terraform folder ([decision 0011](../decisions/0011-roles-in-the-first-folder.md)).
 - `terraform plan` on pull requests needs a second, read-only role, as noted in [decision 0001](../decisions/0001-sign-in-to-aws-with-oidc.md).
 - Terraform state goes in its own private, encrypted S3 bucket with versioning and locking. It is never the bucket that holds documents.
 - If a release fails: ECS goes back by itself in Option 2, the alias stays on the old version in Option 1, and the deploy script restarts the previous image in Option 3.
@@ -192,10 +192,10 @@ The code can also send run details, such as counts, times and cost, to Langfuse,
 
 ## What has not been checked
 
-- Nothing here has been built or run on AWS. The rollback behaviour comes from AWS's documentation and the Terraform provider's source code.
-- 60 seconds per document and 0.5 vCPU with 1 GB for the container are guesses. Measure them.
+- Options 1 and 3 were never built or run on AWS. Option 2 is live, and its rollback was tried ([results](../../README.md#what-was-tested-on-aws)).
+- 60 seconds per document was a guess. On AWS, a check of 400 paragraphs took 16.8 seconds. 0.5 vCPU with 1 GB was enough for every test there, but nobody noted how much memory was used.
 - Lambda's start-up delay and the image size are unknown until the image exists.
-- The deletion times come from AWS's documentation. Test that "Delete now" and the automatic deletion really remove the document, the quotes, the typed text and the file name, and that none of them reach the logs, even through an error message.
+- "Delete now" was tried on AWS, and the file and the text records were gone. The deletion times come from AWS's documentation. Still to test there: that the automatic deletion really removes the document, the quotes, the typed text and the file name, and that none of them reach the logs, even through an error message.
 - Costs leave out tax, unusual traffic and anything else in the AWS account.
 
 ## Decisions

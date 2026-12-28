@@ -6,7 +6,7 @@ Finished plans are history and are not rewritten, so some still have open boxes.
 
 | Plan | State |
 |---|---|
-| [aws-hosting.md](aws-hosting.md) | **In progress.** The tests on AWS are left |
+| [aws-hosting.md](aws-hosting.md) | Finished |
 | [aws-storage.md](aws-storage.md) | Finished |
 | [guided-tour.md](guided-tour.md), [chapters](tour-chapters.md) | Finished |
 | [react-frontend.md](react-frontend.md) | Finished |

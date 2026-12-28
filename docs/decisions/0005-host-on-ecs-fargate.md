@@ -3,6 +3,8 @@
 Status: Accepted
 Date: 2026-12-26
 
+> **Note of 28 December 2026:** the app is live on AWS, and the rollback was tried with a broken release and worked ([results](../../README.md#what-was-tested-on-aws)). The text below is as it was decided.
+
 ## Why this came up
 
 The app needs a home on AWS for a demo of about two weeks. It must run from a Docker image, be defined in Terraform, and go back to the previous version by itself when a release fails. Three options were compared. The project's AWS reviewer approved Option 2 on 26 December 2026.

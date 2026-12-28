@@ -1,7 +1,7 @@
 # Hosting on AWS: plan
 
 Spec: [../specs/aws-hosting.md](../specs/aws-hosting.md)
-Status: In progress. Parts 1 to 4 are built and checked without AWS. Part 5 waits for the owner's steps in the [guide](../deployment/README.md#setting-it-up-once).
+Status: Finished. The app has been live on AWS since 28 December 2026.
 
 **Goal:** the app is live on AWS, a failed release goes back by itself, and the tests of the spec have been run there.
 
@@ -64,13 +64,28 @@ Two parts never change the same file, except `README.md`, where each has its own
 
 - [x] `checks.yml` (lint, tests, `terraform validate` and its tests), used by `pull-request.yml` and `deploy.yml`. The image is not in it: a release pushes the same image that it has just checked, so both build it in their own job.
 - [x] The plan on pull requests uses the read-only role, and is skipped for other people's copies.
-- [ ] Logs show no account ID, secret or address of a person. Written that way, and to be looked at after the first run with AWS.
+- [x] Logs show no account ID, secret or address of a person. The logs of pull request #26 and of its release were searched on 28 December 2026: no account ID, key, email address or address of the app was found.
 - [x] After `apply`, `/health` must return the new commit, and the access code must be asked for: `scripts/check-release.sh`.
 - [x] The role addresses are GitHub secrets, not variables, because GitHub prints a variable in the log. The account ID is masked as well.
 
 ## Part 5: First release
 
-The owner runs the first commands from the guide. Then come the tests on AWS from the spec, in its order, and what they showed goes into the documents.
+- [x] The owner ran the first commands from the guide.
+- [x] The first release, on 28 December 2026. No permission was missing.
+- [x] The tests on AWS from the [spec](../specs/aws-hosting.md#how-we-will-know-it-works), done by the owner on the same day. All passed. The [README](../../README.md#what-was-tested-on-aws) has the results.
+- [x] What they showed is in the documents.
+
+More about some of them:
+
+| Test in the spec | What was done |
+|---|---|
+| 5. False visitor addresses | Twelve wrong codes, each with another address: ten answers 401, then 429 |
+| 6. Not open from the internet | One direct request to the load balancer and two to the container. All three timed out |
+| 7. A broken image | The release of #24. ECS went back after about 10 minutes and the pipeline turned red. #25 removed the fault |
+| 8. A release during a check | Twice: with a forced new deployment, and with 400 paragraphs during the release of #26 |
+| 9. A long document | 1,950 paragraphs with Calibri 11, not 2,000. The check took 7 seconds, Review 2, "Accept all fixes" 4 and the Download page 5. CloudFront is set to wait 120 seconds, so the limit was not lowered |
+
+**Not tried on AWS:** the deletion after 24 hours, the limits of 2 checks at once and 50 a day, a long document that needs a new font on every paragraph (Arial 10), and how much memory a long document uses. With the container's size on a laptop, that document used 172 MB, and its slowest step took 16 seconds.
 
 ## Problems we hit
 

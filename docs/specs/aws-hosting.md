@@ -1,11 +1,11 @@
 # Hosting on AWS
 
-Status: Approved
+Status: Approved. Built, and live on AWS since 28 December 2026 ([results](../plans/aws-hosting.md#part-5-first-release))
 Approved by and date: project owner, 27 December 2026
 
 ## The problem
 
-The app works on a laptop, and its code can already use S3, DynamoDB and an access code. Nothing runs on AWS yet. Colleagues cannot open it, and nobody has seen whether a failed release really goes back to the previous version.
+This was the state before the first release: the app works on a laptop, and its code can already use S3, DynamoDB and an access code, but nothing runs on AWS. Colleagues cannot open it, and nobody has seen whether a failed release really goes back to the previous version.
 
 The hosting itself is already approved: one container on standard ECS with Fargate ([Option 2](../architecture/02-ecs-fargate.md), [decision 0005](../decisions/0005-host-on-ecs-fargate.md)). This spec says what must be true before and after the first release. It does not choose the hosting again.
 

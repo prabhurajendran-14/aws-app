@@ -3,6 +3,8 @@
 Status: Accepted
 Date: 2026-12-27
 
+> **Note of 28 December 2026:** the app is live on AWS, and no permission was missing in the releases so far. The text below is as it was decided.
+
 ## Why this came up
 
 The pipeline creates the app on AWS. The container needs two roles of its own, and the pipeline needs permissions. Somebody has to create those. A pipeline that can create a role can also give that role every right, and then use it. All its other limits would then mean nothing.
