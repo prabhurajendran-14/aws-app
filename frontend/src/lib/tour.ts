@@ -20,21 +20,46 @@ export type Step = {
   select?: Wanted // the kind of item that the Review page shows for it
   title: string
   words: Words[] // the first that fits. The usual one comes first, and is also there while the page loads
+  note?: string
+  points?: string[]
+  plain?: { term: string; text: string }[] // difficult words that are first seen here
+  questions?: { question: string; answer: string }[] // each fact is in the code, or measured (docs/plans/tour-chapters.md)
 }
 
 /** What can be read in the highlighted parts now. */
 export type Seen = { buttons: string[]; marks: string[]; text: string }
 
+/** One for each page. The first step, the welcome, and the last one, the recap, are in none. */
+export const CHAPTERS: { page: Step['page']; name: string; about: string }[] = [
+  { page: 'upload', name: 'Upload', about: 'your choices and your file' },
+  { page: 'review', name: 'Review', about: 'decide on each problem' },
+  { page: 'download', name: 'Download', about: 'get your new copy' },
+  { page: 'report', name: 'Change report', about: 'see who decided what' },
+]
+
 export const STEPS: Step[] = [
+  { page: 'upload', targets: ['purpose'], title: 'Welcome', words: [
+    { text: 'You upload a Word document, the app marks what looks wrong, and you decide what changes. Press Next to see everything, or go to a chapter.' },
+  ] },
   { page: 'upload', targets: ['purpose'], title: 'Check before it goes out', words: [
     { text: 'This app finds style and consistency problems in a Word document and helps you correct them. Small mistakes are easy to miss when you check by hand.' },
   ] },
   { page: 'upload', targets: ['choices'], title: 'Two choices', words: [
     { text: 'The document type sets the spacing rules, and the font is what the text is checked against. The sample is checked as US with Arial 10.' },
   ] },
+  { page: 'upload', targets: ['file'], title: 'Your own document', words: [
+    { text: 'After the tour, choose your file here. The sample needs none.' },
+  ], note: 'This is a proof of concept, so please use only made-up documents.', questions: [
+    { question: 'Which files can I use?', answer: 'Word files that end in .docx, with at most 10 MB and 2,000 paragraphs. The three AI checks run up to 420 paragraphs.' },
+    { question: 'How long does a check take?', answer: 'In our tests, 20 paragraphs took about 6 seconds and 400 took about 17. After 5 minutes the app asks the AI nothing more and shows what it has.' },
+    { question: 'Where does my text go?', answer: 'Text for the three AI checks goes to the AI provider, which may keep it for a limited time.' },
+  ] },
   { page: 'review', targets: ['checklist'], title: 'What was checked', words: [
     { says: / left/, text: 'Each line is one check, with the number of items left to decide. Choose a line to go to its first open item, so that nothing is forgotten.' },
     { text: 'Each line is one check, and Done means that nothing is left to decide. Choose a line to see its first item again.' },
+  ], plain: [
+    { term: 'Non-breaking space', text: 'a space that keeps two words on the same line, such as "3 May".' },
+    { term: 'Cross-reference', text: 'words that point to another part of the document, such as "section 8".' },
   ] },
   { page: 'review', targets: ['marks'], title: 'Blue and red', words: [
     { marks: ['fix', 'flag'], text: 'Blue is something the app can fix, with a blue line for a wrong font or size. Red needs your judgement, so spend your time there.' },
@@ -54,6 +79,8 @@ export const STEPS: Step[] = [
     { buttons: ['Change text', 'Correct in Word', 'Not a problem'], text: 'This red item is selected for you, but not decided. Type other words with Change text, or press Correct in Word or Not a problem, because only you know what is meant.' },
     { buttons: ['Correct in Word', 'Not a problem'], text: 'This red item is selected for you, but not decided. Press Correct in Word or Not a problem, because only you know what is meant.' },
     { buttons: ['Undo'], text: 'This red item is already decided. Press Undo to take that back and decide again.' },
+  ], plain: [
+    { term: 'Defined term', text: 'a word to which the document gives one fixed meaning, such as "Client".' },
   ] },
   { page: 'review', targets: ['all-fixes'], title: 'Many fixes at once', words: [
     { buttons: ['Accept all fixes'], without: ['Undo everything'], text: 'Accept all fixes asks first and leaves the red items alone. After that, Undo everything takes them all back.' },
@@ -69,6 +96,8 @@ export const STEPS: Step[] = [
   ] },
   { page: 'download', targets: ['download'], title: 'Your copy and its report', words: [
     { text: 'You download a new Word file, and your original is never changed. Change report opens a list of every decision, to keep with the file.' },
+  ], questions: [
+    { question: 'When is my document deleted?', answer: 'About 24 hours after the upload, or at once with Delete now at the bottom of this page.' },
   ] },
   { page: 'report', targets: ['decisions'], title: 'Who decided what', words: [
     { says: /No decisions have been made/, text: 'Your decisions are listed here, with the person and the time, and you have made none yet. You can print the report or save it as a PDF, for when someone asks what was changed.' },
@@ -77,7 +106,20 @@ export const STEPS: Step[] = [
   { page: 'report', targets: ['not-checked'], title: 'What the app does not do', words: [
     { text: 'Tables, headers, footers and footnotes are not checked, so read those yourself. The Help page lists every other limit.' },
   ] },
+  { page: 'report', targets: ['summary'], title: 'In short', words: [{ text: '' }], points: [
+    'The app marks the problems, and you decide on each one.',
+    'You get a new Word file, and your original is never changed.',
+    'Some parts are not checked, such as tables and footnotes, so read those yourself.',
+  ] },
 ]
+
+/** The chapter that a step is in, from 0. */
+export function chapterOf(at: number): number | undefined {
+  if (at === 0 || at === STEPS.length - 1) return undefined
+  return CHAPTERS.findIndex(({ page }) => page === STEPS[at].page)
+}
+
+export const firstStepOf = (chapter: number): number => STEPS.findIndex((_step, at) => chapterOf(at) === chapter)
 
 /** The words that are true for what is on the screen. */
 export function wordsFor({ words }: Step, seen: Seen): string {

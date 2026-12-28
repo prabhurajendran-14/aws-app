@@ -1,7 +1,7 @@
 # Chapters for the guided tour: plan
 
 Spec: the owner's request of 28 December 2026. The tour as it is now: [guided-tour.md](guided-tour.md).
-Status: Approved by the owner, 28 December 2026, with four changes: the line about made-up documents on step 4, the measured times only when the owner sends them, the whole card on the screen at every size with Next always visible (otherwise the answers of step 4 open when their question is pressed), and exactly the old behaviour and words for the old steps.
+Status: Approved by the owner, 28 December 2026, with four changes: the line about made-up documents on step 4, the measured times, which the owner sent the same day, the whole card on the screen at every size with Next always visible (otherwise the answers of step 4 open when their question is pressed), and exactly the old behaviour and words for the old steps.
 
 **Goal:** a visitor sees at once what the app does, can jump to the part they want, and finds the answer to a common worry where it comes up.
 
@@ -57,7 +57,7 @@ The checklist of step 5 is the first place where all three can be read. "Defined
 | Step | Question | Answer | Where it comes from |
 |---|---|---|---|
 | 4 | Which files can I use? | Word files that end in .docx, with at most 10 MB and 2,000 paragraphs. The three AI checks run up to 420 paragraphs. | `limits` in `config.yaml`, `guardrails.py`. 420 is `max_paragraphs_per_fetch` x (`max_tool_turns` - 1) in `config.py` |
-| 4 | How long does a check take? | In our tests, 20 paragraphs took about 6 seconds and 400 about 17. After 5 minutes the app asks the AI nothing more and shows what it has. | Measured on AWS, see below. `max_seconds_per_document` in `config.yaml` |
+| 4 | How long does a check take? | In our tests, 20 paragraphs took about 6 seconds and 400 took about 17. After 5 minutes the app asks the AI nothing more and shows what it has. | Measured on AWS, see below. `max_seconds_per_document` in `config.yaml` |
 | 4 | Where does my text go? | Text for the three AI checks goes to the AI provider, which may keep it for a limited time. | `docs/known-limits.md`, "Documents are kept for a day" |
 | 12 | When is my document deleted? | About 24 hours after the upload, or at once with Delete now at the bottom of this page. | `DeleteNow.tsx`, `review/deletion.py` |
 
@@ -69,7 +69,7 @@ The checklist of step 5 is the first place where all three can be read. "Defined
 | 400 | 12 | 16.8 |
 | 1,950 | 0, too long for the AI checks | 3.2 |
 
-These are single checks, so the text says "in our tests" and "about".
+**Each number is from one check only,** so the text says "in our tests" and "about". The owner approved the sentence with these numbers.
 
 ## The card
 

@@ -175,7 +175,7 @@ export function UploadPage({ chosen, onChoose, touring, finished, cameHome, code
             </Choices>
           </div>
 
-          <div className="flex max-w-[520px] flex-col gap-2">
+          <div data-tour="file" className="flex max-w-[520px] flex-col gap-2">
             <Label htmlFor="file">Word document</Label>
             {/* The box is the input itself, so a file dropped anywhere in it is taken by the browser. */}
             <div className="relative">

@@ -1,31 +1,55 @@
 import { Popover } from 'radix-ui'
-import { useEffect, useEffectEvent, useRef } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { ARROW, BELOW_HOME, BESIDE, EDGE } from '../lib/spotlight'
-import type { Step } from '../lib/tour'
+import { chapterOf, CHAPTERS, firstStepOf, type Step } from '../lib/tour'
 import { useSpotlight } from '../lib/useSpotlight'
 import { Spotlight } from './Spotlight'
+import { ChapterList, Chevron, MoreWords, Questions } from './TourExtras'
 import { Button } from './ui/button'
 
 type Props = {
   step: Step
   number: number // from 1
   count: number
-  onMove: (steps: 1 | -1) => void
+  onMove: (steps: number) => void
   onClose: () => void
   onFinish: () => void
 }
+
+const LIST = 'chapters'
+const BARS = { done: 'bg-primary/45', now: 'bg-primary', later: 'bg-divider' }
 
 /** One step of the tour, beside the part that it explains. The page behind it stays usable. */
 export function TourCard({ step, number, count, onMove, onClose, onFinish }: Props) {
   const card = useRef<HTMLDivElement>(null)
   const title = useRef<HTMLHeadingElement>(null)
+  const opener = useRef<HTMLButtonElement>(null)
   const { words, lit, missing, side, anchor, drawing } = useSpotlight(step, card)
+  // The list of chapters or the answer that the user opened, until the tour is at another step.
+  const [opened, setOpened] = useState<{ what: string; at: number }>()
+  if (opened && opened.at !== number) setOpened(undefined)
+  const open = (what: string | undefined) => setOpened(what === undefined ? undefined : { what, at: number })
 
-  function move(steps: 1 | -1) {
+  const isFirst = number === 1 // it has the list in its words
+  const chapter = chapterOf(number - 1)
+  const reached = chapter ?? (isFirst ? -1 : CHAPTERS.length)
+  const listing = !isFirst && opened?.what === LIST
+
+  function move(steps: number) {
     if (number + steps < 1 || number + steps > count) return
-    flushSync(() => onMove(steps))
+    flushSync(() => {
+      open(undefined)
+      onMove(steps)
+    })
     title.current?.focus({ preventScroll: true })
+  }
+
+  function toggleList() {
+    flushSync(() => open(listing ? undefined : LIST))
+    const links = card.current?.querySelector('nav')
+    const place = links?.querySelector<HTMLElement>('[aria-current]') ?? links?.querySelector('button') ?? opener.current
+    place?.focus({ preventScroll: true })
   }
 
   /** The user stays where they are. Only a focus that was in the card needs a new place. */
@@ -36,7 +60,7 @@ export function TourCard({ step, number, count, onMove, onClose, onFinish }: Pro
   }
 
   const onKey = useEffectEvent((event: KeyboardEvent) => {
-    if (event.key === 'Escape') close()
+    if (event.key === 'Escape') return listing ? toggleList() : close()
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return // for the browser
     if ((event.target as Element).closest?.('input, textarea, select, [contenteditable]')) return
     if (event.key === 'ArrowRight') move(1)
@@ -54,7 +78,7 @@ export function TourCard({ step, number, count, onMove, onClose, onFinish }: Pro
       <Popover.Root open>
         <Popover.Anchor virtualRef={anchor} />
         <Popover.Content
-          ref={card} role="region" aria-label="Tour" data-tour-card
+          ref={card} role="region" aria-label="Tour" data-tour-card data-opened={opened?.what}
           side={side} sideOffset={BESIDE} collisionPadding={{ top: BELOW_HOME, right: EDGE, bottom: EDGE, left: EDGE }} arrowPadding={14} sticky="always"
           updatePositionStrategy="always"
           onOpenAutoFocus={(event) => {
@@ -66,22 +90,32 @@ export function TourCard({ step, number, count, onMove, onClose, onFinish }: Pro
         >
           {/* A Popover keeps Tab inside. Here it must lead to the page, whose buttons can be tried. */}
           <div
-            className="flex max-h-[45vh] flex-col gap-3 overflow-y-auto p-4"
+            className={`flex max-h-[calc(100dvh-10rem)] flex-col ${isFirst ? 'pt-1' : 'pt-11'}`}
             onKeyDown={(event) => { if (event.key === 'Tab') event.stopPropagation() }}
           >
-            <div aria-live="polite" className="flex flex-col gap-1.5">
-              <h2 ref={title} tabIndex={-1} className="pr-9 text-lg/tight font-semibold outline-none">{step.title}</h2>
-              <p className="text-[15px]">{words}</p>
+            {/* Only this scrolls, so that Back and Next can always be seen. */}
+            <div className={`flex min-h-0 flex-col gap-3 overflow-y-auto px-4 pb-3 ${isFirst ? 'pt-3' : 'pt-0.5'}`}>
+              <div aria-live="polite" className="flex flex-col gap-1.5">
+                <h2 ref={title} tabIndex={-1} className={`text-lg/tight font-semibold outline-none ${isFirst ? 'pr-9' : ''}`}>{step.title}</h2>
+                {!listing && (
+                  <>
+                    {words && <p className="text-[15px]">{words}</p>}
+                    <MoreWords points={step.points} note={step.note} plain={step.plain} />
+                  </>
+                )}
+              </div>
+              {(isFirst || listing) && (
+                <ChapterList now={chapter} onChoose={(chosen) => move(firstStepOf(chosen) + 1 - number)} />
+              )}
+              {!listing && step.questions && <Questions questions={step.questions} opened={opened?.what} onOpen={open} />}
+              {missing && <p className="text-sm text-ink-soft">You cannot see this part right now.</p>}
             </div>
-            {missing && <p className="text-sm text-ink-soft">You cannot see this part right now.</p>}
-            <div className="flex items-center gap-2">
+            <div className="flex flex-none items-center gap-2 px-4 pb-4">
               <div aria-hidden="true" className="flex items-center gap-[3px]">
-                {Array.from({ length: count }, (_, at) => (
-                  <span
-                    key={at}
-                    className={`h-1.5 rounded-full ${at + 1 === number ? 'w-3.5 bg-primary' : `w-1.5 ${at < number ? 'bg-primary/45' : 'bg-divider'}`}`}
-                  />
-                ))}
+                {CHAPTERS.map(({ name }, at) => {
+                  const state = at < reached ? 'done' : at === reached ? 'now' : 'later'
+                  return <span key={name} data-bar={state} className={`h-1.5 w-4.5 rounded-full ${BARS[state]}`} />
+                })}
               </div>
               <p className="mr-auto text-sm whitespace-nowrap text-ink-soft">{number} of {count}</p>
               {number > 1 && (
@@ -91,6 +125,16 @@ export function TourCard({ step, number, count, onMove, onClose, onFinish }: Pro
                 {number < count ? 'Next' : 'Finish'}
               </Button>
             </div>
+            {/* At the top, but after Next, so that Tab and Shift+Tab from the title go where they always went. */}
+            {!isFirst && (
+              <button
+                ref={opener} type="button" aria-expanded={listing} onClick={toggleList}
+                className="absolute top-1 left-4 flex h-11 cursor-pointer items-center gap-1.5 text-sm font-medium text-primary hover:text-primary-hover"
+              >
+                {chapter === undefined ? 'Chapters' : `Chapter ${chapter + 1} of ${CHAPTERS.length}: ${CHAPTERS[chapter].name}`}
+                <Chevron up={listing} />
+              </button>
+            )}
             <button
               type="button" aria-label="Close tour" onClick={close}
               className="absolute top-1 right-1 flex size-11 cursor-pointer items-center justify-center rounded-md text-ink-soft hover:text-ink"

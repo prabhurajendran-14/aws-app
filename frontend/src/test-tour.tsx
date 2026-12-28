@@ -82,7 +82,7 @@ export const litButtons = () => lit().flatMap((part) =>
   [part, ...part.querySelectorAll('*')].filter((element) => element.matches('button, a, [role=button]'))
     .map((element) => element.textContent!.trim()))
 
-/** Goes on with Next, or back with Back, until this step, 1 to 12. */
+/** Goes on with Next, or back with Back, until this step, counted from 1. */
 export async function goTo(number: number, way = 'Next') {
   while (!within(card()!).queryByText(`${number} of ${STEPS.length}`)) {
     await next(way)

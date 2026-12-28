@@ -39,9 +39,9 @@ export function useSpotlight(step: Step, card: RefObject<HTMLElement | null>) {
     let beside: Side | undefined
     let path = ''
     let said = step.words[0].text
-    // The parts, their heights, and the selected item if the page moves on to another. When one of them
-    // changes, the parts are brought into view again.
-    let about: (Element | number | null)[] = []
+    // The parts, their heights, the selected item if the page moves on to another, and what is opened in the
+    // card. When one of them changes, the parts are brought into view again.
+    let about: (Element | number | string | null | undefined)[] = []
 
     function draw(boxes: Box[]) {
       shown.current = boxes
@@ -72,7 +72,9 @@ export function useSpotlight(step: Step, card: RefObject<HTMLElement | null>) {
       if (words !== said) flushSync(() => setRead({ step, words })) // before this frame is drawn
       said = words
       const selected = document.querySelector('[data-paragraph] [data-selected]')
-      const next = [...parts, ...parts.map((part) => part.offsetHeight), panelsOf(parts[0]).length ? selected : null]
+      const next = [
+        ...parts, ...parts.map((part) => part.offsetHeight), panelsOf(parts[0]).length ? selected : null, card.current.dataset.opened,
+      ]
       if (glide && (next.length !== about.length || next.some((one, at) => one !== about[at]))) glide = undefined
       about = next
       const size = { width: card.current.offsetWidth, height: card.current.offsetHeight }
