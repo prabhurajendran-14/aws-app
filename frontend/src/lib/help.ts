@@ -53,7 +53,7 @@ export const ACTIONS: { title: string; entries: Entry[] }[] = [
   ] },
   { title: 'Finishing', entries: [
     { term: 'Preview and download, or Preview draft', text: 'It opens the Preview page, also when findings are still open. You can come back with Back to review.' },
-    { term: 'Corrected copy and Original', text: 'They switch the preview between the new copy and your document as you uploaded it.' },
+    { term: 'Corrected copy and Original', text: 'They switch the preview between the new copy and your document as you uploaded it. The changes you approved are marked in both, and the paragraph you are reading stays in view.' },
     { term: 'Download Word file or Download draft', text: 'It saves a new file with “(corrected)” in its name, or “(draft)” while something is open.' },
     { term: 'Review flagged change, or Open this finding', text: 'On a blocked document: it opens the change that a safety check refused.' },
     { term: 'Undo this fix and check again', text: 'It is there only when a safety check failed because of one of your changes.' },

@@ -3,6 +3,10 @@ import type { Decision, Review, ReviewFinding } from '../types/api'
 /** A font fix has a line beside the paragraph, not a highlight. */
 export const isFontFix = (finding: ReviewFinding) => finding.font_after !== null
 
+/** Whether a finding is about spaces only: then its highlight has the words around them too. */
+export const isAboutSpaces = (finding: ReviewFinding) =>
+  finding.highlight_end - finding.highlight_start > finding.end - finding.start
+
 /** The first one without a decision, or else the first one. */
 export const firstOpen = (findings: ReviewFinding[]) => findings.find(({ decision }) => !decision) ?? findings[0]
 

@@ -1,9 +1,9 @@
 import { Fragment, type KeyboardEvent } from 'react'
-import { findingLabel, textLook } from '../lib/findings'
+import { findingLabel, isAboutSpaces, textLook } from '../lib/findings'
 import { segments, type Segment } from '../lib/segments'
 import { fontStyle } from '../lib/fonts'
 import type { FontPiece, ReviewFinding } from '../types/api'
-import { VisibleSpaces } from './VisibleSpaces'
+import { SpaceSigns } from './VisibleSpaces'
 
 type Props = {
   text: string
@@ -14,10 +14,6 @@ type Props = {
   selectedId: number | undefined
   onPick: (id: number) => void
 }
-
-/** Whether a finding is about spaces only: then its highlight has the words around them too. */
-const isAboutSpaces = (finding: ReviewFinding) =>
-  finding.highlight_end - finding.highlight_start > finding.end - finding.start
 
 /** A piece as it looks in the document. */
 function Piece({ piece }: { piece: Segment }) {
@@ -31,9 +27,7 @@ function PieceText({ piece }: { piece: Segment }) {
     !finding.decision && finding.start <= piece.start && piece.start < finding.end && isAboutSpaces(finding))
   if (!about || !isAboutSpaces(about)) return piece.text
   return (
-    <span className={`font-bold ${about.kind === 'fix' ? 'text-primary' : 'text-flag'}`}>
-      <VisibleSpaces text={piece.text} />
-    </span>
+    <SpaceSigns text={piece.text} kind={about.kind} />
   )
 }
 

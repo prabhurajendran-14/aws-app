@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, expect, test } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import App from '../App'
 import { apiAnswers, madeUpPiece, madeUpResult } from '../test-api'
 import { by, date, decided, FLAG, FONT, NB, REVIEW, spacing, term } from '../test-review'
@@ -78,7 +78,7 @@ test('what to correct in Word is listed and marked', async () => {
   await open(review, { ...READY, correct_in_word: [3], marks: [{ finding_id: 3, paragraph_index: 1, start: 17, end: 29 }] })
   const row = within(region('Correct in Word')).getByRole('listitem')
   expect(row.textContent).toBe('Defined termsThis term is not defined.“the Provider”')
-  expect(marks()).toEqual(['Paid.  Next', `5${NB}January`, 'the Supplier'])
+  expect(marks()).toEqual(['Paid.··Next', '5°January', 'the Supplier'])
   expect(screen.getByText(/Thick amber underline: to correct in Word\./)).toBeTruthy()
 })
 
@@ -117,7 +117,7 @@ test('a draft says what is still to decide', async () => {
 
 test('a draft marks the open items, and a wrong font has a line', async () => {
   await open(HALF, DRAFT)
-  expect(marks()).toEqual(['Paid. Next', `5${NB}January`, 'the Provider'])
+  expect(marks()).toEqual(['Paid.·Next', '5°January', 'the Provider'])
   const [fix, , flag] = paper().querySelectorAll('mark')
   expect([fix.className.includes('bg-fix'), flag.className.includes('bg-flag-pale')]).toEqual([true, true])
   expect(paper().querySelectorAll('[data-font-line]').length).toBe(1)
@@ -238,14 +238,14 @@ const asked = (fetch: Awaited<ReturnType<typeof open>>) =>
 test('the original is loaded when it is chosen, and only once', async () => {
   const fetch = await open(DONE, READY, { '/runs/run-1/original': () => Response.json({ blocks: ORIGINAL }) })
   expect(chosen()).toEqual(['Corrected copy'])
-  expect(marks()).toEqual(['Paid.  Next', `5${NB}January`, 'the Supplier'])
+  expect(marks()).toEqual(['Paid.··Next', '5°January', 'the Supplier'])
   expect(asked(fetch)).toBe(0)
 
   await user.click(screen.getByRole('button', { name: 'Original' }))
-  await waitFor(() => expect(paper().textContent).toBe('Paid. Next. Then rest.Due on 5 January the Provider pays.'))
+  await waitFor(() => expect(paper().textContent).toBe('Paid.·Next. Then rest.Due on 5·January the Provider pays.'))
   expect(chosen()).toEqual(['Original'])
-  expect(marks()).toEqual([])
-  expect(screen.getByText(/Your document as you uploaded it\. It is never changed\./)).toBeTruthy()
+  expect(marks()).toEqual(['Paid.·Next', '5·January', 'the Provider']) // the same places, with the old text
+  expect(screen.getByText(/The marked places are different in the corrected copy\./)).toBeTruthy()
   expect(screen.getByRole('link', { name: 'Download Word file' })).toBeTruthy() // still the corrected one
 
   await user.click(screen.getByRole('button', { name: 'Corrected copy' }))
@@ -253,6 +253,55 @@ test('the original is loaded when it is chosen, and only once', async () => {
   await user.click(screen.getByRole('button', { name: 'Original' }))
   expect(paper().textContent).toContain('the Provider')
   expect(asked(fetch)).toBe(1)
+})
+
+test('the signs are drawn only at the fixes for spaces, and the sentence above says what they are', async () => {
+  await open(DONE, READY)
+  expect(paper().textContent).toBe('Paid.··Next. Then rest.Due on 5°January the Supplier pays.')
+  expect([...paper().querySelectorAll('.text-primary')].map((sign) => sign.textContent)).toEqual(['··', '°'])
+  expect(screen.getByText(/° is a non-breaking space and · is an ordinary space\. These signs are not in the Word file\./)).toBeTruthy()
+  expect(screen.queryByText(/still open/)).toBeNull()
+})
+
+test('an approved font has a pale line in both copies, and an open one a solid line only in the corrected copy', async () => {
+  const lines = () => [...paper().querySelectorAll<HTMLElement>('[data-font-line]')].map((line) => [line.dataset.fontLine, /bg-\w+/.exec(line.className)![0]])
+  const second = { ...FONT, id: 10, paragraph_index: 1 }
+  const review = decided({ ...REVIEW, findings: [FONT, second] }, 9, 'accept')
+  await open(review, { ...DRAFT, undecided: [10], marks: [{ finding_id: 10, paragraph_index: 1, start: 0, end: 35 }] },
+    { '/runs/run-1/original': () => Response.json({ blocks: ORIGINAL }) })
+  expect(lines()).toEqual([['fixed', 'bg-fix'], ['open', 'bg-primary']])
+  await user.click(screen.getByRole('button', { name: 'Original' }))
+  await waitFor(() => expect(lines()).toEqual([['fixed', 'bg-fix']]))
+})
+
+test('without decisions the original has no marks, and says nothing about any', async () => {
+  await open(REVIEW, { ...DRAFT, undecided: [1, 2, 3] }, { '/runs/run-1/original': () => Response.json({ blocks: ORIGINAL }) })
+  await user.click(screen.getByRole('button', { name: 'Original' }))
+  await waitFor(() => expect(paper().textContent).toBe('Paid. Next. Then rest.Due on 5 January the Provider pays.'))
+  expect(marks()).toEqual([])
+  expect(screen.queryByText(/marked places|underline|sign/)).toBeNull()
+})
+
+test('the same paragraph stays at its place in the window when the copy is switched', async () => {
+  const page = document.documentElement
+  // Two paragraphs. The first is 300 pixels high in the corrected copy, and 340 in the original.
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    if (this.getAttribute('role') === 'group') return new DOMRect(0, 8, 300, 44)
+    const first = screen.queryByRole('article')?.textContent?.includes('the Provider') ? 340 : 300
+    return this.getAttribute('data-paragraph') === '1' ? new DOMRect(0, first - page.scrollTop, 300, 90) : new DOMRect(0, -page.scrollTop, 300, first)
+  })
+  try {
+    await open(DONE, READY, { '/runs/run-1/original': () => Response.json({ blocks: ORIGINAL }) })
+    page.scrollTop = 280 // the first paragraph ends behind the buttons, so the second is the one being read
+    await user.click(screen.getByRole('button', { name: 'Original' }))
+    await waitFor(() => expect(paper().textContent).toContain('the Provider'))
+    expect(page.scrollTop).toBe(320)
+    await user.click(screen.getByRole('button', { name: 'Corrected copy' }))
+    expect(page.scrollTop).toBe(280)
+  } finally {
+    page.scrollTop = 0
+    vi.restoreAllMocks()
+  }
 })
 
 test('a double click loads the original once', async () => {
