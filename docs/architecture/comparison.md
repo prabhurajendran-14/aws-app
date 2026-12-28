@@ -99,6 +99,8 @@ In every option the application's logs go to CloudWatch. They hold the run ID, s
 
 ### Code changes every option needs
 
+> **Note of 28 December 2026:** this section shows the code as it was before the hosting work. What Option 2 needs from the table below is now built. For how it works today, read the [README](../../README.md) and the [deployment guide](../deployment/README.md).
+
 Based on `backend/` at commit `464524f`. FastAPI, LangGraph, the seven rule checks, the three AI checks, the prompts and the guardrails are kept. Hosting adds no new checks.
 
 **Already built**, in `backend/src/docqa/review/` and the API: accepting and rejecting fixes, typed replacements, undo, the history, the safety checks and the corrected `.docx`. The React page for them is built too.
@@ -172,7 +174,7 @@ Also set a monthly spend limit in the Anthropic workspace, a daily limit on chec
 
 The document text and the file name are sent to Anthropic, which currently offers only "global" or "US" processing and deletes API data within 30 days by default. Deleting a document in our app, even with "Delete now", does not delete Anthropic's copy. That is fine for made-up test documents. Get approval before using real ones.
 
-The code can also send run details, including the file name, to Langfuse, a tracing service outside AWS. It does so only if Langfuse keys are set, so don't set them on AWS.
+The code can also send run details, such as counts, times and cost, to Langfuse, a tracing service outside AWS. It sends no file name, and no document text unless `capture_content` is switched on. It does so only if Langfuse keys are set, and the AWS setup has none.
 
 ### After the demo
 

@@ -2,7 +2,7 @@
 
 One file per feature, written and approved before the code. It says **what** is needed, not how to build it.
 
-File name: `<slug>.md`, matching the branch. Mockups and screenshots go in `assets/`.
+File name: `<slug>.md`, matching the branch. Approved screens are in [`docs/design/screens/`](../design/screens/README.md).
 
 ## Template
 

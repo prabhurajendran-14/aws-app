@@ -50,6 +50,7 @@ Update this table in the pull request that changes it.
 | Path | What it holds |
 |---|---|
 | `AGENTS.md` | Working rules for people and AI agents |
+| `LICENSE` | The MIT licence |
 | `backend/src/docqa/` | The checks, the workflow and the API |
 | `backend/tests/` | Tests |
 | `backend/prompts/` | Versioned prompts for the AI checks |
@@ -66,6 +67,20 @@ Update this table in the pull request that changes it.
 | `docs/specs/` | What each feature must do |
 | `docs/plans/` | The steps to build each feature |
 | `.github/` | The pipelines and the pull request template |
+
+Some file names in `backend/src/docqa/` are close to each other:
+
+| File | What it does |
+|---|---|
+| `checker.py` | Runs one check in the background, from the stored file to the saved result |
+| `workflow.py` | Puts the steps of a check in order |
+| `pipeline.py` | The steps themselves |
+| `skills/` | The checks: `rules/` in plain Python, `llm/` with the AI |
+| `review/` | Everything after a check: decisions, the corrected file and deleting |
+| `review/stores.py` | The two interfaces for saved data, and their version for a laptop |
+| `storage.py` | The SQLite database behind the laptop version |
+| `review/aws_stores.py` | The version for S3 and DynamoDB |
+| `models.py`, `review/models.py` | The data shapes of a check, and those of a review |
 
 ## Quick start
 
@@ -158,6 +173,7 @@ Open <http://127.0.0.1:8000/docs> and use `POST /check` to upload a `.docx`. Two
 |---|---|
 | `GET /runs/{run_id}/status` | `checking`, `ready`, `failed`, `refused` or `gone`, with a message for the last three |
 | `POST /runs/{run_id}/check` | Checks the stored document again after a failed check, without an upload |
+| `GET /runs/{run_id}` | The report of the check: findings, what was not checked, and whether it is complete |
 | `GET /runs/{run_id}/review` | The document's text, with every finding, its place and what can be done with it |
 | `POST /runs/{run_id}/preview` | The final text of a typed replacement, before it is saved |
 | `POST /runs/{run_id}/decisions` | Accept, reject, replace, mark or undo one or more findings |
