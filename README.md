@@ -1,8 +1,8 @@
 # AI Document QA Workflow on AWS
 
-A proof of concept based on the [AI Document QA Workflow](https://github.com/prabhurajendran-14/ai-document-qa-workflow). The aim is to run it as a web application on AWS. Today this repository holds the backend, the web page, and the code that puts them on AWS. Nothing is hosted yet.
+A proof of concept based on the [AI Document QA Workflow](https://github.com/prabhurajendran-14/ai-document-qa-workflow). It runs as a web application on AWS, and has been live since December 2026. This repository holds the backend, the web page, and the code that puts them on AWS.
 
-> **Do not put this app online yet.** The hosting is written, but nothing was tried on AWS. What is still to do, with the tests that come before anyone gets the address, is in [the hosting plan](docs/plans/aws-hosting.md).
+> **It is a proof of concept, so use only made-up documents.** A visitor needs an access code. The address and the code are not in this repository. Please ask the owner for them.
 >
 > **It deletes documents.** 24 hours after its upload, a document is deleted with its name, the quotes and the typed text. The first start after an update from an older version also deletes the older documents in `backend/uploads`. Save any corrected copy you still need before you start it.
 
@@ -16,23 +16,38 @@ Those checks were built and evaluated in the original project. This repository a
 
 | Area | State |
 |---|---|
-| Backend: checks and API | In `backend/`, runs locally |
+| Backend: checks and API | In `backend/`. Live on AWS, and runs on a laptop |
 | Document type and font choices | Done, in the API and the web page |
 | Non-breaking space and spacing checks | Done, in the API and the web page |
 | Accepting fixes, typed replacements, undo and the corrected `.docx` | Done, in the API and the web page |
 | Font and size as a fix | Done, in the API and the web page |
 | GitHub to AWS sign-in (OIDC) | Done, tested |
-| Architecture | Approved: ECS Fargate. Written, not on AWS yet |
-| Storage in S3 and DynamoDB | The code is done and tested with a stand-in. Not tried on AWS yet |
-| Deleting documents after 24 hours, or at once with Delete now | Done, for both kinds of storage. Not tried on AWS yet |
-| One shared access code | Done, in the API and the web page. Off on a laptop unless it is set. Not tried on AWS yet |
-| Safeguards for the app online: what it needs to start, and limits on checks and on the unpacked size | Done. Not tried on AWS yet |
-| React web page: upload, review, download, change report, Help and a guided tour | In `frontend/`, runs locally |
-| Docker images | One image for the page and the API. It runs on a laptop. Not tried on AWS yet |
-| Terraform | In `infra/`, checked without AWS. Not applied yet |
-| Pull request and deploy pipelines | In `.github/workflows/`. No release yet |
+| Architecture | ECS Fargate behind CloudFront. Live |
+| Storage in S3 and DynamoDB | Live |
+| Deleting documents after 24 hours, or at once with Delete now | Live. Delete now was tried on AWS. The deletion after 24 hours is covered by the automatic tests only |
+| One shared access code | Live, and tried on AWS. Off on a laptop unless it is set |
+| Safeguards for the app online: what it needs to start, and limits on checks and on the unpacked size | Live. The limits are covered by the automatic tests only |
+| React web page: upload, review, download, change report, Help and a guided tour with chapters | In `frontend/`. Live on AWS, and runs on a laptop |
+| Docker images | One image for the page and the API. It runs on AWS and on a laptop |
+| Terraform | In `infra/`. Applied |
+| Pull request and deploy pipelines | In `.github/workflows/`. A merge into `develop` releases the app |
 
 Update this table in the pull request that changes it.
+
+### What was tested on AWS
+
+The owner did these tests on 28 December 2026. All of them passed. The automatic tests need no AWS: on the same day, 1,744 for the backend and 448 for the web page passed.
+
+| Test | Result |
+|---|---|
+| The whole journey with a short made-up document | Upload, review, download and change report work, with all three AI checks |
+| How long a check takes | 20 paragraphs: 6.0 seconds. 400 paragraphs: 16.8 seconds. Each number is from one check |
+| A document of 1,950 paragraphs, close to the limit of 2,000 | With the font Calibri 11, it can be checked, reviewed and downloaded, and Word opens the copy. It is too long for the AI checks, so only the rules ran |
+| Wrong access codes, with a made-up visitor address in each request | After ten wrong codes the app answers 429, so the made-up addresses did not help |
+| Delete now | The file and the text records were gone from S3 and DynamoDB |
+| Going around CloudFront | The load balancer is internal, and three direct requests got no answer |
+| A release during a check | The old container finished the check, and `/health` kept answering |
+| A release that is broken on purpose | AWS went back to the old version by itself. `/health` was asked 206 times in 17 minutes, and every answer was good |
 
 ## Tech stack
 
@@ -237,7 +252,7 @@ The app refuses a document from the 24th hour on. It deletes what is due when it
 
 The first start after an update from an older version says how many documents are older than 24 hours, and deletes them. It also takes the file names out of the old lines in `logs/runs.jsonl`.
 
-With `aws` and a name missing or wrong, the app does not start and says which one. The bucket and the table do not exist yet: Terraform will make them. The table's records are described in `backend/src/docqa/review/aws_stores.py`, and the reasons are in [decision 0009](docs/decisions/0009-keep-document-text-apart.md).
+With `aws` and a name missing or wrong, the app does not start and says which one. Terraform makes the bucket and the table. The table's records are described in `backend/src/docqa/review/aws_stores.py`, and the reasons are in [decision 0009](docs/decisions/0009-keep-document-text-apart.md).
 
 ### Run a check from the command line
 
