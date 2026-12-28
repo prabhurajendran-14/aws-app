@@ -6,6 +6,12 @@ A proof of concept based on the [AI Document QA Workflow](https://github.com/pra
 >
 > **It deletes documents.** 24 hours after its upload, a document is deleted with its name, the quotes and the typed text. The first start after an update from an older version also deletes the older documents in `backend/uploads`. Save any corrected copy you still need before you start it.
 
+## Architecture
+
+[![GitHub Actions and Terraform release one container on ECS Fargate. Visitors reach it through CloudFront and a private load balancer. It uses S3, DynamoDB, Parameter Store, CloudWatch and the Anthropic API](docs/architecture/diagrams/02-ecs-fargate.png)](docs/architecture/02-ecs-fargate.md)
+
+How it works, and why it was chosen: [ECS Fargate](docs/architecture/02-ecs-fargate.md) and the [comparison with two other options](docs/architecture/comparison.md).
+
 ## Purpose
 
 Checking a Word document by hand before it goes out is slow, and small problems are easy to miss. This application checks fonts, headings, numbering, leftover markup, placeholders, defined terms, cross-references and party names, then shows a report. Uncertain findings go to a person to accept or reject.
@@ -134,6 +140,10 @@ On AWS, each finished check, also one of the tour's sample, writes one line of J
 | LLM | Claude, through the Anthropic API |
 | Storage | SQLite, a folder and a JSON log on the local disk. S3 and DynamoDB when chosen |
 | Tests | pytest and ruff, Vitest and oxlint |
+| Container | Docker, one image for the page and the API |
+| Hosting | AWS: CloudFront, a load balancer, ECS Fargate, S3, DynamoDB, Parameter Store and CloudWatch |
+| Infrastructure as code | Terraform |
+| Pipelines | GitHub Actions |
 
 ## Repository layout
 
