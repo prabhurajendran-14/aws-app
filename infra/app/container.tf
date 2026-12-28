@@ -6,10 +6,8 @@ locals {
   # The setting the container gets, and the parameter it comes from. The owner makes the parameters by hand. There must
   # be no data source for them here, because that would copy the values into Terraform's state.
   secrets = {
-    ANTHROPIC_API_KEY   = "anthropic-api-key"
-    DOCQA_ACCESS_CODE   = "access-code"
-    LANGFUSE_PUBLIC_KEY = "langfuse-public-key"
-    LANGFUSE_SECRET_KEY = "langfuse-secret-key"
+    ANTHROPIC_API_KEY = "anthropic-api-key"
+    DOCQA_ACCESS_CODE = "access-code"
   }
 
   settings = {
@@ -17,7 +15,6 @@ locals {
     DOCQA_BUCKET       = aws_s3_bucket.documents.id
     DOCQA_STORAGE      = "aws"
     DOCQA_TABLE        = aws_dynamodb_table.runs.name
-    LANGFUSE_BASE_URL  = var.langfuse_base_url
   }
 }
 

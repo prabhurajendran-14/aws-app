@@ -1,7 +1,7 @@
 # Two public subnets for the container, and two private ones for the load balancer. A load balancer needs two zones.
 #
 # There is no NAT gateway, because it costs more than the container. The container has a public address instead, only
-# to call Anthropic, Langfuse and AWS. Its security group lets nobody in from the internet.
+# to call Anthropic and AWS. Its security group lets nobody in from the internet.
 
 locals {
   zones = ["eu-west-2a", "eu-west-2b"]

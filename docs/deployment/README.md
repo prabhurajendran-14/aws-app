@@ -2,7 +2,19 @@
 
 How the application gets from GitHub to AWS. Update this in the same pull request as any change to Docker, the workflows or Terraform.
 
-**State on 27 December 2026:** the Terraform code is written and checked without AWS. Nothing in it has been applied yet, so none of the commands below has been tried. The pipelines are not built yet ([plan](../plans/aws-hosting.md)).
+**State on 27 December 2026:** the Terraform code and the pipelines are written and checked without AWS. Nothing has been applied yet, so none of the commands below has been tried ([plan](../plans/aws-hosting.md)).
+
+## The pipelines
+
+| When | File | What happens |
+|---|---|---|
+| Pull request into `develop` | `.github/workflows/pull-request.yml` | Lint and tests, the image is built and tried, and `terraform plan` shows what a merge would change. Nothing changes on AWS |
+| Merge to `develop` | `.github/workflows/deploy.yml` | The same checks, then the image is built, tried and pushed, `terraform apply` runs, and the new version is checked from outside |
+
+- Both use `checks.yml` for lint and tests, `scripts/check-image.sh` for the image, and the last step of a release is `scripts/check-release.sh`.
+- **The logs are public.** The account ID, the roles, the state bucket and the address of the app are hidden in them. Do not add a step that prints one of these in another form.
+- A pull request from somebody else's copy of the repository gets no plan, because it gets no access to AWS.
+- Two releases never run at once. When several wait, GitHub keeps only the newest, which holds the changes of the others.
 
 ## The parts
 
@@ -10,7 +22,7 @@ How the application gets from GitHub to AWS. Update this in the same pull reques
 |---|---|---|
 | Set up by hand | The owner, done | GitHub as an identity provider in AWS, the role `github-actions-dev`, and the GitHub environment `development`, limited to `develop` |
 | `infra/bootstrap` | The owner, once | A bucket for Terraform's state, the image store (ECR), the roles and their permissions, and the budget email |
-| Four secrets | The owner, once | The keys and the access code, in AWS Parameter Store |
+| Two secrets | The owner, once | The API key and the access code, in AWS Parameter Store |
 | `infra/app` | The pipeline, at every merge to `develop` | Everything else: network, load balancer, CloudFront, container, documents bucket, table and logs |
 
 - **State** is Terraform's record of what it has made. Without it, Terraform no longer knows what belongs to it.
@@ -84,7 +96,7 @@ terraform -chdir=infra/bootstrap apply
 
 It ends with three values for step 7. To see them again: `terraform -chdir=infra/bootstrap output`.
 
-### 6. Save the four secrets
+### 6. Save the two secrets
 
 Run this once for each secret, with the name changed.
 
@@ -99,16 +111,14 @@ unset VALUE
 |---|---|
 | `anthropic-api-key` | The key from the Anthropic Console |
 | `access-code` | The code that lets visitors in: at least 16 random characters, best from a password manager |
-| `langfuse-public-key` | From the Langfuse project |
-| `langfuse-secret-key` | From the Langfuse project |
 
 - **What it does:** `read -rs` waits for you to paste the value and press Enter. It shows nothing. The value goes straight to AWS, so it is neither on the screen nor in the history of the shell. AWS stores it encrypted.
-- **All four must exist,** or the container does not start.
+- **Both must exist,** or the container does not start.
 - **Cost:** none.
 - **To change one:** run it again with `--overwrite`. The container reads secrets only when it starts, so it needs a new release, or: `aws ecs update-service --region eu-west-2 --cluster docqa-dev --service docqa-dev --force-new-deployment`.
 - **To undo:** `aws ssm delete-parameter --region eu-west-2 --name /docqa-dev/anthropic-api-key`
 
-To see that all four are there, without their values:
+To see that both are there, without their values:
 
 ```bash
 aws ssm describe-parameters --region eu-west-2 --parameter-filters "Key=Name,Option=BeginsWith,Values=/docqa-dev/" --query "Parameters[].Name"
@@ -125,7 +135,7 @@ terraform -chdir=infra/bootstrap output -raw state_bucket | gh secret set TF_STA
 ```
 
 - **What it does:** saves the three values in GitHub. The first is only for the environment `development`. The other two are for the whole repository, because a pull request does not use that environment.
-- **Then remove the old variable,** which has the account ID in it: `gh variable delete AWS_ROLE_ARN --env development`. Only do this once `oidc-test.yml` is gone.
+- **Then remove the old variable,** which has the account ID in it: `gh variable delete AWS_ROLE_ARN --env development`. Nothing uses it any more.
 - **Cost:** none. **To undo:** `gh secret delete NAME`.
 
 ### 8. Set a spend limit at Anthropic
@@ -137,7 +147,12 @@ In the Anthropic Console, set a monthly limit for the workspace of this key. It 
 Merge a pull request into `develop`. **From then on it costs about $41 a month**, also without visitors ([estimate](../architecture/02-ecs-fargate.md#estimated-cost)).
 
 1. The pipeline builds the image, pushes it and runs `terraform apply` in `infra/app`. The first time can take half an hour, because CloudFront alone can take 15 minutes.
-2. It then shows the address of the app, `https://….cloudfront.net`.
+2. The log does not show the address of the app, because everybody can read it. This command does:
+
+   ```bash
+   aws cloudfront list-distributions --query "DistributionList.Items[?Comment=='docqa-dev'].DomainName" --output text
+   ```
+
 3. Before anyone gets the address, do the tests in the [spec](../specs/aws-hosting.md#how-we-will-know-it-works).
 
 **If the first release fails,** there is no earlier version to go back to. Look at why the container stopped:
@@ -150,7 +165,10 @@ aws logs tail docqa-dev --region eu-west-2 --since 1h
 | Message | What to do |
 |---|---|
 | `not authorized to perform` in the pipeline | A permission is missing. Add it in `infra/bootstrap`, repeat step 5, and run the pipeline again |
-| `ResourceInitializationError` with `ssm` | One of the four secrets is missing or has another name. Repeat step 6 |
+| `ResourceInitializationError` with `ssm` | One of the two secrets is missing or has another name. Repeat step 6 |
+| `Error acquiring the state lock` | A release was stopped in the middle. If no other is running, connect to the state as in [Remove the app](#2-remove-the-app), then: `terraform -chdir=infra/app force-unlock` with the ID from the message |
+
+To run the pipeline again, open the run on GitHub and choose **Re-run failed jobs**.
 
 ## Every later release
 
@@ -171,11 +189,7 @@ Names only. Never write values here.
 | `TF_STATE_BUCKET` | GitHub secret, repository | Where the state is. For `terraform init -backend-config` |
 | `/docqa-dev/anthropic-api-key` | AWS Parameter Store | `ANTHROPIC_API_KEY`, for the AI checks |
 | `/docqa-dev/access-code` | AWS Parameter Store | `DOCQA_ACCESS_CODE`, for letting visitors in, with at least 16 characters ([decision 0010](../decisions/0010-access-code-and-cookie.md)) |
-| `/docqa-dev/langfuse-public-key` | AWS Parameter Store | `LANGFUSE_PUBLIC_KEY`, for the counts, times and cost of each check |
-| `/docqa-dev/langfuse-secret-key` | AWS Parameter Store | `LANGFUSE_SECRET_KEY`, for the same |
 | Budget email address | Only the owner's computer and AWS | An email when the month passes $30 |
-
-The address of Langfuse is not secret. It is the variable `langfuse_base_url` in `infra/app`.
 
 ## What the image must hold
 
@@ -220,10 +234,10 @@ terraform -chdir=infra/app destroy -var "image_tag=$(git rev-parse HEAD)"
 ### 3. Remove the secrets
 
 ```bash
-aws ssm delete-parameters --region eu-west-2 --names /docqa-dev/anthropic-api-key /docqa-dev/access-code /docqa-dev/langfuse-public-key /docqa-dev/langfuse-secret-key
+aws ssm delete-parameters --region eu-west-2 --names /docqa-dev/anthropic-api-key /docqa-dev/access-code
 ```
 
-Also delete the keys themselves in the Anthropic Console and in Langfuse.
+Also delete the key itself in the Anthropic Console.
 
 ### 4. Remove the images, the state bucket and the roles
 

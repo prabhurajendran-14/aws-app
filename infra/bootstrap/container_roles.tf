@@ -2,7 +2,7 @@
 
 locals {
   # Made by the owner by hand. Terraform never sees the values.
-  secrets = ["anthropic-api-key", "access-code", "langfuse-public-key", "langfuse-secret-key"]
+  secrets = ["anthropic-api-key", "access-code"]
 
   table = "arn:aws:dynamodb:${local.region}:${local.account}:table/${local.name}"
   logs  = "arn:aws:logs:${local.region}:${local.account}:log-group:${local.name}"

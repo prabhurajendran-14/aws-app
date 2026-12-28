@@ -73,7 +73,6 @@ run "container_gets_the_agreed_settings" {
       DOCQA_BUCKET       = aws_s3_bucket.documents.id
       DOCQA_TABLE        = "docqa-dev"
       AWS_DEFAULT_REGION = "eu-west-2"
-      LANGFUSE_BASE_URL  = "https://cloud.langfuse.com"
     }
     error_message = "The settings of the container are not those in the plan."
   }
@@ -82,10 +81,8 @@ run "container_gets_the_agreed_settings" {
     condition = {
       for s in jsondecode(aws_ecs_task_definition.app.container_definitions)[0].secrets : s.name => s.valueFrom
       } == {
-      ANTHROPIC_API_KEY   = "arn:aws:ssm:eu-west-2:000000000000:parameter/docqa-dev/anthropic-api-key"
-      DOCQA_ACCESS_CODE   = "arn:aws:ssm:eu-west-2:000000000000:parameter/docqa-dev/access-code"
-      LANGFUSE_PUBLIC_KEY = "arn:aws:ssm:eu-west-2:000000000000:parameter/docqa-dev/langfuse-public-key"
-      LANGFUSE_SECRET_KEY = "arn:aws:ssm:eu-west-2:000000000000:parameter/docqa-dev/langfuse-secret-key"
+      ANTHROPIC_API_KEY = "arn:aws:ssm:eu-west-2:000000000000:parameter/docqa-dev/anthropic-api-key"
+      DOCQA_ACCESS_CODE = "arn:aws:ssm:eu-west-2:000000000000:parameter/docqa-dev/access-code"
     }
     error_message = "The secrets of the container are not those in the plan."
   }
@@ -94,14 +91,14 @@ run "container_gets_the_agreed_settings" {
   assert {
     condition = alltrue([
       for name in setsubtract(concat(keys(local.settings), keys(local.secrets)), ["AWS_DEFAULT_REGION"]) :
-      strcontains(join("\n", [for f in ["config.py", "tracing.py"] : file("../../backend/src/docqa/${f}")]), "\"${name}\"")
+      strcontains(file("../../backend/src/docqa/config.py"), "\"${name}\"")
     ])
     error_message = "The code does not read one of the settings."
   }
 
   # Such a data source would copy the values of the secrets into the state.
   assert {
-    condition = length(local.secrets) == 4 && !anytrue([
+    condition = length(local.secrets) == 2 && !anytrue([
       for f in fileset(".", "*.tf") : can(regex("(data|resource|ephemeral)\\s+\"aws_(ssm|secretsmanager)", file(f)))
     ])
     error_message = "Terraform must not read or make the secrets."

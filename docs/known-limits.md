@@ -152,13 +152,13 @@ The tour's sample document shows AI results from an earlier check. The rest of i
 
 | Limit | Why | Next |
 |---|---|---|
-| **Do not put it online yet.** The hosting is not built, and nothing was tried on AWS | It is the next step | [The hosting plan](plans/aws-hosting.md) |
+| **Do not put it online yet.** The hosting is written, but nothing was tried on AWS | It is the next step | [The hosting plan](plans/aws-hosting.md) |
 | The check at the start does not notice a role that may not write to the table or the bucket | It only looks for a record and a file that do not exist, so that it changes nothing | † The first upload on AWS shows it |
 | One visitor cannot be signed out alone. A new access code signs everyone out | The cookie is only signed, not kept on the server ([0010](decisions/0010-access-code-and-cookie.md)) | † Real accounts, if they are ever needed |
 | Wrong access codes are counted in memory, so a restart forgets them, and two containers would count apart | One container runs at a time ([0010](decisions/0010-access-code-and-cookie.md)) | † Count them in the table, if there are ever more containers |
 | That a visitor cannot send a false `CloudFront-Viewer-Address` was not tested | AWS's documentation does not say it in so many words | Test it on AWS before anyone gets the address |
 | Deleting empties the app's own files. It does not reach backups, copies made by other programs, or parts of the disk that a file has given back | † The app cannot see them | † Encrypted storage on AWS, and no backups of documents |
-| With Langfuse and `capture_content` on, the AI requests with document text are also in Langfuse, and the app does not delete them there | The setting is off unless someone changes it | † Leave it off for real documents |
+| On a computer with Langfuse keys and `capture_content` on, the AI requests with document text are also in Langfuse, and the app does not delete them there | Both are off unless someone sets them. The AWS setup has no Langfuse | † Leave it off for real documents |
 | No evaluation score covers the two checks on spaces, only tests with made-up text | The labels of the samples do not include them ([0003](decisions/0003-new-checks-stay-out-of-the-evaluation.md)) | † Label the samples again if the checks change much |
 | `check_one.py` asks for no choices, so it leaves those two checks out | It came with the original project | † Let it take the two choices |
 | A fix to a check may be needed in two repositories | The original stays as it was shown ([0002](decisions/0002-separate-repository-for-aws.md)) | † Stop maintaining the original |
@@ -172,6 +172,6 @@ The tour's sample document shows AI results from an earlier check. The rest of i
 | `/health` stays "ok" when S3, DynamoDB or the AI does not answer | A short failure elsewhere must not restart a healthy container | † Nothing planned |
 | The server's log does not show which page someone opened | The page address comes after the `#` ([0007](decisions/0007-page-addresses-after-the-hash.md)) | † Nothing planned |
 | The page does not show undone decisions. The API has the full history | The report shows what counts now | † A history page, if someone asks |
-| Pull requests cannot sign in to AWS | The role accepts only the `development` environment ([0001](decisions/0001-sign-in-to-aws-with-oidc.md)) | A second role that can only read |
+| A pull request from somebody else's copy of the repository shows no `terraform plan` | It gets no access to AWS | † Nothing planned |
 
-The hosting on AWS is approved but not built. Its limits, such as cost, rollback and traffic inside AWS that is not encrypted, are in [decision 0005](decisions/0005-host-on-ecs-fargate.md).
+The hosting on AWS is written but not running yet. Its limits, such as cost, rollback and traffic inside AWS that is not encrypted, are in [decision 0005](decisions/0005-host-on-ecs-fargate.md).

@@ -1,0 +1,76 @@
+# Releases the app at every merge to develop.
+# The log is public. It must show no account ID, secret or email address.
+name: Deploy
+
+on:
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+# One release at a time. A release under way is never stopped, because Terraform could be in the middle of a change.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    name: Checks
+    uses: ./.github/workflows/checks.yml
+
+  release:
+    name: Release
+    needs: checks
+    runs-on: ubuntu-24.04-arm # the processor of the container on AWS
+    timeout-minutes: 90
+    environment: development # only develop may use it, and AWS accepts no other
+    permissions:
+      contents: read
+      id-token: write # to sign in to AWS
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: "1.17.3"
+          terraform_wrapper: false
+
+      - run: docker build --build-arg "VERSION=$GITHUB_SHA" --tag docqa .
+      - run: scripts/check-image.sh docqa
+
+      # Not earlier, because the sign-in ends after an hour.
+      - name: Sign in to AWS
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: eu-west-2
+          mask-aws-account-id: true # not the default
+      - name: Sign in to the image store
+        id: store
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
+      - name: Push the image
+        env:
+          IMAGE: ${{ steps.store.outputs.registry }}/docqa-dev:${{ github.sha }}
+        run: |
+          # On a second try of the same commit the image is there already, and a tag cannot be overwritten.
+          if docker manifest inspect "$IMAGE" >/dev/null 2>&1; then
+            echo "This commit's image is there already"
+          else
+            docker tag docqa "$IMAGE"
+            docker push --quiet "$IMAGE"
+          fi
+
+      - name: Change AWS
+        env:
+          STATE_BUCKET: ${{ secrets.TF_STATE_BUCKET }}
+        run: |
+          terraform -chdir=infra/app init -input=false -backend-config="bucket=$STATE_BUCKET"
+          # It waits until the new container is healthy, and fails when ECS goes back to the version before.
+          terraform -chdir=infra/app apply -input=false -auto-approve -lock-timeout=5m -var "image_tag=$GITHUB_SHA"
+      - name: Check the release from outside
+        run: |
+          address=$(terraform -chdir=infra/app output -raw address)
+          echo "::add-mask::${address#https://}" # hides it in the log
+          scripts/check-release.sh "$address" "$GITHUB_SHA"
