@@ -6,6 +6,12 @@ A proof of concept based on the [AI Document QA Workflow](https://github.com/pra
 >
 > **It deletes documents.** 24 hours after its upload, a document is deleted with its name, the quotes and the typed text. The first start after an update from an older version also deletes the older documents in `backend/uploads`. Save any corrected copy you still need before you start it.
 
+## Architecture
+
+[![GitHub Actions and Terraform release one container on ECS Fargate. Visitors reach it through CloudFront and a private load balancer. It uses S3, DynamoDB, Parameter Store, CloudWatch and the Anthropic API](docs/architecture/diagrams/02-ecs-fargate.png)](docs/architecture/02-ecs-fargate.md)
+
+How it works, and why it was chosen: [ECS Fargate](docs/architecture/02-ecs-fargate.md) and the [comparison with two other options](docs/architecture/comparison.md).
+
 ## Purpose
 
 Checking a Word document by hand before it goes out is slow, and small problems are easy to miss. This application checks fonts, headings, numbering, leftover markup, placeholders, defined terms, cross-references and party names, then shows a report. Uncertain findings go to a person to accept or reject.
@@ -106,6 +112,8 @@ The original project tested the checks on 21 December 2026, with 10 made-up docu
 - The AI can answer differently each time, and each run was done once.
 - **The two newer checks, for non-breaking spaces and for spacing, have no score.** Only automatic tests cover them ([decision 0003](docs/decisions/0003-new-checks-stay-out-of-the-evaluation.md)).
 
+An automatic test remakes these 10 documents, and the 30 used while building the checks, in Arial 10 and Times New Roman 12: with the saved AI answers, the 8 scored checks give the same results as in Calibri 11.
+
 The details are in [`test_results.md`](backend/eval/results/test_results.md), and in the files of [run A](backend/eval/results/run_A_test.md) and [run E](backend/eval/results/run_E_test.md).
 
 ## What is logged
@@ -134,6 +142,10 @@ On AWS, each finished check, also one of the tour's sample, writes one line of J
 | LLM | Claude, through the Anthropic API |
 | Storage | SQLite, a folder and a JSON log on the local disk. S3 and DynamoDB when chosen |
 | Tests | pytest and ruff, Vitest and oxlint |
+| Container | Docker, one image for the page and the API |
+| Hosting | AWS: CloudFront, a load balancer, ECS Fargate, S3, DynamoDB, Parameter Store and CloudWatch |
+| Infrastructure as code | Terraform |
+| Pipelines | GitHub Actions |
 
 ## Repository layout
 
@@ -335,7 +347,11 @@ With `aws` and a name missing or wrong, the app does not start and says which on
 python scripts/check_one.py data/synthetic/dev/engagement_letter_19.docx --rules-only
 ```
 
-This does not ask for the choices. It checks against Calibri 11 pt and leaves out the non-breaking space and spacing checks.
+This checks against Calibri 11 pt and leaves out the non-breaking space and spacing checks. To run them too, give the same two choices as on the web page, always both:
+
+```bash
+python scripts/check_one.py data/synthetic/dev/engagement_letter_19.docx --rules-only --type us --font arial_10
+```
 
 To get a corrected copy of a document with every suggested fix accepted:
 

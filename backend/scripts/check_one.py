@@ -3,23 +3,36 @@
 Usage:
     python scripts/check_one.py data/synthetic/dev/engagement_letter_19.docx
     python scripts/check_one.py some.docx --rules-only     # no API calls, no cost
+    python scripts/check_one.py some.docx --type us --font arial_10
+
+--type and --font are the two choices of the web page. With them, the checks for non-breaking spaces and
+spacing run too, and the text is checked against that font. Without them it checks as the evaluation does:
+against Calibri 11 pt and without those two checks.
 """
 from __future__ import annotations
 
 import argparse
+from collections.abc import Sequence
+from typing import get_args
 
 from docqa import tracing
 from docqa.config import load_settings
 from docqa.llm_client import LLMClient
+from docqa.models import CheckChoices, DocumentType, FontChoice
 from docqa.run_logging import check_and_log
 
 
-def main() -> None:
+def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Check one Word document.")
     parser.add_argument("path")
     parser.add_argument("--rules-only", action="store_true", help="skip the LLM skills")
     parser.add_argument("--no-log", action="store_true", help="do not write the run log")
-    args = parser.parse_args()
+    parser.add_argument("--type", choices=get_args(DocumentType), help="the document type; needs --font")
+    parser.add_argument("--font", choices=get_args(FontChoice), help="the font of the document; needs --type")
+    args = parser.parse_args(argv)
+    if (args.type is None) != (args.font is None):
+        parser.error("--type and --font belong together: give both or neither")
+    choices = CheckChoices(document_type=args.type, font=args.font) if args.type else None
 
     settings = load_settings()
     tracer = tracing.setup(settings)
@@ -30,7 +43,7 @@ def main() -> None:
         except RuntimeError as error:  # no API key
             print(f"{error}\nRunning rules only.\n")
 
-    report, log = check_and_log(args.path, settings, client, write=not args.no_log)
+    report, log = check_and_log(args.path, settings, client, write=not args.no_log, choices=choices)
 
     print(f"Run ID:   {log.run_id}  ({log.latency_seconds:.1f} s)")
     print(f"Document: {report.document}")
