@@ -49,7 +49,7 @@ export function TourCard({ step, number, count, onMove, onClose, onFinish }: Pro
     flushSync(() => open(listing ? undefined : LIST))
     const links = card.current?.querySelector('nav')
     const place = links?.querySelector<HTMLElement>('[aria-current]') ?? links?.querySelector('button') ?? opener.current
-    place?.focus({ preventScroll: true })
+    place?.focus() // on a small phone the list may have to scroll to it
   }
 
   /** The user stays where they are. Only a focus that was in the card needs a new place. */
@@ -90,7 +90,8 @@ export function TourCard({ step, number, count, onMove, onClose, onFinish }: Pro
         >
           {/* A Popover keeps Tab inside. Here it must lead to the page, whose buttons can be tried. */}
           <div
-            className={`flex max-h-[calc(100dvh-10rem)] flex-col ${isFirst ? 'pt-1' : 'pt-11'}`}
+            // On a phone, the Review page has a panel at the lower edge, so there is less room for the card.
+            className={`flex max-h-[calc(100dvh-10rem)] flex-col ${step.select || (listing && step.page === 'review') ? 'max-md:max-h-[40dvh]' : ''} ${isFirst ? 'pt-1' : 'pt-11'}`}
             onKeyDown={(event) => { if (event.key === 'Tab') event.stopPropagation() }}
           >
             {/* Only this scrolls, so that Back and Next can always be seen. */}

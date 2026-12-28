@@ -1,7 +1,7 @@
 # Chapters for the guided tour: plan
 
 Spec: the owner's request of 28 December 2026. The tour as it is now: [guided-tour.md](guided-tour.md).
-Status: Approved by the owner, 28 December 2026, with four changes: the line about made-up documents on step 4, the measured times, which the owner sent the same day, the whole card on the screen at every size with Next always visible (otherwise the answers of step 4 open when their question is pressed), and exactly the old behaviour and words for the old steps.
+Status: Built. Approved by the owner, 28 December 2026, with four changes: the line about made-up documents on step 4, the measured times, which the owner sent the same day, the whole card on the screen at every size with Next always visible (otherwise the answers of step 4 open when their question is pressed), and exactly the old behaviour and words for the old steps.
 
 **Goal:** a visitor sees at once what the app does, can jump to the part they want, and finds the answer to a common worry where it comes up.
 
@@ -78,7 +78,7 @@ The checklist of step 5 is the first place where all three can be read. "Defined
 - "5 of 15" stays. The twelve dots become four bars, one for each chapter, because 15 dots leave no room for Back and Finish.
 - A box "In plain words" and the questions come below the text.
 - The card may be taller than now (45% of the window) where there is room beside it. Back and Next stay in view if the words have to scroll.
-- "About two minutes" beside "Take the tour" becomes "About three minutes" if the count of the new words confirms it.
+- "About two minutes" beside "Take the tour" becomes "About three minutes", which the count of the new words confirmed.
 
 ## Tasks
 
@@ -88,9 +88,22 @@ Each one starts with tests that fail.
 2. **The card** (`TourCard.tsx`, `App.tsx`): the chapter line, the list, the jump with the mouse and the keyboard, Escape in two steps, the arrow keys while the list is open, the plain words, the questions, the recap.
 3. **The new targets:** `file` in `UploadPage.tsx`, `summary` in `ReportPage.tsx`. The existing tests of all steps (`Tour`, `TourWords`, `Home`) run over all 15, in every state of the sample, with and without a name, and after a refresh at every step.
 4. **The Help page** (`lib/help.ts`): one sentence about the chapters.
-5. **A real browser,** with a temporary database and no key: all 15 steps at 1440 x 900, 1280 x 640 and 390 x 844, with and without a name. At each step: the card is fully in the window, covers neither the part nor Home, nothing is cut off, and Back and Next can be seen. Then every jump, Escape, Home and a refresh. The time of the whole tour is measured.
+5. **A real browser,** with a temporary database and no key: all 15 steps at 1440 x 900, 1280 x 640 and 390 x 844, with and without a name. At each step: the card is fully in the window, covers neither the part nor Home, nothing is cut off, and Back and Next can be seen. Then every jump, Escape, Home and a refresh. The words of the whole tour are counted.
 6. **The README, as its own commit:** the app is live on AWS, the status table and the test results, without the address or the code. `docs/known-limits.md` and the hosting plan stay for the next task.
 7. **Pull request into `develop`.** The owner merges it, which starts a release.
+
+## What the browser check showed
+
+28 December 2026, in Chrome 159 on Windows, with the real app, a temporary database and no key.
+
+- **Nine runs:** 1440 x 900, 1280 x 640 and 390 x 844, each with a name, without one, and after "Accept all fixes". Each run went through all 15 steps, opened every answer and the list of chapters, and tried all four jumps, a refresh, the arrow keys, Escape and Home. In the last version none found a problem: the whole card was in the window, no words had to be scrolled, and Next, Back, the X and Home could be pressed.
+- **The answers of step 4 open one at a time.** With all of them open the card would be 557 pixels high, and on 1280 x 640 there is room for about 480. With one open it is at most 445.
+- **"About three minutes":** the cards have 567 words, and 638 with every answer. That is 2.4 to 3.2 minutes at 200 to 240 words a minute. It is a count and not a visitor with a clock.
+
+## Problems we hit
+
+- On phones smaller than the three sizes (360 x 640 and 390 x 664), the card could leave the window on the Review page, because the panel with the buttons takes the lower half. There the card is now at most 40% of the window high. On step 8 and in the list of chapters the words then scroll, and Back and Next stay in view. The tests cannot see this, because they run without a real layout.
+- With three Chromes at once, some pages took longer than 8 seconds and two rounds stopped early. The app's own answers took up to 11 seconds then. One after the other, all runs went through, so the numbers above come from those.
 
 ## Not in this plan
 
