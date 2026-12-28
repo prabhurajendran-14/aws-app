@@ -44,6 +44,7 @@ Every position counts characters the way JavaScript does, so text.slice(start, e
 from __future__ import annotations
 
 import asyncio
+import os
 import re
 import uuid
 from collections.abc import AsyncIterator, Iterator
@@ -86,6 +87,8 @@ def stop_if_not_ready(settings: Settings) -> None:
         return
     problems = ["ANTHROPIC_API_KEY is not set"] if get_client(settings) is None else []
     problems += storage_problems(settings)
+    if "ECS_CONTAINER_METADATA_URI_V4" in os.environ:  # TEST ONLY: a deliberately broken release. Remove it afterwards
+        problems.append("this release is broken on purpose")
     if problems:
         raise RuntimeError(f"The app cannot run online: {', and '.join(problems)}.")
 
