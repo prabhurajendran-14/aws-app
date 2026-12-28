@@ -60,7 +60,7 @@ def answers(api):
     """The status of every address that shows text or could begin to."""
     decision = {"action": "undo", "finding_ids": [1], "reviewer": "Sam Example"}
     return [answer.status_code for answer in (
-        *(api.http.get(api.run + path) for path in ("", "/review", "/result", "/corrected")),
+        *(api.http.get(api.run + path) for path in ("", "/review", "/result", "/original", "/corrected")),
         api.http.post(f"{api.run}/preview", json={"finding_id": 1, "text": "x"}),
         api.http.post(f"{api.run}/decisions", json=decision), api.http.post(f"{api.run}/check"))]
 
@@ -204,7 +204,7 @@ def test_the_app_refuses_what_is_older_than_a_day(api, age, is_open):
     use_clock(api, lambda: then)
     assert stored(api) == list(SECRETS)
     if is_open:
-        for path in ("", "/review", "/result", "/corrected"):
+        for path in ("", "/review", "/result", "/original", "/corrected"):
             assert api.http.get(api.run + path).status_code == 200
     else:
         is_gone(api)
@@ -215,7 +215,7 @@ def test_after_30_days_the_run_is_unknown(api):
     reviewed(api)
     api.http.delete(api.run)
     later(api, days=30, seconds=1)
-    for path in ("", "/status", "/review", "/history", "/result", "/corrected"):
+    for path in ("", "/status", "/review", "/history", "/result", "/original", "/corrected"):
         says(api.http.get(api.run + path), 404, "Run not found.")
     says(api.http.delete(api.run), 404, "Run not found.")
     assert saved_runs(api.storage)  # still there

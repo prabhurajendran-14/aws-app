@@ -20,7 +20,7 @@ Status: approved by the owner on 28 December 2026. In progress on `feature/redes
 ## Steps
 
 Part 1: shared style, Home and Upload
-- [ ] 1. Backend: `/help` open, `(draft)`, `/original`, each with tests
+- [x] 1. Backend: `/help` open, `(draft)`, `/original`, each with tests
 - [ ] 2. Colours, fonts, shared header and dialog
 - [ ] 3. Home and Upload, with Scope
 

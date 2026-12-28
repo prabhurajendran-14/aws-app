@@ -13,7 +13,7 @@ from docqa.review.stores import open_originals, open_runs
 DATA = docx_with(paragraph(run(f"{SECRET} pays. See Section 4")))
 STILL = "This document is still being checked."
 STOPPED = "The check stopped before it was finished."
-PATHS = ("", "/review", "/history", "/result", "/corrected")
+PATHS = ("", "/review", "/history", "/result", "/original", "/corrected")
 
 
 def status(api):

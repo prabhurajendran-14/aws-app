@@ -265,7 +265,7 @@ Open <http://127.0.0.1:8000/docs> and use `POST /check` to upload a `.docx`. Two
 | `document_type` | `us`, or `european` for European, financial and marketing documents |
 | `font` | `arial_10`, `times_new_roman_12` or `calibri_11` |
 
-`GET /help` gives the parts of the Help page that depend on the checks: their names and descriptions, the known limits and the size limits.
+`GET /help` gives the parts of the Help page that depend on the checks: their names and descriptions, the known limits and the size limits. It is open without the access code.
 
 `POST /sample` checks the made-up sample document of the tour instead. It takes no input, needs no API key and costs nothing, because its AI answers are saved ones ([decision 0008](docs/decisions/0008-tour-uses-saved-ai-answers.md)).
 
@@ -281,7 +281,8 @@ Open <http://127.0.0.1:8000/docs> and use `POST /check` to upload a `.docx`. Two
 | `POST /runs/{run_id}/decisions` | Accept, reject, replace, mark or undo one or more findings |
 | `GET /runs/{run_id}/history` | Every decision, with the reviewer's name and the time |
 | `GET /runs/{run_id}/result` | Ready, Draft or Blocked, the corrected text, the safety checks and what is left to do |
-| `GET /runs/{run_id}/corrected` | The corrected `.docx` |
+| `GET /runs/{run_id}/original` | The original text with its own fonts, to compare with the corrected text |
+| `GET /runs/{run_id}/corrected` | The corrected `.docx`, with `(draft)` or `(corrected)` in its name |
 | `DELETE /runs/{run_id}` | Deletes the document and all text taken from it. `gone`, or 202 and `deleting` when a part of it is still to be deleted. The app then tries again by itself |
 
 - Once a document is deleted, or older than 24 hours, everything that would show its text answers 410. The history then has no typed text. After 30 days the run is unknown (404).

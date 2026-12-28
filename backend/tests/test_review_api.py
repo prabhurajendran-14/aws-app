@@ -11,7 +11,7 @@ from api_setup import CHOICES, SECRET, UNKNOWN, run_log, says
 from docx import Document
 from review_setup import Checked
 from stored import saved_files
-from word_xml import docx_with, inserted, link, paragraph, real, run, show
+from word_xml import docx_with, in_font, inserted, link, paragraph, real, run, show
 
 from docqa.api import app, get_review_service
 from docqa.llm_client import LLMResponse
@@ -133,11 +133,23 @@ def test_blocked_download_says_why(api, monkeypatch):
         f"{SECRET} See Section 4", f"{SECRET} See Sectionx4")
 
 
+def test_the_original_is_shown_without_building_the_copy(api, monkeypatch):
+    before = api.start(paragraph(run("🙂 See Section 4 "), in_font("Georgia", 9, "😀 now")))["blocks"]
+    api.decide("accept", *api.ids("accept"))
+    assert api.review()["blocks"] != before  # the page shows the accepted font
+
+    def not_needed(*args):
+        raise AssertionError("The corrected file was built.")
+    monkeypatch.setattr("docqa.review.service.corrected_docx", not_needed)
+    answer = api.http.get(f"{api.run}/original")
+    assert (answer.status_code, answer.json()) == (200, {"blocks": before})  # with JavaScript's positions
+
+
 @pytest.mark.parametrize("method, path, body", [
     ("GET", "", None), ("GET", "/review", None), ("GET", "/history", None), ("GET", "/result", None),
-    ("GET", "/corrected", None), ("POST", "/preview", {"finding_id": 1, "text": "x"}),
+    ("GET", "/original", None), ("GET", "/corrected", None), ("POST", "/preview", {"finding_id": 1, "text": "x"}),
     ("POST", "/decisions", {"action": "accept", "finding_ids": [1], "reviewer": "Sam"}),
-], ids=["run", "review", "history", "result", "corrected", "preview", "decisions"])
+], ids=["run", "review", "history", "result", "original", "corrected", "preview", "decisions"])
 def test_unknown_run(api, method, path, body):
     says(api.http.request(method, UNKNOWN + path, json=body), 404, "Run not found.")
 
@@ -237,7 +249,7 @@ def test_document_with_too_much_text_is_refused(api, monkeypatch, capsys):
     assert (report["error"], report["status"]) == (message, "rejected_input")
     assert saved_files(api.storage) == {}
     assert api.http.get(f"{refused}/history").json() == []
-    for path in ("/review", "/result", "/corrected"):
+    for path in ("/review", "/result", "/original", "/corrected"):
         says(api.http.get(refused + path), 409, "it was refused")
     [log] = run_log(api, capsys).splitlines()
     assert '"status": "rejected_input"' in log and SECRET not in log
@@ -310,7 +322,10 @@ def test_file_name_is_kept(api, name):
     download = api.http.get(f"{api.run}/corrected")
     assert download.status_code == 200
     kept = unquote(download.headers["content-disposition"].split("filename*=UTF-8''")[1])
-    assert kept == document.rsplit(".", 1)[0] + " (corrected).docx"
+    assert kept == document.rsplit(".", 1)[0] + " (draft).docx"
+    api.decide("reject", *api.ids("reject"))
+    ready = api.http.get(f"{api.run}/corrected").headers["content-disposition"]
+    assert unquote(ready.split("filename*=UTF-8''")[1]) == document.rsplit(".", 1)[0] + " (corrected).docx"
     if '"' not in name:  # an HTTP client escapes quotes in an upload in its own way
         assert document == name
 

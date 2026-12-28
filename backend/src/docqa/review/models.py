@@ -240,6 +240,12 @@ class DecisionRequest(BaseModel):
         return self
 
 
+class Original(BaseModel):
+    """The uploaded document as it was, with its own fonts."""
+
+    blocks: list[ParagraphBlock | PlaceholderBlock]
+
+
 SafetyCheckName = Literal["same_words", "same_document", "checklist_again"]
 
 
