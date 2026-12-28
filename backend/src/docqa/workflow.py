@@ -13,7 +13,7 @@ explicit, and it is where a later step (such as a re-check after review) plugs i
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal, TypedDict
 
@@ -170,19 +170,3 @@ def check_document(path: str, settings: Settings, client: LLMClient | None,
     if "error" in state:
         return Report(document=Path(path).name, status="rejected_input", error=state["error"])
     return state["report"]
-
-
-def apply_review(report: Report, decisions: dict[int, bool]) -> Report:
-    """Apply a reviewer's decisions: {queue position: accepted?}.
-
-    Accepted findings join the report, rejected ones are dropped, undecided ones stay
-    queued. The report becomes final only when the queue is empty.
-    """
-    accepted = [f for i, f in enumerate(report.review_queue) if decisions.get(i) is True]
-    waiting = [f for i, f in enumerate(report.review_queue) if i not in decisions]
-    return replace(
-        report,
-        findings=report.findings + accepted,
-        review_queue=waiting,
-        status="needs_review" if waiting else "final",
-    )

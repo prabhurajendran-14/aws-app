@@ -35,6 +35,13 @@ backend/uploads/
 backend/checking/
 *.log
 
+# Documents. This repository is public, so only the made-up samples are let in.
+*.doc
+*.docx
+*.docm
+*.pdf
+!backend/data/synthetic/**/*.docx
+
 # System
 .DS_Store
 Thumbs.db

@@ -136,6 +136,12 @@ def test_a_laptop_starts_without_any_setting(monkeypatch, nothing_of_this_comput
     assert config.REPO_ROOT == nothing_of_this_computer
 
 
+def test_without_a_key_it_names_the_right_folder(monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    with pytest.raises(RuntimeError, match=r"backend/\.env"):
+        config.get_api_key()
+
+
 # --- /health ---------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("value, version", [("0f3c9a", "0f3c9a"), ("", None)])
