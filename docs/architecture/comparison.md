@@ -193,7 +193,7 @@ The code can also send run details, such as counts, times and cost, to Langfuse,
 ## What has not been checked
 
 - Options 1 and 3 were never built or run on AWS. Option 2 is live, and its rollback was tried ([results](../../README.md#what-was-tested-on-aws)).
-- 60 seconds per document was a guess. On AWS, a check of 400 paragraphs took 16.8 seconds. 0.5 vCPU with 1 GB was enough for every test there, but nobody noted how much memory was used.
+- 60 seconds per document was a guess. On AWS, a check of 400 paragraphs took 16.8 seconds. 0.5 vCPU with 1 GB was enough for every test there. At most 25% of the memory was used, also with 1,950 paragraphs.
 - Lambda's start-up delay and the image size are unknown until the image exists.
 - "Delete now" was tried on AWS, and the file and the text records were gone. The deletion times come from AWS's documentation. Still to test there: that the automatic deletion really removes the document, the quotes, the typed text and the file name, and that none of them reach the logs, even through an error message.
 - Costs leave out tax, unusual traffic and anything else in the AWS account.

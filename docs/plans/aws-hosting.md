@@ -83,9 +83,9 @@ More about some of them:
 | 6. Not open from the internet | One direct request to the load balancer and two to the container. All three timed out |
 | 7. A broken image | The release of #24. ECS went back after about 10 minutes and the pipeline turned red. #25 removed the fault |
 | 8. A release during a check | Twice: with a forced new deployment, and with 400 paragraphs during the release of #26 |
-| 9. A long document | 1,950 paragraphs with Calibri 11, not 2,000. The check took 7 seconds, Review 2, "Accept all fixes" 4 and the Download page 5. CloudFront is set to wait 120 seconds, so the limit was not lowered |
+| 9. A long document | 1,950 paragraphs with Calibri 11, not 2,000. The check took 7 seconds, Review 2, "Accept all fixes" 4 and the Download page 5. CloudFront is set to wait 120 seconds, so the limit was not lowered. The container used at most 25% of its 1 GB |
 
-**Not tried on AWS:** the deletion after 24 hours, the limits of 2 checks at once and 50 a day, a long document that needs a new font on every paragraph (Arial 10), and how much memory a long document uses. With the container's size on a laptop, that document used 172 MB, and its slowest step took 16 seconds.
+**Not tried on AWS:** the deletion after 24 hours, the limits of 2 checks at once and 50 a day, and a long document that needs a new font on every paragraph (Arial 10). With the container's size on a laptop, that document used 172 MB, and its slowest step took 16 seconds.
 
 ## Problems we hit
 
