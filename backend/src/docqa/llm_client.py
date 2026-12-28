@@ -90,7 +90,7 @@ class AnthropicBackend:
     def __init__(self, model: str, api_key: str, timeout: float):
         import anthropic  # imported here so tests never need a key or network
 
-        # max_retries=0: retries are our own job (Phase 4), so we can log them.
+        # max_retries=0: retries are our own job, so we can log them.
         self.client = anthropic.Anthropic(api_key=api_key, timeout=timeout, max_retries=0)
         self.model = model
 

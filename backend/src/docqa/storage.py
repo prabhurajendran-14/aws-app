@@ -190,11 +190,6 @@ def restart_run(conn: sqlite3.Connection, run_id: str, last_start: str, now: str
 
 # --- Reading ------------------------------------------------------------------
 
-def get_run(conn: sqlite3.Connection, run_id: str) -> RunLog | None:
-    row = conn.execute("SELECT data FROM runs WHERE run_id = ?", (run_id,)).fetchone()
-    return RunLog.model_validate(json.loads(row["data"])) if row else None
-
-
 FINDING_COLUMNS = """f.id, f.run_id, f.route, f.skill, f.paragraph_index, f.quote, f.issue,
     f.suggested_fix, f.severity, f.confidence, f.block_reason, f.context,
     f.start_position, f.end_position, f.replacement,
@@ -265,15 +260,6 @@ def add_history(conn: sqlite3.Connection, run_id: str, entry: HistoryEntry) -> N
                                (status_after(record, entry), run_id))
         if updated.rowcount == 0:  # deleted since it was read above
             raise DocumentDeleted(run_id)
-
-
-def rejected_findings(conn: sqlite3.Connection) -> list[dict]:
-    """Findings a reviewer rejected: hard negatives for the next evaluation round."""
-    rows = conn.execute(
-        f"""SELECT {FINDING_COLUMNS}, runs.document FROM findings f
-            JOIN reviews r ON r.finding_id = f.id JOIN runs ON runs.run_id = f.run_id
-            WHERE r.accepted = 0 AND runs.has_text = 1 ORDER BY r.decided_at""").fetchall()
-    return [dict(row) for row in rows]
 
 
 # --- Deleting -------------------------------------------------------------------

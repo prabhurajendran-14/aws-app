@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field, SecretStr, model_validator
 
 from docqa.models import HouseStyle
 
-REPO_ROOT = Path(__file__).resolve().parents[2]  # src/docqa/config.py -> repo root
+REPO_ROOT = Path(__file__).resolve().parents[2]  # src/docqa/config.py -> the folder backend/
 CONFIG_PATH = REPO_ROOT / "config.yaml"
 PROMPTS_DIR = REPO_ROOT / "prompts"
 
@@ -144,5 +144,5 @@ def get_api_key() -> str:
     load_dotenv(REPO_ROOT / ".env")
     key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
     if not key:
-        raise RuntimeError("ANTHROPIC_API_KEY is not set. Add it to the .env file in the repo root.")
+        raise RuntimeError("ANTHROPIC_API_KEY is not set. Add it to backend/.env, or set it in the environment.")
     return key

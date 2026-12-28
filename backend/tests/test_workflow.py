@@ -5,7 +5,7 @@ from docx.shared import Pt
 from docqa.config import LLMSettings, Routing, Settings
 from docqa.llm_client import FakeBackend, LLMClient, LLMResponse, ToolCall, TransientLLMError
 from docqa.models import CheckChoices
-from docqa.workflow import apply_review, build_workflow, check_document
+from docqa.workflow import build_workflow, check_document
 
 # engagement_letter_19 has a fake heading (paragraph 14) and a tracked change (paragraph 18).
 DOC = "data/synthetic/dev/engagement_letter_19.docx"
@@ -159,24 +159,6 @@ def test_llm_down_gives_partial_rules_only_report():
     result = check_document(DOC, settings, client)
     assert result.partial and result.status == "final"
     assert {f.skill for f in result.findings} == {"heading_styles", "leftover_markup"}
-
-
-def test_review_decisions_finalise_the_report():
-    result = run(
-        report(finding(13, "section 3", 0.5)),
-        report(finding(4, "section 5", 0.4)),
-        report(),
-    )
-    assert len(result.review_queue) == 2
-    before = len(result.findings)
-
-    half = apply_review(result, {0: True})  # accept the first, leave the second
-    assert half.status == "needs_review" and len(half.review_queue) == 1
-    assert len(half.findings) == before + 1
-
-    done = apply_review(half, {0: False})  # reject the remaining one
-    assert done.status == "final" and done.review_queue == []
-    assert len(done.findings) == before + 1
 
 
 def test_very_low_confidence_is_dismissed_not_queued():

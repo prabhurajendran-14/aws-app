@@ -65,7 +65,7 @@ def test_run_is_written_to_jsonl_and_sqlite(settings):
     assert [json.loads(line)["run_id"] for line in lines] == [first.run_id, second.run_id]
 
     conn = storage.connect(settings.storage.database())
-    assert storage.get_run(conn, first.run_id) == first  # full record round-trips
+    assert storage.get_record(conn, first.run_id).log == first  # full record round-trips
     rows = conn.execute("SELECT * FROM runs ORDER BY rowid").fetchall()
     assert [row["run_id"] for row in rows] == [first.run_id, second.run_id]
     assert rows[0]["reported"] == 2 and rows[0]["model"] is None
@@ -151,7 +151,7 @@ def test_run_saved_before_form_fields_and_contents_were_recorded_still_opens(set
     saved = json.loads(conn.execute("SELECT data FROM runs").fetchone()["data"])
     del saved["form_field_count"], saved["has_table_of_contents"]
     conn.execute("UPDATE runs SET data = ?", (json.dumps(saved),))
-    old = storage.get_run(conn, log.run_id)
+    old = storage.get_record(conn, log.run_id).log
     assert (old.form_field_count, old.has_table_of_contents) == (None, None)
     assert not any("form field" in line or "table of contents" in line
                    for line in storage.run_report(conn, log.run_id)["not_checked"])
