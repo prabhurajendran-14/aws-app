@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import type { FontLook, FontPiece } from '../types/api'
+import type { Block, FontLook, FontPiece, ReviewFinding } from '../types/api'
 
 const PIXELS_PER_POINT = 1.6 // one scale for all text: larger than in Word, so that 10 pt is easy to read
 const SMALLEST = 6 // points; sizes outside these limits would be unreadable or break the page
@@ -59,4 +59,11 @@ export function fontStyle(look: FontLook | FontPiece): CSSProperties {
 export function fontName({ font, size }: FontLook): string {
   const name = font ?? 'Unknown font'
   return size === null ? `${name}, unknown size` : `${name} ${size} pt`
+}
+
+/** The font of a finding's words in the document. The size stays that of the page, so that a heading fits too. */
+export function fontOfWords(blocks: Block[], { paragraph_index, start }: ReviewFinding): CSSProperties {
+  const block = blocks.find((one) => one.type === 'paragraph' && one.index === paragraph_index)
+  const look = block?.type === 'paragraph' && block.fonts.find((piece) => piece.start <= start && start < piece.end)
+  return look ? { fontFamily: family(look.font) } : {}
 }

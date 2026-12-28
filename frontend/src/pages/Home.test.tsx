@@ -20,7 +20,7 @@ function looksLikeAButton(link: HTMLElement) {
   expect(link.getAttribute('aria-label')).toBe('Home') // it shows a picture of a house
   expect(link.getAttribute('href')).toBe('#/')
   expect(link.getAttribute('target')).toBeNull() // in this tab, also on the Help page
-  expect(link.className).toMatch(/\bbg-panel\b/)
+  expect(link.className).toMatch(/\bbg-white\b/)
   expect(link.className).toMatch(/\bsize-11\b/) // 44 pixels, for a finger
   expect(link.className).not.toMatch(/\bunderline\b/)
   expect(link.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true')

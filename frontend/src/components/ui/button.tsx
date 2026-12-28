@@ -3,8 +3,9 @@ import { cn } from 'cn'
 import { Slot } from 'radix-ui'
 import type { ComponentProps } from 'react'
 
+// wrap-normal: long words of a document may break anywhere, but never those of a button inside it.
 const buttonVariants = cva(
-  'inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg font-semibold disabled:cursor-not-allowed disabled:opacity-60',
+  'inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg font-semibold wrap-normal disabled:cursor-not-allowed disabled:opacity-60',
   {
     variants: {
       variant: {

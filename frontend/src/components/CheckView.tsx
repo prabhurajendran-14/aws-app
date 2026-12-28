@@ -3,6 +3,7 @@ import { previewReplacement, type ApiError } from '../api/client'
 import { replaceAddress, reviewAddress } from '../lib/address'
 import { byParagraph, decidedIn, firstOpen, inOrder } from '../lib/findings'
 import { focusTitle } from '../lib/focus'
+import { fontOfWords } from '../lib/fonts'
 import { useNarrow } from '../lib/useNarrow'
 import type { Action, Block, CheckState, Report, Review, ReviewFinding } from '../types/api'
 import { FindingPanel } from './FindingPanel'
@@ -137,7 +138,8 @@ export function CheckView(props: Props) {
   }
 
   const saved = findings.find(({ id, decision }) => id === savedId && decision)
-  const left = findings.filter(({ decision }) => !decision).length
+  const open = new Set(findings.filter(({ decision }) => !decision).map(({ id }) => id))
+  const left = open.size
   const sameFont = report.font_groups.find((group) => group.findings.some(({ id }) => id === selectedId))
   const canTick = !check.by_ai && reviewer !== '' && findings.some(({ kind }) => kind === 'fix')
   const isAboutSpaces = findings.some(({ highlight_start, start }) => highlight_start < start)
@@ -151,7 +153,9 @@ export function CheckView(props: Props) {
       )}
       <FindingPanel
         finding={selected} check={check} number={findings.indexOf(selected) + 1} count={findings.length}
-        place={placeOf(blocks, paragraph)} others={sameFont ? sameFont.findings.length - 1 : 0}
+        place={placeOf(blocks, paragraph)} font={fontOfWords(blocks, selected)}
+        others={sameFont?.findings.filter(({ id }) => id !== selectedId && open.has(id)).length ?? 0}
+        done={left ? undefined : reviewAddress(runId)}
         reviewer={reviewer} saving={saving} problem={problem} titleRef={title}
         onAct={act} onMove={move} onPreview={(text) => previewReplacement(runId, selectedId, text)}
         onName={(name) => { onName(name); setFocus({}) }}

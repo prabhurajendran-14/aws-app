@@ -37,7 +37,7 @@ export function decisionText({ action, text }: Decision): string {
     case 'reject': return 'Original kept'
     case 'correct_in_word': return 'To correct in Word'
     case 'not_a_problem': return 'Kept as written'
-    case 'replace': return `Changed to “${text}”`
+    case 'replace': return `Replaced with “${text}”`
   }
 }
 

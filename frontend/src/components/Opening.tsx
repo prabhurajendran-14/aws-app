@@ -22,8 +22,8 @@ export function Opening({ page, waiting, silent = false, problem, action, childr
     <div className="flex min-h-screen flex-col">
       <title>{`${page} - AI Document QA`}</title>
       <AppHeader />
-      <main className="flex flex-1 flex-col items-center night px-[clamp(14px,3vw,48px)] py-[clamp(28px,10vh,96px)]">
-        <div data-card className="card w-full max-w-[600px] px-[clamp(20px,5vw,40px)] py-9 shadow-xl">
+      <main className="flex flex-1 flex-col items-center px-[clamp(14px,3vw,48px)] py-[clamp(28px,10vh,96px)]">
+        <div data-card className="card w-full max-w-[600px] px-[clamp(20px,5vw,40px)] py-9">
           <p role="status">{!problem && !children && waiting}</p>
           {!problem && children}
           <p aria-live="polite" className="font-medium not-empty:mt-5">

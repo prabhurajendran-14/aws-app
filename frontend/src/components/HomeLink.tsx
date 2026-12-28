@@ -25,8 +25,9 @@ export function HomeButton() {
   return (
     <div className="size-11 flex-none print:hidden">
       <Button
-        asChild variant="light"
-        className={`size-11 border border-primary/40 bg-panel px-0 text-primary hover:border-primary ${touring ? 'fixed top-2.5 left-[clamp(14px,2.5vw,30px)] z-20' : ''}`}
+        asChild variant="outline"
+        // Two rings, because during the tour it can be on the dark bar and on the pale page.
+        className={`size-11 px-0 text-primary focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-ink ${touring ? 'fixed top-2.5 left-[clamp(14px,2.5vw,30px)] z-20' : ''}`}
       >
         <HomeLink aria-label="Home" title="Home">
           <svg

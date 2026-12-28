@@ -28,10 +28,10 @@ type HeaderProps = {
   children?: ReactNode // at the right
 }
 
-/** The white bar at the top of every page. */
+/** The dark bar at the top of every page. */
 export function AppHeader({ home = true, help = true, start, children }: HeaderProps) {
   return (
-    <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-divider bg-white px-[clamp(14px,2.5vw,30px)] py-2.5 print:hidden">
+    <header className="bar flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-night-edge bg-night px-[clamp(14px,2.5vw,30px)] py-2.5 print:hidden">
       {home && <HomeButton />}
       <div className="flex items-center gap-2.5">
         <Mark />

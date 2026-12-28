@@ -28,7 +28,8 @@
   --color-ink: #1c233d;
   --color-ink-soft: #44506c;
 
-  --color-desk: #f3f4fa;
+  --color-page: #d9e1f3; /* behind the cards of every page */
+  --color-desk: #f3f4fa; /* the small boxes inside a card */
   --color-draft: #44506c;
   --color-decided: #5b6272;
   --color-typed: #e4f3ed;
@@ -36,9 +37,11 @@
   --color-edge-light: #b9bfd3;
   --color-divider: #dddfee;
 
-  /* The dark band at the top of each page, and what is written on it */
+  /* The bars at the top and the bottom, the band between them, and what is written on them */
   --color-night: #111226;
   --color-night-light: #232851;
+  --color-night-edge: #2c3260;
+  --color-night-foot: #1b1f3f;
   --color-glow-violet: #534188;
   --color-glow-teal: #174f69;
   --color-night-soft: #e1e4f3;
@@ -72,18 +75,29 @@
     linear-gradient(120deg, var(--color-night), var(--color-night-light));
 }
 
-/* A white card, also when it lies on the dark band */
+/* A dark bar. What has the focus gets a white outline there. */
+@utility bar {
+  --focus: white;
+  color: white;
+}
+
+/* A white card, also when it lies on the dark band. On paper it is only its text. */
 @utility card {
   --focus: var(--color-ink);
   color: var(--color-ink);
   background: white;
   border: 1px solid var(--color-divider);
   border-radius: 12px;
+  box-shadow: 0 2px 10px rgb(28 35 61 / 0.1);
+  @media print {
+    border-color: transparent;
+    box-shadow: none;
+  }
 }
 
 @layer base {
   body {
-    @apply bg-desk font-sans text-ink;
+    @apply bg-page font-sans text-ink print:bg-white;
   }
 
   :focus-visible {

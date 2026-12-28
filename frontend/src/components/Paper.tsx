@@ -36,7 +36,7 @@ export function Paper({ blocks, jump, children, under }: Props) {
   return (
     <article
       ref={paper} aria-label="Document"
-      className="flex flex-col gap-3 rounded-lg border border-divider bg-white px-[clamp(24px,5vw,60px)] pt-10 pb-12 font-document text-lg/[1.6] wrap-anywhere whitespace-pre-wrap"
+      className="flex flex-col gap-3 card px-[clamp(24px,5vw,60px)] pt-10 pb-12 font-document text-lg/[1.6] wrap-anywhere whitespace-pre-wrap"
     >
       {blocks.map((block, position) => block.type === 'paragraph' ? (
         <Fragment key={position}>

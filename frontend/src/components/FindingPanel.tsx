@@ -1,12 +1,12 @@
-import { useRef, useState, type ReactNode, type Ref } from 'react'
+import { useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react'
 import { flushSync } from 'react-dom'
 import { decisionText, fewWords } from '../lib/findings'
 import { fontName, fontStyle } from '../lib/fonts'
 import type { Action, CheckState, FontLook, ReviewFinding } from '../types/api'
-import { ChangeText } from './ChangeText'
 import { Message } from './Message'
 import { NameForm } from './NameForm'
 import { Pill } from './Pill'
+import { ReplaceWording } from './ReplaceWording'
 import { Button } from './ui/button'
 import { VisibleSpaces } from './VisibleSpaces'
 
@@ -37,10 +37,11 @@ function InFont({ words, look }: { words: string; look: FontLook }) {
 }
 
 /** The words in the document, and how they will be when the app can say that. */
-function Evidence({ finding: { quote, after, font_before, font_after, kind } }: { finding: ReviewFinding }) {
+function Evidence({ finding, font }: { finding: ReviewFinding; font: CSSProperties }) {
+  const { quote, after, font_before, font_after, kind } = finding
   // Dots between ordinary words only distract. They are for a fix, which is often about the spaces themselves.
   const words = (text: string) => (
-    <span className="font-document text-lg/7">{kind === 'fix' ? <VisibleSpaces text={text} /> : text}</span>
+    <span className="font-document text-lg/7" style={font}>{kind === 'fix' ? <VisibleSpaces text={text} /> : text}</span>
   )
   if (!quote) return null
   return (
@@ -58,7 +59,9 @@ type Props = {
   number: number // in this check, from 1
   count: number
   place: string // the heading it is under
-  others: number // paragraphs with the same wrong font
+  font: CSSProperties // of the words in the document
+  others: number // undecided paragraphs with the same wrong font
+  done?: string // when every finding of the check is decided: the address of all checks
   reviewer: string
   saving: boolean
   problem: string
@@ -71,7 +74,7 @@ type Props = {
 
 /** What was found, and the actions that the API offers for it. */
 export function FindingPanel(props: Props) {
-  const { finding, check, number, count, place, others, reviewer, saving, problem, titleRef } = props
+  const { finding, check, number, count, place, font, others, done, reviewer, saving, problem, titleRef } = props
   const { onAct, onPreview, onName, onMove } = props
   const { actions, decision, kind, quote } = finding
   const [typing, setTyping] = useState<number>() // the finding whose wording is being changed
@@ -93,15 +96,16 @@ export function FindingPanel(props: Props) {
           <span className="text-[15px] text-ink-soft"> by {decision.reviewer}</span>
         </p>
         {actions.includes('undo') && (
-          <Button type="button" variant="quiet" disabled={saving} onClick={() => onAct('undo')}>Undo</Button>
+          <Button type="button" variant="quiet" disabled={saving} onClick={() => { setTyping(undefined); onAct('undo') }}>Undo</Button>
         )}
       </div>
     )
   } else if (typing === finding.id && actions.includes('replace')) {
     choices = (
-      <ChangeText
-        key={finding.id} words={quote} saving={saving} onPreview={onPreview}
+      <ReplaceWording
+        key={finding.id} words={quote} font={font} saving={saving} onPreview={onPreview}
         onConfirm={(text) => onAct('replace', text)} onCancel={cancel}
+        onInWord={actions.includes('correct_in_word') ? () => onAct('correct_in_word') : undefined}
       />
     )
   } else {
@@ -110,10 +114,11 @@ export function FindingPanel(props: Props) {
       <div className="flex flex-wrap gap-2.5">
         {canType && (
           <Button ref={change} type="button" className="flex-auto" disabled={saving} onClick={() => setTyping(finding.id)}>
-            Change the wording
+            Replace wording
           </Button>
         )}
-        {BUTTONS.filter(({ action }) => actions.includes(action)).map(({ action, name, main }) => (
+        {/* Correct in Word is a link under the field then, so that there are never more than two buttons. */}
+        {BUTTONS.filter(({ action }) => actions.includes(action) && !(canType && action === 'correct_in_word')).map(({ action, name, main }) => (
           <Button
             key={action} type="button" variant={main && !canType ? 'default' : 'outline'} className="flex-auto"
             disabled={saving} onClick={() => onAct(action)}
@@ -138,11 +143,7 @@ export function FindingPanel(props: Props) {
           </h3>
           <p className="mt-1 text-sm wrap-anywhere text-ink-soft">{place}</p>
         </div>
-        <Evidence finding={finding} />
-        <div>
-          <p className="text-sm font-bold">{check.by_ai ? 'What the AI advises' : kind === 'fix' ? 'What changes' : 'What to do'}</p>
-          <p className="wrap-anywhere">{finding.suggested_fix}</p>
-        </div>
+        <Evidence finding={finding} font={font} />
         {others > 0 && (
           <p>{others === 1 ? '1 other paragraph has' : `${others} other paragraphs have`} the same problem.</p>
         )}
@@ -154,10 +155,21 @@ export function FindingPanel(props: Props) {
         {check.by_ai && (
           <p className="text-[15px] text-ink-soft">Found by AI, so please check it.{finding.uncertain && ' The AI was not sure.'}</p>
         )}
+        {/* Last, so that it is right above the field for the new wording. */}
+        <div>
+          <p className="text-sm font-bold">{check.by_ai ? 'What the AI advises' : kind === 'fix' ? 'What changes' : 'What to do'}</p>
+          <p className="wrap-anywhere">{finding.suggested_fix}</p>
+        </div>
       </div>
       {problem && <Message>{problem}</Message>}
       <div data-tour="buttons" className="flex flex-col gap-3">
-        <div data-tour={kind === 'flag' ? 'red-buttons' : undefined}>{choices}</div>
+        <div data-tour={kind === 'flag' ? 'your-buttons' : undefined}>{choices}</div>
+        {done && (
+          <div role="status" className="flex flex-wrap items-center justify-between gap-x-3 rounded-lg bg-desk py-1 pr-1 pl-3.5">
+            <p className="font-bold">This check is done</p>
+            <Button asChild variant="quiet"><a href={done}>Back to checks</a></Button>
+          </div>
+        )}
         {count > 1 && (
           <div className="flex justify-between gap-2.5 border-t border-divider pt-2">
             <Button type="button" variant="quiet" className="px-1" onClick={() => onMove(-1)}>Previous</Button>

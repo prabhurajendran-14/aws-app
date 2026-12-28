@@ -1,11 +1,11 @@
 /** All checks on the first screen, decisions on many findings at once, the list of a check, and typing other words. */
 import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, expect, test } from 'vitest'
-import { madeUpCheck, madeUpFinding } from '../test-api'
+import { madeUpCheck, madeUpFinding, madeUpPiece } from '../test-api'
 import {
   address, at, card, date, decided, dialog, FLAG, FONT, inDialog, item, list, open, press, REVIEW, sent, spacing, term, title, user,
 } from '../test-review'
-import type { Review } from '../types/api'
+import type { Block, Review } from '../types/api'
 
 const second = madeUpFinding({ id: 4, quote: 'Next. Then', start: 11, end: 12, highlight_start: 6, highlight_end: 16 })
 const MANY = { ...REVIEW, findings: [spacing, second, FONT, date, term] }
@@ -277,6 +277,7 @@ test('AI findings have no ticks, and nothing that decides on more than one', asy
   expect(within(list()).queryByRole('checkbox')).toBeNull()
   expect(screen.queryByRole('button', { name: /^Apply/ })).toBeNull()
   expect(within(list()).getAllByRole('listitem')).toHaveLength(2)
+  expect(within(list()).getByRole('heading').textContent).toBe('All 2 findings in this check')
 })
 
 test('rule findings that only point at something have no ticks and no Apply', async () => {
@@ -284,6 +285,7 @@ test('rule findings that only point at something have no ticks and no Apply', as
   await open({ ...REVIEW, findings: [{ ...spacing, skill: 'placeholders', ...FLAG, actions: [...FLAG.actions] }] })
   expect(within(list()).queryByRole('checkbox')).toBeNull()
   expect(screen.queryByRole('button', { name: /^Apply/ })).toBeNull()
+  expect(within(list()).getByRole('heading').textContent).toBe('1 finding in this check')
 })
 
 test('a long list shows 50 at a time, and ticking all means all of the check', async () => {
@@ -328,7 +330,7 @@ async function openTerm(decisions?: () => Response, preview?: () => Response | P
   at('defined_terms')
   const fetch = await open(ONE_TERM, {}, decisions, preview)
   expect(within(item()).queryByRole('textbox')).toBeNull()
-  await press('Change the wording')
+  await press('Replace wording')
   return fetch
 }
 const box = () => within(item()).getByRole<HTMLInputElement>('textbox', { name: 'New wording' })
@@ -339,9 +341,42 @@ test('the wording starts with the words in the document, and has the focus', asy
   await openTerm()
   expect(box().value).toBe('the Provider')
   expect(document.activeElement).toBe(box())
+  // The advice stays, right above the field.
+  expect(item().textContent).toMatch(/What the AI advisesUse Supplier\.New wording/)
   await press('Cancel')
   expect(within(item()).queryByRole('textbox')).toBeNull()
-  expect(document.activeElement).toBe(within(item()).getByRole('button', { name: 'Change the wording' }))
+  expect(document.activeElement).toBe(within(item()).getByRole('button', { name: 'Replace wording' }))
+})
+
+test('the field and the final text are in the font of the document', async () => {
+  const blocks = REVIEW.blocks.map((block): Block => (block.type === 'paragraph'
+    ? { ...block, fonts: [madeUpPiece(0, 10, 'Georgia', 12), madeUpPiece(10, block.text.length, 'Arial', 10)] } : block))
+  at('defined_terms')
+  await open({ ...ONE_TERM, blocks }, {}, undefined, final('Supplier'))
+  const inArial = 'Arial, sans-serif'
+  expect(within(item()).getByText('the Provider').style.fontFamily).toBe(inArial)
+  await press('Replace wording')
+  expect(box().style.fontFamily).toBe(inArial)
+  await press('Show the final text')
+  expect((await within(item()).findByText('Supplier')).style.fontFamily).toBe(inArial)
+})
+
+test('a small link under the field sends the finding to Word instead', async () => {
+  const fetch = await openTerm(() => Response.json(decided(ONE_TERM, 3, 'correct_in_word')))
+  await press('I will correct it in Word instead')
+  expect(sent(fetch)).toEqual([{ action: 'correct_in_word', finding_ids: [3], reviewer: 'Asha Example' }])
+  expect(await within(item()).findByText('To correct in Word')).toBeTruthy()
+})
+
+test('after undo the two buttons are there again, not the field', async () => {
+  let now = decided(ONE_TERM, 3, 'correct_in_word')
+  await openTerm(() => Response.json(now))
+  await press('I will correct it in Word instead')
+  await within(item()).findByText('To correct in Word')
+  now = ONE_TERM
+  await press('Undo')
+  await within(item()).findByRole('button', { name: 'Replace wording' })
+  expect(within(item()).queryByRole('textbox')).toBeNull()
 })
 
 test('the final text is shown before it can be confirmed', async () => {
@@ -360,7 +395,7 @@ test('the final text is shown before it can be confirmed', async () => {
   await press('Save this wording')
   expect(sent(fetch)).toEqual([
     { action: 'replace', finding_ids: [3], reviewer: 'Asha Example', text: 'the Supplier in clause 7' }])
-  await waitFor(() => expect(item().textContent).toContain('Changed to “the Supplier in clause\u00a07”'))
+  await waitFor(() => expect(item().textContent).toContain('Replaced with “the Supplier in clause\u00a07”'))
 })
 
 test('Enter in the box shows the final text and never confirms', async () => {

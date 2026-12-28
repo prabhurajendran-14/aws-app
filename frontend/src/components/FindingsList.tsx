@@ -42,7 +42,7 @@ export function FindingsList({ findings, selectedId, canTick, saving, onPick, on
 
   return (
     <section aria-label="All findings in this check" className="flex flex-col gap-1.5">
-      <h3 className="font-bold">All {plural(findings.length, 'finding')} in this check</h3>
+      <h3 className="font-bold">{findings.length > 1 && 'All '}{plural(findings.length, 'finding')} in this check</h3>
       {canApply.length > 1 && (
         <label className="flex min-h-11 cursor-pointer items-center gap-2.5">
           <input

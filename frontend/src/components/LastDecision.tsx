@@ -1,5 +1,6 @@
 import type { Decision, ReviewFinding } from '../types/api'
 import { decisionText } from '../lib/findings'
+import { Button } from './ui/button'
 
 type Props = {
   finding: ReviewFinding
@@ -20,12 +21,9 @@ export function LastDecision({ finding, decision, saving, onUndo }: Props) {
       <p role="status" className="line-clamp-2 min-w-0 wrap-anywhere">
         <span className="font-semibold">{what}</span>: “{finding.quote}”
       </p>
-      <button
-        type="button" disabled={saving} onClick={onUndo} aria-label={`Undo: ${what}`}
-        className="min-h-11 flex-none cursor-pointer px-3 font-semibold text-primary underline hover:text-primary-hover disabled:opacity-60"
-      >
+      <Button type="button" variant="quiet" className="flex-none px-3" disabled={saving} onClick={onUndo} aria-label={`Undo: ${what}`}>
         Undo
-      </button>
+      </Button>
     </section>
   )
 }

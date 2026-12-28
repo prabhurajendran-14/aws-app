@@ -251,10 +251,12 @@ test('the reason why there is no fix is shown', async () => {
   expect(item().textContent).toContain('This paragraph has tracked changes.')
 })
 
-test('a wrong font says how many other paragraphs have it', async () => {
-  at('font_and_size')
-  await open({ ...REVIEW, findings: [FONT] }, { font_groups: [{ findings: [{ id: 9 }, { id: 10 }, { id: 11 }] }] })
-  expect(item().textContent).toContain('2 other paragraphs have the same problem.')
+test('a wrong font says how many other paragraphs still have it', async () => {
+  const more = [10, 11, 12].map((id) => ({ ...FONT, id }))
+  const groups = { font_groups: [{ findings: [9, 10, 11, 12].map((id) => ({ id })) }] }
+  at('font_and_size', 9)
+  await open(decided({ ...REVIEW, findings: [FONT, ...more] }, 11, 'accept'), groups)
+  expect(item().textContent).toContain('2 other paragraphs have the same problem.') // not the one that is fixed
 })
 
 test('words that were not found are explained', async () => {
@@ -267,7 +269,7 @@ test.each([
   [['accept', 'reject'], ['Apply fix', 'Keep original']],
   [['reject'], ['Keep original']],
   [['correct_in_word', 'not_a_problem'], ['Correct in Word', 'Keep as written']],
-  [['replace', 'correct_in_word', 'not_a_problem'], ['Change the wording', 'Correct in Word', 'Keep as written']],
+  [['replace', 'correct_in_word', 'not_a_problem'], ['Replace wording', 'Keep as written']],
   [[], []],
 ] as const)('the buttons for %s', async (actions, names) => {
   await open({ ...REVIEW, findings: [{ ...spacing, actions: [...actions] }] })

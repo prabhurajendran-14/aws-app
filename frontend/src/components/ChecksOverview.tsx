@@ -44,7 +44,7 @@ function Card({ runId, check: { skill, name, by_ai }, findings }: { runId: strin
 
 function Group({ title, about, tour, children }: { title: string; about?: ReactNode; tour?: string; children: ReactNode }) {
   return (
-    <section aria-label={title} className="flex flex-col gap-3 border-t border-divider pt-4">
+    <section aria-label={title} className="flex flex-col gap-3 border-t border-edge-light pt-4">
       <div>
         <h3 className="text-lg/tight font-bold">{title}</h3>
         {about && <p className="text-[15px] text-ink-soft">{about}</p>}

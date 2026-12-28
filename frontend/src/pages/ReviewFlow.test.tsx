@@ -64,7 +64,8 @@ test('after the last decision of the check the finding stays, and other checks d
   expect(saved()).toBeNull()
   expect(address()).toBe('#/review/run-1/spacing/1')
   expect(screen.getByText('Done')).toBeTruthy()
-  expect(screen.getByRole('link', { name: 'Back to checks' }).getAttribute('href')).toBe('#/review/run-1')
+  expect(within(item()).getByText('This check is done')).toBeTruthy()
+  expect(within(item()).getByRole('link', { name: 'Back to checks' }).getAttribute('href')).toBe('#/review/run-1')
 })
 
 test('Undo beside the last decision goes back to that finding and stays there', async () => {
@@ -108,10 +109,10 @@ test('a typed wording stays, so that the new text can be read', async () => {
   at('defined_terms')
   await open(review, {}, () => Response.json(decided(review, 3, 'replace', { decision: { ...by('replace'), text: 'the Supplier' } })),
     () => Response.json({ final_text: 'the Supplier' }))
-  await press('Change the wording')
+  await press('Replace wording')
   await press('Show the final text')
   await user.click(await within(item()).findByRole('button', { name: 'Save this wording' }))
-  await within(item()).findByText('Changed to “the Supplier”')
+  await within(item()).findByText('Replaced with “the Supplier”')
   expect(saved()).toBeNull()
 })
 
@@ -215,6 +216,16 @@ test('on a phone the panel is right under the marked paragraph, and moves with i
   expect(title()).toBe('The third one.')
   expect(paper().children[2].contains(item())).toBe(true)
   expect(document.activeElement).toBe(within(item()).getByRole('heading')) // the old button is gone
+  expect(within(item()).queryByText('This check is done')).toBeNull()
+})
+
+test('a check that is done says so on a phone too, and Undo does not break inside the word', async () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('max-width') }))
+  await open(decided(REVIEW, 1, 'accept'))
+  expect(within(item()).getByRole('link', { name: 'Back to checks' })).toBeTruthy()
+  // Inside the document long words may break anywhere, so a button has to say that it does not.
+  expect(paper().className).toContain('wrap-anywhere')
+  expect(within(item()).getByRole('button', { name: 'Undo' }).className).toContain('wrap-normal')
 })
 
 test('a table does not come between', async () => {
