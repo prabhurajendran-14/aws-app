@@ -13,13 +13,13 @@ const openOnes = (findings: ReviewFinding[], kind: ReviewFinding['kind']) =>
   findings.filter((finding) => finding.kind === kind && !finding.decision).length
 
 /** How much is open, green for what the app can fix and amber for what needs a person. */
-function Left({ findings }: { findings: ReviewFinding[] }) {
+function Left({ findings, marked = false }: { findings: ReviewFinding[]; marked?: boolean }) {
   const [fixes, flags] = [openOnes(findings, 'fix'), openOnes(findings, 'flag')]
-  if (!fixes && !flags) return <Pill look="plain">Done</Pill>
+  if (!fixes && !flags) return <Pill look="plain" mark={marked ? 'done' : undefined}>Done</Pill>
   return (
     <>
-      {fixes > 0 && <Pill look="fix">{plural(fixes, 'fix', 'fixes')} left</Pill>}
-      {flags > 0 && <Pill look="flag">{flags} {flags === 1 ? 'needs' : 'need'} you</Pill>}
+      {fixes > 0 && <Pill look="fix" mark={marked ? 'fix' : undefined}>{plural(fixes, 'fix', 'fixes')} left</Pill>}
+      {flags > 0 && <Pill look="flag" mark={marked ? 'flag' : undefined}>{flags} {flags === 1 ? 'needs' : 'need'} you</Pill>}
     </>
   )
 }
@@ -29,7 +29,7 @@ function Card({ runId, check: { skill, name, by_ai }, findings }: { runId: strin
     <div role="group" aria-label={name} className="card flex flex-col gap-2 p-4">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h4 className="text-lg/tight font-bold">{name}</h4>
-        <div className="flex flex-wrap gap-1.5"><Left findings={findings} /></div>
+        <div className="flex flex-wrap gap-1.5"><Left findings={findings} marked /></div>
       </div>
       <p className="text-[15px] text-ink-soft">{ABOUT[skill]}</p>
       <p className="text-sm text-ink-soft">{by_ai ? 'AI check' : 'Rule check'} · {plural(findings.length, 'finding')}</p>
@@ -106,7 +106,7 @@ export function ChecksOverview({ runId, many, report, cameFrom, notice, onApplie
         <h2 ref={title} tabIndex={-1} className="text-2xl/tight font-bold tracking-tight outline-none">
           {findings.length ? 'Checks with findings' : notRun.length ? 'No findings in the checks that ran' : 'No findings'}
         </h2>
-        {findings.length > 0 && <div data-tour="colours" className="flex flex-wrap gap-1.5"><Left findings={findings} /></div>}
+        {findings.length > 0 && <div className="flex flex-wrap gap-1.5"><Left findings={findings} /></div>}
       </div>
       {!findings.length && (
         <p>This is about the parts that were checked. See below what was not. Go to {toPreview} to see the text.</p>

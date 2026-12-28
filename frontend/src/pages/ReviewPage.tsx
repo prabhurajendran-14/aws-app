@@ -5,7 +5,7 @@ import { Deleted } from '../components/DeleteDocument'
 import { Opening } from '../components/Opening'
 import { Button } from '../components/ui/button'
 import { Home } from '../lib/home'
-import type { Shown } from '../lib/tour'
+import type { Step } from '../lib/tour'
 import type { Deletion, Report, Review } from '../types/api'
 import { OpenReview } from './OpenReview'
 
@@ -16,11 +16,11 @@ type Props = {
   runId: string
   check?: string // the opened one
   findingId?: number
-  wanted?: Shown // what the tour talks about
+  step?: Step // of the tour
 }
 
 /** Waits for the check of the document, and then opens it. */
-export function ReviewPage({ runId, check, findingId, wanted }: Props) {
+export function ReviewPage({ runId, check, findingId, step }: Props) {
   const [opened, setOpened] = useState<{ review: Review; report: Report }>()
   const [checking, setChecking] = useState(false)
   const [silent, setSilent] = useState(false)
@@ -79,7 +79,7 @@ export function ReviewPage({ runId, check, findingId, wanted }: Props) {
   if (opened) {
     return (
       <OpenReview
-        first={opened.review} report={opened.report} check={check} findingId={findingId} wanted={wanted}
+        first={opened.review} report={opened.report} check={check} findingId={findingId} step={step}
         onDeleted={(state) => { setDeleted(state); endTour() }}
       />
     )

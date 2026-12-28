@@ -62,7 +62,7 @@ export function TourCard({ step, number, count, onMove, onClose, onFinish }: Pro
   const onKey = useEffectEvent((event: KeyboardEvent) => {
     if (event.key === 'Escape') return listing ? toggleList() : close()
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return // for the browser
-    if ((event.target as Element).closest?.('input, textarea, select, [contenteditable]')) return
+    if ((event.target as Element).closest?.('input, textarea, select, [contenteditable], [role=dialog]')) return
     if (event.key === 'ArrowRight') move(1)
     if (event.key === 'ArrowLeft') move(-1)
   })

@@ -96,21 +96,21 @@ function marks(...all: [string, 'fix' | 'flag' | 'done', number][]) {
   }
 }
 
-test('for the colours it is a blue and a red mark that are near each other', () => {
-  marks(['far', 'fix', 0], ['near', 'fix', 5], ['red', 'flag', 6], ['last', 'flag', 9])
-  expect(partsOf({ targets: ['marks'] }).map(({ id }) => id)).toEqual(['near', 'red'])
+test('for the colours it is a green and an amber mark that are near each other', () => {
+  marks(['far', 'fix', 0], ['near', 'fix', 5], ['amber', 'flag', 6], ['last', 'flag', 9])
+  expect(partsOf({ targets: ['marks'] }).map(({ id }) => id)).toEqual(['near', 'amber'])
 })
 
 test('not two in the same paragraph, where they could touch', () => {
-  marks(['same', 'fix', 3], ['red', 'flag', 3], ['other', 'fix', 5])
-  expect(partsOf({ targets: ['marks'] }).map(({ id }) => id)).toEqual(['other', 'red'])
+  marks(['same', 'fix', 3], ['amber', 'flag', 3], ['other', 'fix', 5])
+  expect(partsOf({ targets: ['marks'] }).map(({ id }) => id)).toEqual(['other', 'amber'])
 })
 
 test('rather a mark that is alone on one line', () => {
-  marks(['touching', 'fix', 5], ['same', 'flag', 5], ['wraps', 'flag', 6], ['blue', 'fix', 8], ['red', 'flag', 9])
+  marks(['touching', 'fix', 5], ['same', 'flag', 5], ['wraps', 'flag', 6], ['green', 'fix', 8], ['amber', 'flag', 9])
   document.getElementById('wraps')!.getClientRects = () =>
     [new DOMRect(500, 600, 50, 20), new DOMRect(0, 625, 50, 20)] as unknown as DOMRectList
-  expect(partsOf({ targets: ['marks'] }).map(({ id }) => id)).toEqual(['blue', 'red'])
+  expect(partsOf({ targets: ['marks'] }).map(({ id }) => id)).toEqual(['green', 'amber'])
 })
 
 test('a mark over two lines has a ring for each line, and not around the words beside it', () => {
@@ -129,10 +129,10 @@ test('a ring stays inside the panel that scrolls', () => {
 })
 
 test('one colour is enough when the other is decided', () => {
-  marks(['red', 'flag', 3], ['later', 'flag', 4])
-  expect(partsOf({ targets: ['marks'] }).map(({ id }) => id)).toEqual(['red'])
-  marks(['blue', 'fix', 3], ['red', 'flag', 3]) // only together in one paragraph: better than leaving one out
-  expect(partsOf({ targets: ['marks'] }).map(({ id }) => id)).toEqual(['blue', 'red'])
+  marks(['amber', 'flag', 3], ['later', 'flag', 4])
+  expect(partsOf({ targets: ['marks'] }).map(({ id }) => id)).toEqual(['amber'])
+  marks(['green', 'fix', 3], ['amber', 'flag', 3]) // only together in one paragraph: better than leaving one out
+  expect(partsOf({ targets: ['marks'] }).map(({ id }) => id)).toEqual(['green', 'amber'])
   marks(['done', 'done', 3])
   expect(partsOf({ targets: ['marks'] }).map(({ id }) => id)).toEqual(['done'])
   document.body.innerHTML = ''

@@ -43,7 +43,7 @@ beforeEach(() => localStorage.setItem('docqa.reviewer', 'Asha Example'))
 // --- On every page ---
 
 test.each([
-  ['Review', '#/review/run-1', 'Review your document'], ['Download', '#/download/run-1', 'Draft'],
+  ['Review', '#/review/run-1', 'Review your document'], ['Preview', '#/download/run-1', 'Preview and download'],
   ['Change report', '#/report/run-1', 'Change report'], ['Help', '#/help', 'Help'],
 ])('the %s page starts with a Home button', async (_name, address, title) => {
   window.location.hash = address
@@ -86,13 +86,13 @@ test('the Upload page is home, so it has no button outside the tour', () => {
   expect(screen.queryByRole('link', { name: 'Home' })).toBeNull()
 })
 
-test('Back to review and Back to download are still there', async () => {
+test('Back to review and Back to preview are still there', async () => {
   window.location.hash = '#/download/run-1'
   rememberingApi()
   render(<App />)
   expect((await screen.findByRole('link', { name: 'Back to review' })).getAttribute('href')).toBe('#/review/run-1')
-  await user.click(screen.getByRole('link', { name: 'Change report' }))
-  expect((await screen.findByRole('link', { name: 'Back to download' })).getAttribute('href')).toBe('#/download/run-1')
+  await user.click(screen.getByRole('link', { name: 'View report' }))
+  expect((await screen.findByRole('link', { name: 'Back to preview' })).getAttribute('href')).toBe('#/download/run-1')
 })
 
 // --- During the tour ---
@@ -161,7 +161,7 @@ test.each(NUMBERS)('step %i: closing stays on the page and says how to go on', a
 })
 
 test('the message goes away at the next click, which still does its work', async () => {
-  await at(7)
+  await at(8)
   await next('Close tour')
   expect(message()).toBeTruthy()
   await user.keyboard('{Tab}') // not a click

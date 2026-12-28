@@ -14,7 +14,7 @@ import { decidedIn, inOrder } from '../lib/findings'
 import { focusTitle } from '../lib/focus'
 import { plural } from '../lib/result'
 import { rememberReviewer, reviewerOf } from '../lib/reviewer'
-import { wantedItem, type Shown } from '../lib/tour'
+import { wantedItem, type Shown, type Step } from '../lib/tour'
 import type { Action, Deletion, Report, Review } from '../types/api'
 
 type Props = {
@@ -22,12 +22,12 @@ type Props = {
   report: Report
   check?: string // from the address
   findingId?: number
-  wanted?: Shown
+  step?: Step // of the tour
   onDeleted: (state: Deletion['state']) => void
 }
 
 /** The review of a checked document: all checks, or one of them. */
-export function OpenReview({ first, report, check: skill, findingId, wanted, onDeleted }: Props) {
+export function OpenReview({ first, report, check: skill, findingId, step, onDeleted }: Props) {
   const [review, setReview] = useState(first)
   const [reviewer, setReviewer] = useState(() => reviewerOf(first))
   const [saving, setSaving] = useState(false)
@@ -53,7 +53,7 @@ export function OpenReview({ first, report, check: skill, findingId, wanted, onD
     const item = what === 'checks' ? undefined : wantedItem(inOrder(findings), what, findingId)
     replaceAddress(reviewAddress(runId, item?.skill, item?.id))
   })
-  useEffect(() => { if (wanted) showWanted(wanted) }, [wanted])
+  useEffect(() => { if (step?.select) showWanted(step.select) }, [step])
 
   async function save(action: Action, finding_ids: number[], text?: string): Promise<Review> {
     setSaving(true)

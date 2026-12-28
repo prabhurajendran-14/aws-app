@@ -14,7 +14,7 @@ export function LastDecision({ finding, decision, saving, onUndo }: Props) {
   const what = decisionText(decision)
   return (
     <section
-      aria-label="Last decision" data-tour={`last-decision ${finding.kind === 'flag' ? 'last-red-decision' : ''}`}
+      aria-label="Last decision" data-tour={`last-decision ${finding.kind === 'flag' ? 'last-amber-decision' : ''}`}
       // It stays in view when the panel scrolls, so that its Undo is never far from the buttons.
       className="sticky top-0 z-1 flex items-center justify-between gap-2 rounded-lg border border-primary/30 bg-panel py-1 pr-1 pl-3.5 text-[15px]"
     >

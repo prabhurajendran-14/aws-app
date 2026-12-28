@@ -73,7 +73,7 @@ export default function App() {
     switch (page.name) {
       case 'review': return (
         <ReviewPage
-          key={page.runId} runId={page.runId} check={page.check} findingId={page.findingId} wanted={STEPS[at]?.select}
+          key={page.runId} runId={page.runId} check={page.check} findingId={page.findingId} step={STEPS[at]}
         />
       )
       case 'download': return <DownloadPage key={page.runId} runId={page.runId} />

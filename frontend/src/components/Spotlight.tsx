@@ -12,7 +12,7 @@ export function Spotlight({ lit, drawing }: { lit: boolean; drawing: RefObject<S
         <path fill="black" />
       </mask>
       <rect width="100%" height="100%" mask="url(#tour-spotlight)" className="fill-ink/45" />
-      {/* The white edge keeps the ring clear on the dark header of the Download page. */}
+      {/* The white edge keeps the ring clear on the dark bars. */}
       <path fill="none" strokeWidth="7" className="stroke-white" />
       <path data-ring fill="none" strokeWidth="3" className="stroke-primary" />
     </svg>

@@ -35,7 +35,7 @@ function answers(more: Answers = {}): Answers {
 async function take(more: Answers = {}) {
   const fetch = apiAnswers(answers(more))
   render(<App />)
-  await user.click(screen.getByRole('button', { name: 'Take the tour' }))
+  await user.click(screen.getByRole('button', { name: 'Take the guided tour' }))
   await screen.findByRole('region', { name: 'Tour' })
   return fetch
 }
@@ -53,7 +53,7 @@ test('it goes through all pages, highlights a real part each time, and decides n
   for (const [at, step] of STEPS.entries()) {
     expect(within(card()!).getByText(`${at + 1} of ${STEPS.length}`)).toBeTruthy()
     expect(title()).toBe(step.title)
-    await waitFor(() => expect(lit()).toHaveLength(step.title === 'Blue and red' ? 2 : 1))
+    await waitFor(() => expect(lit()).toHaveLength(step.title === 'Green and amber' ? 2 : 1))
     expect(within(card()!).queryByText(NOT_HERE)).toBeNull()
     expect(document.activeElement).toBe(within(card()!).getByRole('heading'))
     expect(inCard('Close tour')).toBeTruthy()
@@ -85,7 +85,7 @@ test('deleting the sample ends the tour, because there is nothing left to show',
   await take()
   await goTo(12)
   apiAnswers(answers({ '/runs/run-1': () => Response.json({ state: 'gone' }) }))
-  await user.click(screen.getByRole('button', { name: 'Delete now' }))
+  await user.click(screen.getByRole('button', { name: 'Delete document' }))
   await user.click(screen.getByRole('button', { name: 'Yes, delete it' }))
   const message = await screen.findByText(/^Deleted\./)
   expect(card()).toBeNull()
@@ -96,7 +96,7 @@ test('deleting the sample ends the tour, because there is nothing left to show',
 test('Escape first closes the question about deleting, and then the tour', async () => {
   await take()
   await goTo(12)
-  await user.click(screen.getByRole('button', { name: 'Delete now' }))
+  await user.click(screen.getByRole('button', { name: 'Delete document' }))
   await user.keyboard('{Escape}')
   expect(screen.queryByRole('button', { name: 'Keep it' })).toBeNull()
   expect(card()).toBeTruthy()
@@ -109,51 +109,77 @@ test('Escape first closes the question about deleting, and then the tour', async
 test('it points at small parts', async () => {
   await take()
   await goTo(3)
-  expect(within(lit()[0]).getAllByRole('group').map((group) => group.querySelector('legend')!.textContent))
-    .toEqual(['Document type', 'Body font'])
+  expect(within(lit()[0]).getAllByRole('combobox')).toEqual([screen.getByLabelText('Document type'), screen.getByLabelText('Body font')])
   expect(within(lit()[0]).queryByLabelText('Your name')).toBeNull()
   await goTo(4)
   expect(within(lit()[0]).getByLabelText('Word document')).toBeTruthy()
   expect(within(lit()[0]).queryByRole('button', { name: 'Check document' })).toBeNull()
   await goTo(5)
-  expect(within(lit()[0]).getAllByRole('button')).toHaveLength(3)
-  expect(lit()[0].textContent).not.toContain('Passed')
+  expect(within(lit()[0]).getAllByRole('link').map((link) => link.getAttribute('aria-label')))
+    .toEqual(['Open Non-breaking spaces', 'Open Spacing', 'Open Defined terms'])
+  expect(lit()[0].textContent).not.toContain('passed')
   await goTo(6)
-  expect(lit()).toEqual([highlight(/^Spacing/), highlight(/^Defined terms/)])
+  expect(lit().map((part) => [part.closest('[role=group]')!.getAttribute('aria-label'), part.textContent]))
+    .toEqual([['Non-breaking spaces', '1 fix left'], ['Defined terms', '1 needs you']])
   await goTo(7)
-  expect(within(lit()[0]).getAllByRole('button').map((button) => button.textContent))
-    .toEqual(['Accept', 'Reject', 'Previous', 'Next'])
+  expect(within(lit()[0]).getAllByRole('button').map((button) => button.textContent)).toEqual(['Apply all 2 rule fixes'])
+  await goTo(8)
+  expect(within(lit()[0]).getAllByRole('button').map((button) => button.textContent)).toEqual(['Apply fix', 'Keep original'])
   await goTo(11)
   expect(lit()[0].textContent).toMatch(/^Draft.*decision/)
   expect(within(lit()[0]).queryByRole('link')).toBeNull()
   await goTo(12)
-  expect(within(lit()[0]).getAllByRole('link').map((link) => link.textContent)).toEqual(['Change report', 'Download draft'])
+  expect(within(lit()[0]).getAllByRole('link').map((link) => link.textContent)).toEqual(['Download draft ↓', 'View report'])
   await goTo(15)
   expect(lit()).toEqual([screen.getByRole('region', { name: 'Summary' })])
 })
 
-test('step 8 selects a red item, and Back a blue one. Nothing is decided', async () => {
+test('step 9 opens an amber finding, and Back a green one. Nothing is decided', async () => {
   const fetch = await take()
-  await goTo(7)
-  expect(itemButtons()).toContain('Accept')
+  await goTo(8)
+  expect(itemButtons()).toContain('Apply fix')
   await next()
-  expect(within(item()).getByRole('heading').textContent).toBe('Defined terms')
-  await waitFor(() => expect(lit()[0]?.textContent).toContain('Correct in Word'))
-  expect(lit()[0].textContent).toContain('Not a problem')
+  await screen.findByRole('heading', { level: 2, name: 'Defined terms' })
+  await waitFor(() => expect(lit()[0]?.textContent).toContain('Replace wording'))
+  expect(lit()[0].textContent).toContain('Keep as written')
   expect(lit()[0].textContent).not.toContain('Previous')
-  expect(title()).toBe(STEPS[7].title)
-  expect(document.activeElement).toBe(within(card()!).getByRole('heading')) // not taken by the item
+  expect(title()).toBe(STEPS[8].title)
+  expect(document.activeElement).toBe(within(card()!).getByRole('heading')) // not taken by the finding
   await next('Back')
-  expect(itemButtons()).toContain('Accept')
+  await screen.findByRole('heading', { level: 2, name: 'Spacing' })
+  expect(itemButtons()).toContain('Apply fix')
+  expect(document.activeElement).toBe(within(card()!).getByRole('heading'))
   expect(posts(fetch)).toEqual(['/sample'])
 })
 
-test('someone who picks another item at step 8 keeps it', async () => {
+test('Back from an opened check shows all checks again', async () => {
   await take()
   await goTo(8)
-  await user.click(highlight(/^Spacing/))
-  expect(within(item()).getByRole('heading').textContent).toBe('Spacing')
-  expect(await within(card()!).findByText(NOT_HERE)).toBeTruthy() // the red buttons
+  await next('Back')
+  await waitFor(() => expect(lit()[0]?.textContent).toContain('Apply all 2 rule fixes'))
+  expect(window.location.hash).toBe('#/review/run-1')
+  expect(document.activeElement).toBe(within(card()!).getByRole('heading')) // not taken by the check that was open
+})
+
+test('a check that was opened at step 5 is closed again for step 6', async () => {
+  await take()
+  await goTo(5)
+  await user.click(screen.getByRole('link', { name: 'Open Spacing' }))
+  await screen.findByRole('heading', { level: 2, name: 'Spacing' })
+  expect(title()).toBe(STEPS[4].title)
+  await next()
+  await waitFor(() => expect(lit()).toHaveLength(2))
+  expect(window.location.hash).toBe('#/review/run-1')
+})
+
+test('someone who opens another check at step 9 keeps it', async () => {
+  await take()
+  await goTo(9)
+  await user.click(screen.getByRole('link', { name: 'Back to checks' }))
+  await user.click(await screen.findByRole('link', { name: 'Open Spacing' }))
+  await screen.findByRole('heading', { level: 2, name: 'Spacing' })
+  expect(await within(card()!).findByText(NOT_HERE)).toBeTruthy() // the amber buttons
+  expect(itemButtons()).toContain('Apply fix')
 })
 
 // --- The spotlight ---
@@ -190,7 +216,7 @@ test('a part that grows is brought into view again, and one that the user scroll
   top = 700
   await wait()
   expect(page.scrollTop).toBe(before)
-  height = 300 // such as the question of Accept all fixes
+  height = 300 // such as a field that opens
   await wait()
   expect(page.scrollTop).toBeGreaterThan(before)
   vi.restoreAllMocks()
@@ -243,11 +269,11 @@ test('without a name the sample is reviewed as Tour guest, which is not remember
   window.location.hash = '#/'
   const { decisions } = rememberingApi()
   render(<App />)
-  await user.click(screen.getByRole('button', { name: 'Take the tour' }))
+  await user.click(screen.getByRole('button', { name: 'Take the guided tour' }))
   await screen.findByRole('region', { name: 'Tour' })
-  await goTo(7)
-  expect(screen.getByText('Reviewing as Tour guest')).toBeTruthy()
-  await press('Accept')
+  await goTo(8)
+  expect(screen.getByText(/Reviewing as Tour guest/)).toBeTruthy()
+  await press('Apply fix')
   await screen.findByRole('region', { name: 'Last decision' })
   expect(decisions.map(({ reviewer }) => reviewer)).toEqual(['Tour guest'])
   await goTo(13)
@@ -261,17 +287,17 @@ test('without a name the sample is reviewed as Tour guest, which is not remember
 test('a saved name is used for the sample too', async () => {
   await take()
   await goTo(5)
-  expect(screen.getByText('Reviewing as Asha Example')).toBeTruthy()
+  expect(screen.getByText(/Reviewing as Asha Example/)).toBeTruthy()
 })
 
 test('an uploaded file still asks for a name', async () => {
   localStorage.clear()
-  window.location.hash = '#/review/run-2'
+  window.location.hash = '#/review/run-2/spacing/1'
   apiAnswers(answers())
   render(<App />)
   expect(await screen.findByRole('button', { name: 'Save name' })).toBeTruthy()
-  expect(screen.queryByText(/^Reviewing as/)).toBeNull()
-  expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull()
+  expect(screen.queryByText(/Reviewing as/)).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Apply fix' })).toBeNull()
 })
 
 test('an own document cannot be sent without a name, also after the tour', async () => {
@@ -288,12 +314,13 @@ test('an own document cannot be sent without a name, also after the tour', async
 
 // --- The choices ---
 
-const chosen = () => screen.getAllByRole<HTMLInputElement>('radio').filter((radio) => radio.checked).map(({ value }) => value)
+const chosen = () => screen.getAllByRole<HTMLSelectElement>('combobox').map(({ value }) => value).filter(Boolean)
+const choose = (label: string, value: string) => user.selectOptions(screen.getByLabelText(label), value)
 
 test('US and Arial 10 are shown as chosen, and nothing is chosen after closing', async () => {
   await take()
   expect(chosen()).toEqual(['us', 'arial_10'])
-  await user.click(screen.getByRole('radio', { name: 'Calibri 11' })) // it can be tried
+  await choose('Body font', 'calibri_11') // it can be tried
   expect(chosen()).toEqual(['us', 'calibri_11'])
   await close()
   expect(chosen()).toEqual([])
@@ -303,8 +330,8 @@ test.each([['closing', 3], ['closing on another page', 6], ['Finish', STEPS.leng
   'what the user had chosen is back after %s, also with a refresh in between', async (_name, number) => {
     apiAnswers(answers())
     const page = render(<App />)
-    await user.click(screen.getByRole('radio', { name: /^European/ }))
-    await user.click(screen.getByRole('button', { name: 'Take the tour' }))
+    await choose('Document type', 'european')
+    await user.click(screen.getByRole('button', { name: 'Take the guided tour' }))
     await screen.findByRole('region', { name: 'Tour' })
     expect(chosen()).toEqual(['us', 'arial_10'])
     await goTo(number)
@@ -337,7 +364,7 @@ test('the place is kept for this tab only, and is gone after closing and after F
   expect(Object.keys(localStorage)).toEqual(['docqa.reviewer'])
   await close()
   expect(kept()).toBeNull()
-  await user.click(screen.getByRole('button', { name: 'Take the tour' }))
+  await user.click(screen.getByRole('button', { name: 'Take the guided tour' }))
   await screen.findByRole('region', { name: 'Tour' })
   await goTo(STEPS.length)
   await next('Finish')
@@ -359,7 +386,7 @@ test('a kept place does not open the tour on another document', async () => {
   window.location.hash = '#/review/run-2'
   apiAnswers(answers())
   render(<App />)
-  await screen.findByRole('heading', { level: 1, name: 'own.docx' })
+  await screen.findByText('own.docx')
   expect(card()).toBeNull()
   expect(sessionStorage.getItem('docqa.tour')).toBeNull()
 })
@@ -370,7 +397,7 @@ test('without storage in the browser the tour still works', async () => {
   try {
     await take()
     await goTo(7)
-    expect(screen.getByText('Reviewing as Tour guest')).toBeTruthy()
+    expect(screen.getByText(/Reviewing as Tour guest/)).toBeTruthy()
     await goTo(STEPS.length)
     await next('Finish')
     expect(card()).toBeNull()
@@ -383,11 +410,11 @@ test('without storage in the browser the tour still works', async () => {
 
 test('the real buttons work during the tour, and the tour stays where it is', async () => {
   const fetch = await take()
-  await goTo(7)
-  await press('Accept')
-  await screen.findByRole('region', { name: 'Last decision' })
+  await goTo(8)
+  await press('Apply fix')
+  await within(item()).findByText('Fix applied')
   expect(posts(fetch)).toEqual(['/sample', '/runs/run-1/decisions'])
-  expect(title()).toBe(STEPS[6].title)
+  expect(title()).toBe(STEPS[7].title)
 })
 
 test('the arrow keys go back and forward', async () => {
@@ -395,7 +422,7 @@ test('the arrow keys go back and forward', async () => {
   await user.keyboard('{ArrowRight}')
   expect(title()).toBe(STEPS[1].title)
   expect(document.activeElement).toBe(within(card()!).getByRole('heading'))
-  await user.click(screen.getByText('Document type')) // the focus is not in the card
+  await user.click(screen.getByRole('heading', { level: 1 })) // the focus is not in the card
   await user.keyboard('{ArrowLeft}')
   expect(title()).toBe(STEPS[0].title)
   await user.keyboard('{ArrowLeft}') // nothing before the first
@@ -406,7 +433,7 @@ test('the arrow keys keep their own work in a field, a choice and the browser', 
   await take()
   await user.click(screen.getByLabelText('Your name'))
   await user.keyboard('{ArrowLeft}{ArrowRight}')
-  await user.click(screen.getByRole('radio', { name: /^US/ }))
+  screen.getByLabelText('Document type').focus()
   await user.keyboard('{ArrowRight}')
   await user.click(within(card()!).getByRole('heading'))
   await user.keyboard('{Alt>}{ArrowRight}{/Alt}')
@@ -446,11 +473,14 @@ test('it works from the keyboard', async () => {
 
 test('Escape closes a question on the page first, and then the tour', async () => {
   await take()
-  await goTo(9)
-  await user.click(screen.getByRole('button', { name: 'Accept all fixes' }))
+  await goTo(7)
+  await user.click(screen.getByRole('button', { name: 'Apply all 2 rule fixes' }))
+  await user.keyboard('{ArrowRight}') // the question is about this step, so the tour waits
+  expect(screen.getByRole('dialog')).toBeTruthy()
   await user.keyboard('{Escape}')
-  expect(card()).toBeTruthy()
-  const button = screen.getByRole('button', { name: 'Accept all fixes' })
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(title()).toBe(STEPS[6].title)
+  const button = screen.getByRole('heading', { level: 2, name: 'Checks with findings' })
   expect(document.activeElement).toBe(button)
   await user.keyboard('{Escape}')
   expect(card()).toBeNull()
@@ -464,14 +494,14 @@ test('a name typed on the Upload page is there on the next page', async () => {
   await take()
   await user.type(screen.getByLabelText('Your name'), 'Asha Example')
   await goTo(5)
-  expect(screen.getByText('Reviewing as Asha Example')).toBeTruthy()
+  expect(screen.getByText(/Reviewing as Asha Example/)).toBeTruthy()
 })
 
 test('emptying the name field does not wipe the remembered name', async () => {
   await take()
   await user.clear(screen.getByLabelText('Your name'))
   await goTo(5)
-  expect(screen.getByText('Reviewing as Asha Example')).toBeTruthy()
+  expect(screen.getByText(/Reviewing as Asha Example/)).toBeTruthy()
 })
 
 test('when the sample cannot be opened, the page says so and still works', async () => {
@@ -479,11 +509,11 @@ test('when the sample cannot be opened, the page says so and still works', async
   apiAnswers(answers({ '/sample': () => works ? Response.json({ run_id: 'run-1' })
     : Response.json({ detail: 'Something went wrong on the server. Try again.' }, { status: 500 }) }))
   render(<App />)
-  await user.click(screen.getByRole('button', { name: 'Take the tour' }))
+  await user.click(screen.getByRole('button', { name: 'Take the guided tour' }))
   expect((await screen.findByRole('alert')).textContent).toBe('Something went wrong on the server. Try again.')
   expect(card()).toBeNull()
   works = true
-  await user.click(screen.getByRole('button', { name: 'Take the tour' }))
+  await user.click(screen.getByRole('button', { name: 'Take the guided tour' }))
   await waitFor(() => expect(card()).toBeTruthy())
   expect(screen.queryByRole('alert')).toBeNull()
 })
@@ -492,7 +522,7 @@ test('the button cannot be pressed twice', async () => {
   let finish = (_answer: Response) => {}
   const fetch = apiAnswers(answers({ '/sample': () => new Promise((resolve) => { finish = resolve }) }))
   render(<App />)
-  const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Take the tour' })
+  const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Take the guided tour' })
   await user.click(button)
   expect(button.disabled).toBe(true)
   expect(screen.getByText('Opening the sample…')).toBeTruthy()
@@ -518,31 +548,31 @@ test('when a page does not load, Next, Back and the X still work', async () => {
 
 test('the tour follows the user to another page of the same document, and back', async () => {
   await take()
-  await goTo(7)
-  await user.click(screen.getByRole('link', { name: 'Go to download' }))
+  await goTo(8)
+  await user.click(screen.getByRole('link', { name: 'Preview and download' }))
   await waitFor(() => expect(title()).toBe(STEPS[9].title))
   act(() => { window.location.hash = '#/review/run-1' }) // what the Back button of the browser does
-  await waitFor(() => expect(title()).toBe(STEPS[6].title))
+  await waitFor(() => expect(title()).toBe(STEPS[7].title))
 })
 
 const VISITS = [
   ['Upload', 2, async () => {
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Check document' }).disabled).toBe(false)
-    await user.click(screen.getByRole('radio', { name: /^US/ }))
-    expect(screen.getByRole<HTMLInputElement>('radio', { name: /^US/ }).checked).toBe(true)
+    await choose('Document type', 'us')
+    expect(chosen()).toEqual(['us'])
   }],
-  ['Review', 7, async () => {
+  ['Review', 8, async () => {
     await user.click(highlight(/^Spacing/))
-    await press('Accept')
-    await waitFor(() => expect(within(item()).queryByText('One space after a sentence.')).toBeNull())
+    await press('Apply fix')
+    expect(await within(item()).findByText('Fix applied')).toBeTruthy()
   }],
-  ['Download', 11, async () => {
+  ['Preview', 11, async () => {
     const link = screen.getByRole('link', { name: 'Download draft' })
     expect(link.getAttribute('href')).toBe('/runs/run-1/corrected')
   }],
   ['report', 13, async () => {
-    await user.click(screen.getByRole('link', { name: 'Back to download' }))
-    await screen.findByRole('heading', { level: 1, name: 'Draft' })
+    await user.click(screen.getByRole('link', { name: 'Back to preview' }))
+    await screen.findByRole('heading', { level: 1, name: 'Preview and download' })
   }],
 ] as const
 
@@ -557,11 +587,11 @@ test.each(VISITS)('closing on the %s page leaves a page that works', async (_nam
 })
 
 async function uploadOwn() {
-  await user.click(screen.getByRole('radio', { name: /^US/ }))
-  await user.click(screen.getByRole('radio', { name: /^Arial 10/ }))
+  await choose('Document type', 'us')
+  await choose('Body font', 'arial_10')
   await user.upload(screen.getByLabelText('Word document'), new File(['made up'], 'engagement_letter_16.docx'))
   await user.click(screen.getByRole('button', { name: 'Check document' }))
-  await screen.findByRole('heading', { level: 1, name: 'own.docx' })
+  await screen.findByText('own.docx')
 }
 
 test('a file uploaded during the tour gets a new check, and the tour ends', async () => {
@@ -593,9 +623,9 @@ test('someone who leaves while the sample is opening is not pulled back', async 
   let finish = (_answer: Response) => {}
   apiAnswers(answers({ '/sample': () => new Promise((resolve) => { finish = resolve }) }))
   render(<App />)
-  await user.click(screen.getByRole('button', { name: 'Take the tour' }))
+  await user.click(screen.getByRole('button', { name: 'Take the guided tour' }))
   act(() => { window.location.hash = '#/review/run-2' })
-  await screen.findByRole('heading', { level: 1, name: 'own.docx' })
+  await screen.findByText('own.docx')
   finish(Response.json({ run_id: 'run-1' }))
   await new Promise((resolve) => setTimeout(resolve, 20))
   expect(card()).toBeNull()
@@ -608,7 +638,7 @@ test('it can be started again from the Help page', async () => {
   window.location.hash = '#/help'
   apiAnswers(answers())
   render(<App />)
-  await user.click(screen.getByRole('button', { name: 'Take the tour' }))
+  await user.click(screen.getByRole('button', { name: 'Take the guided tour' }))
   await screen.findByRole('heading', { name: 'Check a Word document' })
   expect(title()).toBe(STEPS[0].title)
 })

@@ -1,7 +1,7 @@
 /** The sample document of the tour, with an API that remembers the decisions. */
 import { screen, waitFor, within } from '@testing-library/react'
 import { expect, vi } from 'vitest'
-import { partsOf } from './lib/spotlight'
+import { nameOf, partsOf } from './lib/spotlight'
 import { STEPS } from './lib/tour'
 import { madeUpCheck, madeUpFinding, madeUpResult, ready, REPORT } from './test-api'
 import { by, CHANGES, FLAG, FONT, REVIEW, user } from './test-review'
@@ -12,13 +12,15 @@ const party = madeUpFinding({
   suggested_fix: 'Use the full name.', start: 0, end: 11, highlight_start: 0, highlight_end: 11, ...FLAG,
   actions: ['correct_in_word', 'not_a_problem'],
 })
+/** A second one in its check, so that a decision on the first has a next one. */
+const otherFont = madeUpFinding({ ...FONT, id: 10, paragraph_index: 2, quote: 'Example Ltd agrees.', after: 'Example Ltd agrees.', end: 19, highlight_end: 19 })
 export const SAMPLE: Review = {
   ...REVIEW, saved_ai_answers: true,
   blocks: [...REVIEW.blocks, { type: 'paragraph', index: 2, text: 'Example Ltd agrees.', heading_level: null, fonts: [] }],
-  findings: [...REVIEW.findings, party, FONT],
+  findings: [...REVIEW.findings, party, FONT, otherFont],
   checks: [
     ...REVIEW.checks.filter(({ skill }) => skill !== 'font_and_size'),
-    madeUpCheck({ skill: 'font_and_size', name: 'Font and size' }),
+    madeUpCheck({ skill: 'font_and_size', name: 'Font and size', total: 2, left: 2 }),
     madeUpCheck({ skill: 'party_names', name: 'Party names', by_ai: true, status: 'needs_you' }),
   ],
 }
@@ -54,6 +56,7 @@ export function rememberingApi() {
         decisions.push(request)
         return Response.json(decide(request))
       }
+      case '/runs/run-1/preview': return Response.json({ final_text: JSON.parse(options?.body as string).text })
       case '/check': return Response.json({ run_id: 'run-2' }, { status: 202 })
       case '/runs/run-1/status': case '/runs/run-2/status': return ready()
       case '/runs/run-2/review': return Response.json(OWN)
@@ -80,7 +83,7 @@ export function lit(): HTMLElement[] {
 }
 export const litButtons = () => lit().flatMap((part) =>
   [part, ...part.querySelectorAll('*')].filter((element) => element.matches('button, a, [role=button]'))
-    .map((element) => element.textContent!.trim()))
+    .map(nameOf))
 
 /** Goes on with Next, or back with Back, until this step, counted from 1. */
 export async function goTo(number: number, way = 'Next') {

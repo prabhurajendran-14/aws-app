@@ -23,7 +23,7 @@ test('every step says something', () => {
 })
 
 test('there are four chapters, one for each page, between the welcome and the recap', () => {
-  expect(CHAPTERS.map(({ name }) => name)).toEqual(['Upload', 'Review', 'Download', 'Change report'])
+  expect(CHAPTERS.map(({ name }) => name)).toEqual(['Upload', 'Review', 'Preview', 'Change report'])
   expect(STEPS.map((_step, at) => chapterOf(at))).toEqual([
     undefined, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, undefined,
   ])
@@ -38,7 +38,7 @@ test('difficult words are explained where they are first seen', () => {
   const plain = STEPS.flatMap(({ title, plain = [] }) => plain.map(({ term }) => [title, term]))
   expect(plain).toEqual([
     ['What was checked', 'Non-breaking space'], ['What was checked', 'Cross-reference'],
-    ['Red items are yours', 'Defined term'],
+    ['Amber findings are yours', 'Defined term'],
   ])
 })
 
@@ -76,17 +76,17 @@ test('the step follows the page', () => {
   expect(stepOn(6, 'help')).toBe(-1)
 })
 
-test('which item a step selects', () => {
-  const blue = (id: number, done = false) => madeUpFinding({ id, decision: done ? by('accept') : null })
-  const red = (id: number, skill: string, done = false) =>
+test('which finding a step selects', () => {
+  const green = (id: number, done = false) => madeUpFinding({ id, decision: done ? by('accept') : null })
+  const amber = (id: number, skill: string, done = false) =>
     madeUpFinding({ id, skill, kind: 'flag', decision: done ? by('not_a_problem') : null })
   const id = (...options: Parameters<typeof wantedItem>) => wantedItem(...options)?.id
 
-  expect(id([red(1, 'party_names'), blue(2, true), blue(3)], 'fix', 1)).toBe(3)
-  expect(id([blue(2), blue(3)], 'fix', 3)).toBe(3) // the user is at one already
-  expect(id([red(1, 'party_names'), blue(2, true)], 'fix', 1)).toBe(2) // decided, with its Undo
-  expect(id([blue(1), red(2, 'party_names'), red(3, 'defined_terms')], 'flag', 2)).toBe(3)
-  expect(id([blue(1), red(2, 'party_names'), red(3, 'defined_terms', true)], 'flag', 3)).toBe(2)
-  expect(id([blue(1), red(2, 'party_names', true), red(3, 'defined_terms', true)], 'flag', 1)).toBe(3)
-  expect(id([blue(1)], 'flag', 1)).toBeUndefined()
+  expect(id([amber(1, 'party_names'), green(2, true), green(3)], 'fix', 1)).toBe(3)
+  expect(id([green(2), green(3)], 'fix', 3)).toBe(3) // the user is at one already
+  expect(id([amber(1, 'party_names'), green(2, true)], 'fix', 1)).toBe(2) // decided, with its Undo
+  expect(id([green(1), amber(2, 'party_names'), amber(3, 'defined_terms')], 'flag', 2)).toBe(3)
+  expect(id([green(1), amber(2, 'party_names'), amber(3, 'defined_terms', true)], 'flag', 3)).toBe(2)
+  expect(id([green(1), amber(2, 'party_names', true), amber(3, 'defined_terms', true)], 'flag', 1)).toBe(3)
+  expect(id([green(1)], 'flag', 1)).toBeUndefined()
 })
