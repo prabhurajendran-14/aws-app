@@ -1,15 +1,17 @@
 import { render, screen } from '@testing-library/react'
 import { beforeEach, expect, test } from 'vitest'
 import App from '../App'
-import { apiAnswers, madeUpReview, REPORT } from '../test-api'
+import { apiAnswers, madeUpCheck, madeUpFinding, madeUpReview, REPORT } from '../test-api'
 import type { Block } from '../types/api'
 
 const paragraph = (index: number, text: string, heading_level: number | null = null): Block =>
   ({ type: 'paragraph', index, text, heading_level, fonts: [] })
 
+/** An opened check. Its only finding is in no paragraph here, so that nothing is marked. */
 function open(blocks: Block[]) {
+  const review = madeUpReview({ blocks, checks: [madeUpCheck()], findings: [madeUpFinding({ paragraph_index: 99 })] })
   apiAnswers({
-    '/runs/run-1/review': () => Response.json(madeUpReview({ blocks })),
+    '/runs/run-1/review': () => Response.json(review),
     '/runs/run-1': () => Response.json(REPORT),
   })
   render(<App />)
@@ -17,7 +19,7 @@ function open(blocks: Block[]) {
 }
 
 beforeEach(() => {
-  window.location.hash = '#/review/run-1'
+  window.location.hash = '#/review/run-1/spacing'
 })
 
 test('everything is shown in the order of the document', async () => {
@@ -59,13 +61,13 @@ test('double spaces, tabs and line breaks are kept', async () => {
 test('the page names the reviewer and says what the view is not', async () => {
   localStorage.setItem('docqa.reviewer', 'Asha Example')
   await open([])
-  expect(screen.getByText('Reviewing as Asha Example')).toBeTruthy()
+  expect(screen.getByText(/Reviewing as Asha Example/)).toBeTruthy()
   expect(screen.getByText('This view shows the text, not the exact page layout.')).toBeTruthy()
 })
 
 test('the page names the choices made for this document', async () => {
   await open([])
-  expect(screen.getByText('US document, Times New Roman 12')).toBeTruthy()
+  expect(screen.getByText(/^US document, Times New Roman 12/)).toBeTruthy()
 })
 
 test('no reviewer is named when none is known', async () => {

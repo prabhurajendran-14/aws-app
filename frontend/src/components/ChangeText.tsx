@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { ApiError } from '../api/client'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
@@ -10,10 +10,13 @@ type Props = {
   saving: boolean
   onPreview: (text: string) => Promise<string>
   onConfirm: (text: string) => void
+  onCancel: () => void
 }
 
 /** Type other words. The API sets the spaces, so its final text is shown before anything is saved. */
-export function ChangeText({ words, saving, onPreview, onConfirm }: Props) {
+export function ChangeText({ words, saving, onPreview, onConfirm, onCancel }: Props) {
+  const field = useRef<HTMLInputElement>(null)
+  useEffect(() => field.current?.focus(), []) // the button that opened this is gone
   const [text, setText] = useState(words)
   const [final, setFinal] = useState<string>()
   const [problem, setProblem] = useState('')
@@ -40,9 +43,9 @@ export function ChangeText({ words, saving, onPreview, onConfirm }: Props) {
   return (
     <form onSubmit={preview} className="flex flex-col gap-2.5">
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="change">Change it to</Label>
+        <Label htmlFor="change">New wording</Label>
         <Input
-          id="change" value={text} autoComplete="off" className="font-document text-[19px]"
+          ref={field} id="change" value={text} autoComplete="off" className="font-document text-[19px]"
           aria-invalid={problem !== ''} aria-describedby="change-problem"
           onChange={(event) => type(event.target.value)}
         />
@@ -50,13 +53,16 @@ export function ChangeText({ words, saving, onPreview, onConfirm }: Props) {
           {problem && <p role="alert" className="rounded-md bg-stop-pale px-3 py-2">{problem}</p>}
         </div>
       </div>
-      <Button type="submit" variant={final === undefined ? 'default' : 'outline'} disabled={saving}>Change text</Button>
+      <div className="flex flex-wrap gap-2.5">
+        <Button type="submit" variant={final === undefined ? 'default' : 'outline'} disabled={saving}>Show the final text</Button>
+        <Button type="button" variant="outline" disabled={saving} onClick={onCancel}>Cancel</Button>
+      </div>
       {final !== undefined && (
-        <div className="flex flex-col gap-2.5 rounded-md bg-typed p-3.5">
+        <div className="flex flex-col gap-2.5 rounded-lg bg-typed p-3.5">
           <p className="wrap-anywhere">
             The document will say: <span className="font-document text-lg"><VisibleSpaces text={final} /></span>
           </p>
-          <Button type="button" disabled={saving} onClick={() => onConfirm(text)}>Confirm</Button>
+          <Button type="button" disabled={saving} onClick={() => onConfirm(text)}>Save this wording</Button>
         </div>
       )}
     </form>

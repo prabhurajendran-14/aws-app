@@ -1,7 +1,10 @@
-import type { Decision, ReviewFinding } from '../types/api'
+import type { Decision, Review, ReviewFinding } from '../types/api'
 
 /** A font fix has a line beside the paragraph, not a highlight. */
 export const isFontFix = (finding: ReviewFinding) => finding.font_after !== null
+
+/** The first one without a decision, or else the first one. */
+export const firstOpen = (findings: ReviewFinding[]) => findings.find(({ decision }) => !decision) ?? findings[0]
 
 /** How the text of a finding looks while it is open, and after each decision. */
 export function textLook({ kind, decision, changes }: Pick<ReviewFinding, 'kind' | 'decision' | 'changes'>): string {
@@ -30,10 +33,10 @@ export function findingLabel({ skill, kind, decision, changes, quote }: ReviewFi
 /** A decision in words. */
 export function decisionText({ action, text }: Decision): string {
   switch (action) {
-    case 'accept': return 'Accepted'
-    case 'reject': return 'Rejected'
+    case 'accept': return 'Fix applied'
+    case 'reject': return 'Original kept'
     case 'correct_in_word': return 'To correct in Word'
-    case 'not_a_problem': return 'Not a problem'
+    case 'not_a_problem': return 'Kept as written'
     case 'replace': return `Changed to “${text}”`
   }
 }
@@ -50,4 +53,28 @@ const FEW = 5
 export function fewWords(text: string): string {
   const words = text.split(' ')
   return words.slice(0, FEW).join(' ') + (words.length > FEW ? '…' : '')
+}
+
+/** What the API offers to apply, of the checks that are rules. */
+export function rulesToApply({ checks, findings }: Pick<Review, 'checks' | 'findings'>): ReviewFinding[] {
+  const rules = new Set(checks.filter((check) => !check.by_ai).map(({ skill }) => skill))
+  return findings.filter(({ skill, actions }) => rules.has(skill) && actions.includes('accept'))
+}
+
+export const decidedIn = (findings: ReviewFinding[]) => findings.filter(({ actions }) => actions.includes('undo'))
+
+/** What a document of 2,000 paragraphs asks for: each paragraph finds its own findings at once. */
+export type InParagraph = { marked: ReviewFinding[]; others: ReviewFinding[] }
+
+/** The findings of the opened check in each paragraph, and those of other checks that changed its text. */
+export function byParagraph(findings: ReviewFinding[], check: string): Map<number, InParagraph> {
+  const found = new Map<number, InParagraph>()
+  for (const finding of findings) {
+    const isMarked = finding.skill === check
+    if (!isMarked && !finding.changes.length) continue
+    const here = found.get(finding.paragraph_index) ?? { marked: [], others: [] }
+    here[isMarked ? 'marked' : 'others'].push(finding)
+    found.set(finding.paragraph_index, here)
+  }
+  return found
 }

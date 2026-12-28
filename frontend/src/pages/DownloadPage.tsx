@@ -1,6 +1,7 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { checkAccess, correctedUrl, decide, getResult, type ApiError } from '../api/client'
-import { Deleted, DeleteNow } from '../components/DeleteNow'
+import { Deleted } from '../components/DeleteDocument'
+import { DocumentBar } from '../components/DocumentBar'
 import { HelpLink } from '../components/HelpLink'
 import { HomeButton } from '../components/HomeLink'
 import { MarkedText, type MarkLook } from '../components/MarkedText'
@@ -283,7 +284,10 @@ function OpenResult({ first, onDeleted }: { first: Opened; onDeleted: (state: De
           )}
         </aside>
       </div>
-      <DeleteNow runId={review.run_id} onDeleted={onDeleted} />
+      <DocumentBar
+        runId={review.run_id} onDeleted={onDeleted}
+        words="We delete this document about 24 hours after upload. Until then you can go back, undo any fix and download a new copy."
+      />
     </div>
   )
 }

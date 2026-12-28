@@ -71,7 +71,11 @@ export default function App() {
   function opened() {
     if (asking) return <AccessForm onEntered={onEntered} />
     switch (page.name) {
-      case 'review': return <ReviewPage key={page.runId} runId={page.runId} wanted={STEPS[at]?.select} />
+      case 'review': return (
+        <ReviewPage
+          key={page.runId} runId={page.runId} check={page.check} findingId={page.findingId} wanted={STEPS[at]?.select}
+        />
+      )
       case 'download': return <DownloadPage key={page.runId} runId={page.runId} />
       case 'report': return <ReportPage key={page.runId} runId={page.runId} />
       case 'help': return <HelpPage onTour={onTour} onCodeNeeded={() => { window.location.hash = UPLOAD_ADDRESS }} />

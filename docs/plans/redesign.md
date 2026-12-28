@@ -25,9 +25,9 @@ Part 1: shared style, Home and Upload
 - [x] 3. Home and Upload, with Scope
 
 Part 2: Review
-- [ ] 4. First screen: cards, passed checks, checks that did not run, Apply all rule fixes
-- [ ] 5. An opened check: address, marks of that check only, the finding, the list
-- [ ] 6. Decisions, ticking and the three kinds of undo
+- [x] 4. First screen: cards, passed checks, checks that did not run, Apply all rule fixes
+- [x] 5. An opened check: address, marks of that check only, the finding, the list
+- [x] 6. Decisions, ticking and the three kinds of undo
 - [ ] 7. All checks once, then screenshots. **Stop**
 
 Part 3: the rest

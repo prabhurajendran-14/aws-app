@@ -2,6 +2,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from './App'
+import { reviewAddress } from './lib/address'
 import { apiAnswers, madeUpCheck, madeUpFinding, madeUpReview, REPORT } from './test-api'
 import type { Decision, Report, Review, ReviewFinding, TextChange } from './types/api'
 
@@ -69,16 +70,28 @@ export function start(
   return fetch
 }
 
+/** The page of the address in the test: all checks, or one opened check. */
 export async function open(...options: Parameters<typeof start>) {
   const fetch = start(...options)
-  await screen.findByRole('article')
+  await screen.findByRole('heading', { name: 'Review your document' })
   return fetch
 }
 
+/** Goes to all checks, one check or one finding, before the page is opened. */
+export function at(check?: string, findingId?: number) {
+  window.location.hash = reviewAddress('run-1', check, findingId)
+}
+export const address = () => window.location.hash
+
 export const paper = () => screen.getByRole('article')
 export const highlight = (name: string | RegExp) => within(paper()).getByRole('button', { name })
-export const item = () => screen.getByRole('region', { name: 'Selected item' })
+export const item = () => screen.getByRole('region', { name: 'Selected finding' })
 export const itemButtons = () => within(item()).getAllByRole('button').map((button) => button.textContent)
+export const title = () => within(item()).getByRole('heading').textContent
+export const list = () => screen.getByRole('region', { name: 'All findings in this check' })
+export const card = (name: string) => screen.getByRole('group', { name })
+export const dialog = () => screen.getByRole('dialog')
+export const inDialog = (name: string | RegExp) => within(dialog()).getByRole<HTMLButtonElement>('button', { name })
 export const press = (name: string) => user.click(within(item()).getByRole('button', { name }))
 export const sent = (fetch: Awaited<ReturnType<typeof open>>) => fetch.mock.calls
   .filter(([address]) => address === '/runs/run-1/decisions').map(([, options]) => JSON.parse(options?.body as string))

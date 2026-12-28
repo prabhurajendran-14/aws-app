@@ -12,12 +12,14 @@ export type Words = {
 }
 
 export type Wanted = 'fix' | 'flag'
+/** What the Review page shows: all checks, or the check with an item of this kind. */
+export type Shown = 'checks' | Wanted
 
 export type Step = {
   page: 'upload' | 'review' | 'download' | 'report'
   targets: string[] // data-tour names: all that are there are highlighted. "marks": a blue and a red mark
   or?: string // highlighted when none of them is there
-  select?: Wanted // the kind of item that the Review page shows for it
+  select?: Shown // on the Review page
   title: string
   words: Words[] // the first that fits. The usual one comes first, and is also there while the page loads
   note?: string
