@@ -88,7 +88,7 @@ test('Check document sends the code first, and then the document', async () => {
   await user.type(await field(), CODE)
   await fillIn()
   await press('Check document')
-  expect(await screen.findByRole('heading', { name: 'letter.docx' })).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: 'Review your document' })).toBeTruthy()
   expect(asked().slice(0, 2)).toEqual(['/access', '/check'])
   const document = fetch.mock.calls.find(([address]) => address === '/check')![1]!.body as FormData
   expect([...document.values()]).not.toContain(CODE)
@@ -121,7 +121,7 @@ test.each(['Check document', 'Take the guided tour'])('with a wrong code, %s say
   await user.clear(code)
   await user.type(code, CODE)
   await press('Check document')
-  expect(await screen.findByRole('heading', { name: 'letter.docx' })).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: 'Review your document' })).toBeTruthy()
 })
 
 test.each(['Check document', 'Take the guided tour'])('without a code, %s sends nothing', async (button) => {
@@ -150,7 +150,7 @@ test('what was filled in before the code is still there after it', async () => {
   expect(screen.getByLabelText<HTMLInputElement>('Word document').files![0].name).toBe('letter.docx')
   expect(screen.getByText('Ready to check.')).toBeTruthy()
   await press('Check document')
-  expect(await screen.findByRole('heading', { name: 'letter.docx' })).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: 'Review your document' })).toBeTruthy()
   const sent = fetch.mock.calls.find(([address]) => address === '/check')![1]!.body as FormData
   expect((sent.get('file') as File).name).toBe('letter.docx')
 })
@@ -176,7 +176,7 @@ test.each(['Check document', 'Take the guided tour'])('when the 12 hours end on 
   await focused(code)
   await user.type(code, CODE)
   await press('Check document')
-  expect(await screen.findByRole('heading', { name: 'letter.docx' })).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: 'Review your document' })).toBeTruthy()
 })
 
 test('the code is gone once it was accepted, also when the upload then fails', async () => {
@@ -200,7 +200,7 @@ test('without an answer about the code the page can still be used', async () => 
 // --- Every other page -----------------------------------------------------------------------------------------------
 
 test.each([
-  ['#/review/run-1', 'letter.docx'],
+  ['#/review/run-1', 'Review your document'],
   ['#/download/run-1', 'Ready'],
   ['#/report/run-1', 'Change report'],
 ])('%s asks for the code at the same address, and then opens', async (address, heading) => {
@@ -224,9 +224,9 @@ test('when the 12 hours end on a page, it asks for the code and comes back', asy
   const { cookie } = closedApi({}, true)
   window.location.hash = '#/review/run-1'
   render(<App />)
-  await screen.findByRole('heading', { name: 'letter.docx' })
+  await screen.findByRole('heading', { name: 'Review your document' })
   cookie.inside = false
-  await user.click(screen.getByRole('link', { name: 'Go to download' }))
+  await user.click(screen.getAllByRole('link', { name: /^Preview and download/ })[0])
   await user.type(await field(), CODE)
   await press('Continue')
   expect(await screen.findByRole('heading', { name: 'Ready' })).toBeTruthy()
@@ -294,7 +294,7 @@ test('the code is in no address and in no storage', async () => {
   await user.type(await field(), CODE)
   await fillIn()
   await press('Check document')
-  await screen.findByRole('heading', { name: 'letter.docx' })
+  await screen.findByRole('heading', { name: 'Review your document' })
   const kept = JSON.stringify([{ ...localStorage }, { ...sessionStorage }, window.location.href, document.cookie,
     fetch.mock.calls.map(([address]) => address)])
   expect(kept).not.toContain(CODE)

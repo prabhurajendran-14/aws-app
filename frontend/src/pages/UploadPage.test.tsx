@@ -55,7 +55,7 @@ test('a document opens on the review page as soon as it is uploaded', async () =
   await fillIn()
   await send()
 
-  expect(await screen.findByRole('heading', { name: 'letter.docx' })).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: 'Review your document' })).toBeTruthy()
   expect(window.location.hash).toBe('#/review/run-1')
   const form = fetch.mock.calls[0][1]?.body as FormData
   expect(form.get('document_type')).toBe('european')
@@ -116,7 +116,7 @@ test('an upload in progress is shown and cannot be started twice', async () => {
   expect(fetch).toHaveBeenCalledTimes(1)
 
   finish(Response.json({ run_id: 'run-1' }))
-  expect(await screen.findByRole('heading', { name: 'letter.docx' })).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: 'Review your document' })).toBeTruthy()
 })
 
 test('a wrong file type shows the message of the API and keeps the choices', async () => {
@@ -146,7 +146,7 @@ test('an upload that finishes after the person has left does not pull them back'
   await fillIn()
   await send()
   window.location.hash = '#/review/older'
-  await screen.findByRole('heading', { name: 'older.docx' })
+  await screen.findByText('older.docx')
 
   finish(Response.json({ run_id: 'run-1' }))
   await new Promise((resolve) => setTimeout(resolve, 20))

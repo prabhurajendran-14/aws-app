@@ -57,9 +57,9 @@ test('each decision has its check, before, after, action, person and time, in th
   await open(ALL)
   expect(rows('Decisions')).toEqual([
     ['Font and size', 'Paid. Next. Then rest.Calibri 11 pt', 'Paid. Next. Then rest.Times New Roman 12 pt',
-      'Accepted', 'Asha Example', '27 Dec 2026, 10:02'],
-    ['Spacing', 'Paid.·Next', 'Paid.··Next', 'Accepted', 'Asha Example', '27 Dec 2026, 10:03'],
-    ['Non-breaking spaces', '5·January', 'Not changed', 'Rejected', 'Sam Example', '27 Dec 2026, 10:04'],
+      'Fix applied', 'Asha Example', '27 Dec 2026, 10:02'],
+    ['Spacing', 'Paid.·Next', 'Paid.··Next', 'Fix applied', 'Asha Example', '27 Dec 2026, 10:03'],
+    ['Non-breaking spaces', '5·January', 'Not changed', 'Original kept', 'Sam Example', '27 Dec 2026, 10:04'],
     ['Defined terms', 'the·Provider', 'the·Supplier', 'Text changed', 'Asha Example', '27 Dec 2026, 10:05'],
     ['Party names', 'pays', 'Not changed', 'To correct in Word', 'Asha Example', '27 Dec 2026, 10:06'],
   ])

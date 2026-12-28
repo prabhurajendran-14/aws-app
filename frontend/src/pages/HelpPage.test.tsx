@@ -111,7 +111,7 @@ beforeEach(() => localStorage.setItem('docqa.reviewer', 'Asha Example'))
 function helpLink() {
   const link = screen.getByRole<HTMLAnchorElement>('link', { name: 'Help (opens in a new tab)' })
   expect([link.getAttribute('href'), link.target]).toEqual(['#/help', '_blank'])
-  expect(link.textContent).toBe('Help (opens in a new tab)') // everyone can read it, not only screen readers
+  expect(link.textContent).toBe("Help ↗ (opens in a new tab)") // everyone can read it, not only screen readers
   expect(link.className).toContain('print:hidden')
 }
 
