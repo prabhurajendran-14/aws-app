@@ -1,4 +1,4 @@
-import type { ParagraphBlock, Result, Review, ReviewFinding } from '../types/api'
+import type { Result, Review } from '../types/api'
 
 export const RESULTS = {
   ready: { name: 'Ready', title: 'Ready to download', look: 'fix', edge: 'border-l-primary', text: 'text-done' },
@@ -33,16 +33,4 @@ export function summary(result: Result, { fixes, typed }: { fixes: number; typed
   const open = result.undecided.length
   const why = open ? `${plural(open, 'finding still needs', 'findings still need')} a decision` : 'Some checks did not run'
   return `${made} ${why}, so this is not the final version.${later}`
-}
-
-/** Where the approved changes are in the new text of a paragraph. Their places from the API are those in the original. */
-export function changedPlaces({ index }: ParagraphBlock, findings: ReviewFinding[]): { start: number; end: number }[] {
-  const here = findings.filter(({ paragraph_index, changes }) => paragraph_index === index && changes.length)
-  const all = here.flatMap(({ changes }) => changes)
-  const now = (place: number) => place + all.filter(({ end }) => end <= place)
-    .reduce((more, { start, end, text }) => more + text.length - (end - start), 0)
-  return here.map((finding) => ({
-    start: now(Math.min(finding.highlight_start, ...finding.changes.map(({ start }) => start))),
-    end: now(Math.max(finding.highlight_end, ...finding.changes.map(({ end }) => end))),
-  }))
 }

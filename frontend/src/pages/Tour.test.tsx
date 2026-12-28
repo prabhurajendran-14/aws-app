@@ -230,6 +230,9 @@ async function outlinesAfterNext() {
   })
   await take()
   await goTo(2) // the welcome and step 2 are about the same part
+  // The first frame of a step writes its outline, even when it is the one that is there already. On a busy computer
+  // that frame of step 2 can come late, and it would be counted as well.
+  await new Promise(requestAnimationFrame)
   const drawn = new Set<string>()
   const watch = new MutationObserver(() => drawn.add(document.querySelector('[data-tour-spotlight] [data-ring]')!.getAttribute('d')!))
   watch.observe(document.querySelector('[data-tour-spotlight]')!, { attributes: true, subtree: true, attributeFilter: ['d'] })
