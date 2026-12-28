@@ -89,7 +89,7 @@ A typo or a one-line fix can skip steps 1 and 2.
 ### Infrastructure
 
 - Terraform defines the AWS resources. Do not create or change them by hand, except for the one-off setup listed in `docs/deployment/README.md`.
-- `terraform plan` runs on pull requests. `terraform apply` runs only in the deploy workflow, after a merge to `develop`.
+- `terraform plan` runs on pull requests, at the end of the job `build`. `terraform apply` runs only in the job `deploy` of the deploy workflow, after a merge to `develop`.
 - GitHub signs in to AWS with OIDC. Do not create access keys.
 - Give each role only the permissions it uses.
 - Estimate the monthly cost in the spec before adding a paid resource.
@@ -103,6 +103,8 @@ Run the ones for the area you changed. An area is included once its code exists.
 | Backend | `ruff check --no-cache .` and `pytest -q` |
 | Frontend | `npm run lint`, `npm test` and `npm run build` |
 | Terraform | `terraform fmt -check -recursive` and `terraform validate` |
+
+On a pull request, GitHub runs them again in the jobs `verify`, `test` and `build`, one after the other. The merge rule on `develop` asks for these names, so do not rename them.
 
 If a check fails, fix the cause. Do not skip the check or weaken the test.
 
