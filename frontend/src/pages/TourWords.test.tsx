@@ -215,7 +215,7 @@ test('step 7: Undo everything appears after a decision', async () => {
 test('no wrong words are ever drawn, not even for one frame', async () => {
   await start()
   await decideRed()
-  await goTo(3, 'Back')
+  await goTo(5, 'Back') // not past step 4: the app would remember its right words, and none could be late
   const drawn = new Set<string>()
   let frames = 0
   let frame = requestAnimationFrame(function look() {
@@ -226,7 +226,7 @@ test('no wrong words are ever drawn, not even for one frame', async () => {
     })
     frame = requestAnimationFrame(look)
   })
-  await next()
+  await next('Back')
   await waitFor(() => expect(frames).toBeGreaterThan(4))
   cancelAnimationFrame(frame)
   expect([...drawn]).toEqual([expect.stringContaining('were red, and they are all decided')])
