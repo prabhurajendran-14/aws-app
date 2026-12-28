@@ -112,6 +112,8 @@ The original project tested the checks on 21 December 2026, with 10 made-up docu
 - The AI can answer differently each time, and each run was done once.
 - **The two newer checks, for non-breaking spaces and for spacing, have no score.** Only automatic tests cover them ([decision 0003](docs/decisions/0003-new-checks-stay-out-of-the-evaluation.md)).
 
+An automatic test remakes these 10 documents, and the 30 used while building the checks, in Arial 10 and Times New Roman 12: with the saved AI answers, the 8 scored checks give the same results as in Calibri 11.
+
 The details are in [`test_results.md`](backend/eval/results/test_results.md), and in the files of [run A](backend/eval/results/run_A_test.md) and [run E](backend/eval/results/run_E_test.md).
 
 ## What is logged
