@@ -21,8 +21,8 @@ Open only the documents the task needs. If a change makes one of them wrong, cor
 
 ## 3. Branches
 
-- `main`: stable version. Nothing deploys from it.
-- `develop`: tested work. Merging here deploys to the `development` environment.
+- `develop`: the default branch, with tested work. Merging here releases to AWS, in the `development` environment.
+- `main`: kept for a future production version. Nothing deploys from it.
 - `feature/<slug>`, `fix/<slug>`, `docs/<slug>`: where all work happens, one task per branch, started from an up-to-date `develop`.
 
 Changes reach `develop` through a pull request only. A person merges it, never an agent.
