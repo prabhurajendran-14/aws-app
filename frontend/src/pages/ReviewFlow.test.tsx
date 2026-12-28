@@ -150,7 +150,7 @@ test('a finding without any text can be reached too', async () => {
 test('a check opens at its first open finding, and the address names it', async () => {
   await open(decided(THREE, 1, 'reject'))
   expect(title()).toBe('The second one.')
-  expect(address()).toBe('#/review/run-1/spacing/4')
+  await waitFor(() => expect(address()).toBe('#/review/run-1/spacing/4'))
   expect(document.activeElement).toBe(within(item()).getByRole('heading'))
 })
 
@@ -164,7 +164,9 @@ test('a link to a finding of another check opens the first one of this check', a
   at('spacing', 3)
   await open(THREE)
   expect(title()).toBe(spacing.issue)
-  expect(address()).toBe('#/review/run-1/spacing/1')
+  await waitFor(() => expect(address()).toBe('#/review/run-1/spacing/1'))
+  act(() => at('spacing', 3)) // also when the check is open already
+  await waitFor(() => expect(address()).toBe('#/review/run-1/spacing/1'))
 })
 
 test.each(['nothing', 'placeholders', '%2F'])('a link to the check %s shows all checks', async (check) => {

@@ -38,7 +38,10 @@ function InFont({ words, look }: { words: string; look: FontLook }) {
 
 /** The words in the document, and how they will be when the app can say that. */
 function Evidence({ finding: { quote, after, font_before, font_after, kind } }: { finding: ReviewFinding }) {
-  const words = (text: string) => <span className="font-document text-lg/7"><VisibleSpaces text={text} /></span>
+  // Dots between ordinary words only distract. They are for a fix, which is often about the spaces themselves.
+  const words = (text: string) => (
+    <span className="font-document text-lg/7">{kind === 'fix' ? <VisibleSpaces text={text} /> : text}</span>
+  )
   if (!quote) return null
   return (
     <dl className={`flex flex-col gap-1.5 rounded-lg border-l-4 bg-desk px-3.5 py-2.5 ${kind === 'fix' ? 'border-primary' : 'border-flag'}`}>
@@ -130,7 +133,7 @@ export function FindingPanel(props: Props) {
       </div>
       <div aria-live="polite" className="flex flex-col gap-3">
         <div>
-          <h3 ref={titleRef} tabIndex={-1} className="text-xl/tight font-bold tracking-tight wrap-anywhere outline-none">
+          <h3 ref={titleRef} tabIndex={-1} className="text-lg/snug font-bold wrap-anywhere outline-none">
             {finding.issue}
           </h3>
           <p className="mt-1 text-sm wrap-anywhere text-ink-soft">{place}</p>

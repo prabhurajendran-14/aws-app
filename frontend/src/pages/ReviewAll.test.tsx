@@ -222,7 +222,7 @@ test('undo all decisions asks first and takes back every decision', async () => 
   await user.click(inDialog('Undo 3 decisions'))
   expect(sent(fetch)).toEqual([{ action: 'undo', finding_ids: [1, 2, 3], reviewer: 'Asha Example' }])
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo all decisions' })).toBeNull())
-  expect(screen.getByText('5 of 5 findings left to review.')).toBeTruthy()
+  expect(screen.getByText('5 findings left to review.')).toBeTruthy()
 })
 
 test('undo all in this check leaves the other checks alone', async () => {

@@ -51,17 +51,18 @@ type BannerProps = {
   titleRef?: Ref<HTMLHeadingElement>
   about?: string // the ID of the text that is read out with the title
   file?: string // the name of the document
+  low?: boolean // where the page below needs the height
   children?: ReactNode
 }
 
 /** The dark band with the title of the page. */
-export function Banner({ title, titleRef, about, file, children }: BannerProps) {
+export function Banner({ title, titleRef, about, file, low = false, children }: BannerProps) {
   return (
-    <div className="night px-[clamp(16px,3.5vw,44px)] py-[clamp(18px,3vw,30px)] print:hidden">
+    <div className={`night px-[clamp(16px,3.5vw,44px)] print:hidden ${low ? 'py-3' : 'py-[clamp(18px,3vw,30px)]'}`}>
       {file && <p className="text-sm font-semibold wrap-anywhere text-night-mint">{file}</p>}
       <h1
         ref={titleRef} tabIndex={-1} aria-describedby={about}
-        className="mt-0.5 text-[clamp(27px,4vw,40px)]/[1.12] font-bold tracking-tight wrap-anywhere outline-none"
+        className={`mt-0.5 font-bold tracking-tight wrap-anywhere outline-none ${low ? 'text-2xl/tight' : 'text-[clamp(27px,4vw,40px)]/[1.12]'}`}
       >
         {title}
       </h1>

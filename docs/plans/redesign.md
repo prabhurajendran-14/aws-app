@@ -28,7 +28,7 @@ Part 2: Review
 - [x] 4. First screen: cards, passed checks, checks that did not run, Apply all rule fixes
 - [x] 5. An opened check: address, marks of that check only, the finding, the list
 - [x] 6. Decisions, ticking and the three kinds of undo
-- [ ] 7. All checks once, then screenshots. **Stop**
+- [x] 7. All checks once, then screenshots. **Stop**
 
 Part 3: the rest
 - [ ] 8. Preview, Change report, Help, and all words about colours and buttons
@@ -37,4 +37,20 @@ Part 3: the rest
 
 ## Small choices made on the way
 
+- The line beside Check document names what is still needed. The server, not the browser, refuses a wrong or large file.
+- Scope shows the first four known limits, with a link to all of them in Help.
+- A check and a finding have their own address, so a refresh and a link open the same finding. Previous and Next add nothing to the Back button.
+- On a phone the panel is right under the marked paragraph, and the list is folded above the document.
+- The band at the top is lower while a check is open, so that all buttons fit on a screen of 1440 x 900.
+- Apply selected does not ask first, because Undo is beside it. Apply all rule fixes and both large undos ask.
+- After the last finding of a check the page stays there, with Back to checks.
+- After the access code runs out, the same finding opens again. Ticks and words that were not saved are gone.
+
 ## Not tested
+
+After part 2:
+
+- The tour still describes the old Review page, so its tests fail until step 9.
+- Clicking through a whole review in a browser. The screenshots show the pages, and the automatic tests press the buttons.
+- A document near 2,000 paragraphs and 2,000 findings on the new page.
+- Zoom at 200%, and a real screen reader.

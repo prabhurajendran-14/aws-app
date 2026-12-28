@@ -284,7 +284,7 @@ test('a fix that overlaps an approved change says why it cannot be applied', asy
 test('accepting sends one finding, and the page shows what the API answers', async () => {
   let finish = (_answer: Response) => {}
   const fetch = await open(REVIEW, {}, () => new Promise((resolve) => { finish = resolve }))
-  expect(screen.getByText('3 of 3 findings left to review.')).toBeTruthy()
+  expect(screen.getByText('3 findings left to review.')).toBeTruthy()
 
   await press('Apply fix')
   const accept = within(item()).getByRole<HTMLButtonElement>('button', { name: 'Apply fix' })

@@ -70,7 +70,7 @@ export function CheckView(props: Props) {
   useEffect(() => { picked.current = selectedId }, [selectedId])
 
   // The address always names the finding, so that a refresh and a link open the same one.
-  useEffect(() => replaceAddress(reviewAddress(runId, skill, selectedId)), [runId, skill, selectedId])
+  useEffect(() => replaceAddress(reviewAddress(runId, skill, selectedId)), [runId, skill, selectedId, findingId])
   useEffect(() => focusTitle(title.current), []) // the button that led here is gone
   useEffect(() => { if (focus) title.current?.focus({ preventScroll: true }) }, [focus])
 

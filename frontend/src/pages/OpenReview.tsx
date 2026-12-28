@@ -83,7 +83,8 @@ export function OpenReview({ first, report, check: skill, findingId, wanted, onD
   }
   const left = findings.filter(({ decision }) => !decision).length
   const progress = !findings.length ? 'No findings to review.'
-    : left ? `${left} of ${plural(findings.length, 'finding')} left to review.` : 'Every finding has a decision.'
+    : !left ? 'Every finding has a decision.'
+      : `${left < findings.length ? `${left} of ` : ''}${plural(findings.length, 'finding')} left to review.`
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -93,14 +94,16 @@ export function OpenReview({ first, report, check: skill, findingId, wanted, onD
           <a href={downloadAddress(runId)}>Preview and download <span aria-hidden="true">→</span></a>
         </Button>
       </AppHeader>
-      <Banner title="Review your document" titleRef={title} file={review.document} about="progress">
-        <p id="progress" aria-live="polite" className="mt-1.5 text-[17px] text-night-soft">{progress}</p>
-        <p className="mt-0.5 text-[15px] text-night-soft">
-          {DOCUMENT_TYPES[review.document_type]}, {FONTS[review.font]}{reviewer && `. Reviewing as ${reviewer}`}
-        </p>
+      <Banner title="Review your document" titleRef={title} file={review.document} about="progress" low={check !== undefined}>
+        <div className={`text-[15px] text-night-soft ${check ? 'flex flex-wrap gap-x-5' : 'mt-1.5'}`}>
+          <p id="progress" aria-live="polite" className={check ? '' : 'text-[17px]'}>{progress}</p>
+          <p>
+            {DOCUMENT_TYPES[review.document_type]}, {FONTS[review.font]}{reviewer && `. Reviewing as ${reviewer}`}
+          </p>
+        </div>
       </Banner>
       <main className="flex flex-1 flex-col gap-4 px-[clamp(12px,2.5vw,30px)] py-5">
-        <SampleNote review={review} />
+        <div className={`mx-auto w-full empty:hidden ${check ? 'max-w-[1320px]' : 'max-w-[1000px]'}`}><SampleNote review={review} /></div>
         {check ? (
           <CheckView
             key={check.skill} review={review} report={report} check={check} findingId={findingId} reviewer={reviewer}
