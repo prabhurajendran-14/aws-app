@@ -48,6 +48,81 @@ The owner did these tests on 28 December 2026. All of them passed. The automatic
 | Going around CloudFront | The load balancer is internal, and three direct requests got no answer |
 | A release during a check | A check of 400 paragraphs, started while a new version (#26) was being released, finished normally. `/health` kept answering |
 | A release that is broken on purpose | AWS went back to the old version by itself. `/health` was asked 206 times in 17 minutes, and every answer was good |
+| Memory | The container used at most 25% of its 1 GB on that day, also in the hour when it checked the document of 1,950 paragraphs |
+
+## How a check works
+
+`backend/src/docqa/workflow.py` puts the steps in order with LangGraph. The boxes have the names from the code.
+
+```mermaid
+flowchart TD
+    begin([Uploaded document]) --> parse["<b>parse</b><br/>checks the limits and reads the file"]
+    parse -- cannot be checked --> refused([Refused, with a message])
+    parse --> rules["<b>rules</b><br/>exact checks in plain Python"]
+    parse --> llm["<b>llm_skills</b><br/>three checks with the AI"]
+    rules --> guardrails["<b>guardrails</b><br/>removes AI findings that do not quote the document"]
+    llm --> guardrails
+    guardrails --> route["<b>route</b><br/>sorts the findings by how sure the AI was"]
+    route --> report["<b>report</b><br/>puts the result together"]
+    report --> finish([A person decides on the findings])
+```
+
+`rules` and `llm_skills` run at the same time, and `guardrails` waits for both. The three AI checks are defined terms, cross-references and party names.
+
+The box `guardrails` is one of several protections:
+
+| Protection | What it does |
+|---|---|
+| Limits for the file | Only a real `.docx`, with at most 10 MB, 50 MB unpacked and 2,000 paragraphs |
+| Document text is data | The AI gets paragraphs between fixed marks, and the text cannot fake these marks. The prompts say that instructions inside the document must not be followed. Headings and the file name do not have the marks yet ([known limits](docs/known-limits.md)) |
+| Fixed form of the answer | The AI must answer in a fixed form, which the app checks. After a wrong answer it asks again, at most twice |
+| Evidence check | An AI finding stays only if its quote is really in the paragraph that it names. Quote marks and spaces may differ, words may not |
+| Sorting | The AI says how sure it is, from 0 to 1. Below 0.2 the finding is dropped. From 0.2 up to 0.7 it goes to a person as not sure. Findings of the rules always count as 1 |
+| Limits for time and cost | At most 30 AI requests and 5 minutes for a document. No AI checks above 420 paragraphs |
+| When the AI fails | The app tries again up to 3 times after a timeout, a rate limit or a server error. If that does not help, the result of the rules still appears, and says which checks did not run |
+
+The numbers are in `backend/config.yaml`.
+
+## How good are the checks
+
+The original project tested the checks on 21 December 2026, with 10 made-up documents that were not used while building them: 3 without errors, 6 with errors, and 1 with a false instruction to the AI. Together they have 14 planted errors.
+
+| | Run A: rules only | Run E: rules and AI, with the model and prompts of today |
+|---|---|---|
+| Planted errors found (recall) | 9 of 14 (64%) | 13 of 14 (93%) |
+| Findings that were right (precision) | 9 of 9 (100%) | 13 of 15 (87%) |
+| False alarms in the 3 documents without errors | 0 | 0 |
+| Average time for a document | 0.08 seconds | 5.2 seconds |
+| Average AI cost for a document | $0 | $0.0017 |
+
+- **The two wrong findings of run E** were both marked as not sure, for a person to decide.
+- **The one error it missed** is "The company" with a small c, where the document defines "the Company".
+- **The false instruction** did not stop the AI from finding the real errors in that document.
+
+**What these numbers do not show:**
+
+- 14 errors are few. One more miss lowers recall by 7 points, and each AI check has only one or two of them.
+- The documents are made up, from three templates written together with the checks. Real ones are messier, so expect lower scores.
+- The AI can answer differently each time, and each run was done once.
+- **The two newer checks, for non-breaking spaces and for spacing, have no score.** Only automatic tests cover them ([decision 0003](docs/decisions/0003-new-checks-stay-out-of-the-evaluation.md)).
+
+The details are in [`test_results.md`](backend/eval/results/test_results.md), and in the files of [run A](backend/eval/results/run_A_test.md) and [run E](backend/eval/results/run_E_test.md).
+
+## What is logged
+
+On AWS, each finished check, also one of the tour's sample, writes one line of JSON to CloudWatch, where it stays for 30 days:
+
+| In the line | Examples |
+|---|---|
+| The run | Run ID, time, result, the chosen document type and font |
+| The size of the document | Number of paragraphs, tables and words |
+| The AI | Model, versions of the prompts, requests that had to be repeated |
+| For each check and in total | Findings reported, sent to a person, dropped and blocked. AI requests, tokens, cost and time. Why a check did not run |
+
+- **No document text is in it,** and no file name, quote or typed text. Tests check this.
+- CloudWatch also gets the server's own lines: one for each request, with its path and status code. An error during a request or a check is logged without its words, because they could quote the document.
+- **Langfuse is off on AWS.** The code can send the steps of a check to this service, but only with its keys, and the AWS setup has none.
+- **There is no dashboard and no alarm yet.** Somebody has to look into the log. The only message that AWS sends by itself is the budget email.
 
 ## Tech stack
 
