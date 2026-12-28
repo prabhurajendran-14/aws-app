@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test } from 'vitest'
 import App from '../App'
@@ -9,13 +9,16 @@ const docx = new File(['made up'], 'letter.docx')
 // userEvent applies the file picker's filter by default, which people can switch off.
 const user = userEvent.setup({ applyAccept: false })
 
-const type = (name: RegExp) => screen.getByRole<HTMLInputElement>('radio', { name })
-const send = () => user.click(screen.getByRole('button', { name: 'Check document' }))
+const select = (name: string) => screen.getByRole<HTMLSelectElement>('combobox', { name })
+const button = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Check document' })
+const send = () => user.click(button())
+/** What is said beside the button. */
+const state = () => document.getElementById('check-state')!.textContent
 
 async function fillIn(file = docx) {
   await user.type(screen.getByLabelText('Your name'), 'Asha Example')
-  await user.click(type(/^European/))
-  await user.click(type(/^Times 12/))
+  await user.selectOptions(select('Document type'), 'european')
+  await user.selectOptions(select('Body font'), 'Times New Roman 12')
   await user.upload(screen.getByLabelText('Word document'), file)
 }
 
@@ -25,7 +28,8 @@ beforeEach(() => {
 
 test('nothing is chosen in advance', () => {
   render(<App />)
-  expect(screen.getAllByRole<HTMLInputElement>('radio').map((radio) => radio.checked)).toEqual(Array(5).fill(false))
+  expect([select('Document type').value, select('Body font').value]).toEqual(['', ''])
+  expect(state()).toBe('Still needed: your name, a document type, a font, a Word document.')
 })
 
 test('the name field says what the name is for', () => {
@@ -33,64 +37,11 @@ test('the name field says what the name is for', () => {
   expect(screen.getByRole('textbox', { name: 'Your name', description: 'Saved with every change you approve.' })).toBeTruthy()
 })
 
-const example = (part: 'Before' | 'After') => screen.getByText(part).closest('figure')!.querySelector('p')!
-const changed = (part: 'Before' | 'After') => [...example(part).querySelectorAll('mark')].map((mark) => mark.textContent)
-const invitation = () => screen.queryByText('Choose a type and font to see the difference')
-
-test('before anything is chosen the example is the US one', () => {
-  render(<App />)
-  expect(screen.getByRole('heading', { name: 'What we fix' })).toBeTruthy()
-  expect(invitation()).toBeTruthy()
-  expect(example('Before').textContent).toBe('Payment·is·due·within·30·days.·Late·payments·carry·interest.')
-  expect(example('After').textContent).toBe('Payment·is·due·within·30°days.··Late·payments·carry·interest.')
-  expect(changed('Before')).toEqual(['·', '·'])
-  expect(changed('After')).toEqual(['°', '··'])
-})
-
-test('the example follows the document type', async () => {
-  render(<App />)
-  await user.click(type(/^European/))
-  expect(example('Before').textContent).toBe('Payment·is·due·within·30·days.··Late·payments·carry·interest.')
-  expect(example('After').textContent).toBe('Payment·is·due·within·30°days.·Late·payments·carry·interest.')
-  expect(changed('Before')).toEqual(['·', '··'])
-  expect(changed('After')).toEqual(['°', '·'])
-  await user.click(type(/^US/))
-  expect(changed('After')).toEqual(['°', '··'])
-})
-
-test.each([
-  [/^Arial 10/, 'font-arial'],
-  [/^Times 12/, 'font-document'],
-  [/^Calibri 11/, 'font-calibri'],
-])('the example uses the chosen font %s', async (name, face) => {
-  render(<App />)
-  await user.click(type(name))
-  expect(example('Before').classList).toContain(face)
-  expect(example('After').classList).toContain(face)
-})
-
-test('the invitation to choose goes away once both are chosen', async () => {
-  render(<App />)
-  await user.click(type(/^US/))
-  expect(invitation()).toBeTruthy()
-  await user.click(type(/^Arial 10/))
-  expect(invitation()).toBeNull()
-})
-
-test('the example explains its signs, and what a fix and a flag are', () => {
-  render(<App />)
-  const text = screen.getByRole('complementary').textContent
-  for (const line of ['° keeps words together on one line', '· is one space',
-    'You approve it and we make the change.', 'It needs your judgement, so you decide.']) {
-    expect(text).toContain(line)
-  }
-})
-
 test('the page says what happens to the document', () => {
   render(<App />)
   expect(screen.getByText(
-    'We delete your document and any text taken from it after about 24 hours, or as soon as you choose Delete now. ' +
-    'Text is also sent to Anthropic for the AI checks and is covered by its own retention period.',
+    'This is a proof of concept, so please use only made-up documents. Documents are deleted after about 24 hours, ' +
+    'or when you choose Delete document. Text is sent to Anthropic for the AI checks and is subject to its retention policy.',
   )).toBeTruthy()
 })
 
@@ -104,7 +55,7 @@ test('a document opens on the review page as soon as it is uploaded', async () =
   await fillIn()
   await send()
 
-  expect(await screen.findByRole('heading', { name: 'letter.docx' })).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: 'Review your document' })).toBeTruthy()
   expect(window.location.hash).toBe('#/review/run-1')
   const form = fetch.mock.calls[0][1]?.body as FormData
   expect(form.get('document_type')).toBe('european')
@@ -112,41 +63,40 @@ test('a document opens on the review page as soon as it is uploaded', async () =
   expect((form.get('file') as File).name).toBe('letter.docx')
 })
 
-test.each([
-  ['name', async () => { await user.clear(screen.getByLabelText('Your name')) }],
-  ['name of only spaces', async () => {
-    await user.clear(screen.getByLabelText('Your name'))
-    await user.type(screen.getByLabelText('Your name'), '   ')
-  }],
-])('nothing is sent without a proper %s', async (_name, remove) => {
-  const fetch = apiAnswers({})
+test('Check document is pale until everything is there', async () => {
+  apiAnswers({})
   render(<App />)
+  expect(button().className).toContain('bg-panel')
   await fillIn()
-  await remove()
-  await send()
-  expect(fetch).not.toHaveBeenCalled()
+  expect(state()).toBe('Ready to check.')
+  expect(button().className).toContain('bg-primary')
+  await user.clear(screen.getByLabelText('Your name'))
+  await user.type(screen.getByLabelText('Your name'), '   ')
+  expect(state()).toBe('Still needed: your name.')
+  expect(button().className).toContain('bg-panel')
 })
 
-test('a missing file is named and nothing is sent', async () => {
+test('pressed too early, it says what is missing and goes there, one after the other', async () => {
   const fetch = apiAnswers({})
   render(<App />)
-  await user.type(screen.getByLabelText('Your name'), 'Asha Example')
-  await user.click(type(/^US/))
-  await user.click(type(/^Arial 10/))
-  await send()
-  expect(screen.getByRole('alert').textContent).toBe('Choose a Word document to upload.')
+  const steps: [string, string, () => Promise<unknown>][] = [
+    ['Your name', 'Enter your name.', () => user.keyboard('Asha Example')],
+    ['Document type', 'Choose a document type.', () => user.selectOptions(select('Document type'), 'us')],
+    ['Body font', 'Choose a font.', () => user.selectOptions(select('Body font'), 'Arial 10')],
+    ['Word document', 'Choose a Word document.', () => user.upload(screen.getByLabelText('Word document'), docx)],
+  ]
+  for (const [label, words, fill] of steps) {
+    await send()
+    const field = screen.getByLabelText(label)
+    expect(document.activeElement).toBe(field)
+    expect(field.getAttribute('aria-invalid')).toBe('true')
+    expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual([words])
+    expect(document.getElementById(field.getAttribute('aria-describedby')!)!.textContent).toContain(words)
+    await fill()
+    expect(screen.queryByRole('alert')).toBeNull()
+  }
   expect(fetch).not.toHaveBeenCalled()
-})
-
-test('nothing is sent without a document type and a font', async () => {
-  const fetch = apiAnswers({})
-  render(<App />)
-  await user.type(screen.getByLabelText('Your name'), 'Asha Example')
-  await user.upload(screen.getByLabelText('Word document'), docx)
-  await send()
-  expect(fetch).not.toHaveBeenCalled()
-  expect(type(/^US/).required).toBe(true)
-  expect(type(/^Arial 10/).required).toBe(true)
+  expect(state()).toBe('Ready to check.')
 })
 
 test('an upload in progress is shown and cannot be started twice', async () => {
@@ -160,13 +110,13 @@ test('an upload in progress is shown and cannot be started twice', async () => {
   await fillIn()
   await send()
 
-  expect(screen.getByRole('status').textContent).toBe('Uploading your document… Keep this page open.')
+  expect(state()).toBe('Uploading your document… Keep this page open.')
   await send()
   await user.type(screen.getByLabelText('Your name'), '{Enter}')
   expect(fetch).toHaveBeenCalledTimes(1)
 
   finish(Response.json({ run_id: 'run-1' }))
-  expect(await screen.findByRole('heading', { name: 'letter.docx' })).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: 'Review your document' })).toBeTruthy()
 })
 
 test('a wrong file type shows the message of the API and keeps the choices', async () => {
@@ -179,9 +129,9 @@ test('a wrong file type shows the message of the API and keeps the choices', asy
   const alert = await screen.findByRole('alert')
   expect(alert.textContent).toBe(message)
   expect(document.activeElement).toBe(alert)
-  expect(type(/^European/).checked).toBe(true)
-  expect(type(/^Times 12/).checked).toBe(true)
-  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Check document' }).disabled).toBe(false)
+  expect(select('Document type').value).toBe('european')
+  expect(select('Body font').value).toBe('times_new_roman_12')
+  expect(button().disabled).toBe(false)
   expect(window.location.hash).toBe('')
 })
 
@@ -196,7 +146,7 @@ test('an upload that finishes after the person has left does not pull them back'
   await fillIn()
   await send()
   window.location.hash = '#/review/older'
-  await screen.findByRole('heading', { name: 'older.docx' })
+  await screen.findByText('older.docx')
 
   finish(Response.json({ run_id: 'run-1' }))
   await new Promise((resolve) => setTimeout(resolve, 20))
@@ -221,14 +171,16 @@ test('the form can be filled in and sent with the keyboard only', async () => {
   await user.tab()
   expect(document.activeElement).toBe(screen.getByRole('link', { name: /^Help/ }))
   await user.tab()
-  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Take the tour' }))
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Scope' }))
+  await user.tab()
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Take the guided tour' }))
   await user.tab()
   expect(document.activeElement).toBe(screen.getByLabelText('Your name'))
   await user.keyboard('Asha Example')
   await user.tab()
-  await user.keyboard(' ')
+  await user.selectOptions(document.activeElement!, 'us') // the browser opens the list itself
   await user.tab()
-  await user.keyboard('{ArrowDown}')
+  await user.selectOptions(document.activeElement!, 'times_new_roman_12')
   await user.tab()
   expect(document.activeElement).toBe(screen.getByLabelText('Word document'))
   await user.upload(screen.getByLabelText('Word document'), docx) // the file window belongs to the browser
@@ -239,4 +191,37 @@ test('the form can be filled in and sent with the keyboard only', async () => {
   const form = fetch.mock.calls[0][1]?.body as FormData
   expect(form.get('document_type')).toBe('us')
   expect(form.get('font')).toBe('times_new_roman_12')
+})
+
+// --- Scope ---
+
+const help = {
+  checks: [
+    { skill: 'spacing', name: 'Spacing', by_ai: false, finds: 'The wrong number of spaces.', example: '', example_fixed: null, in_app: 'fix' },
+    { skill: 'party_names', name: 'Party names', by_ai: true, finds: 'A name written in another way.', example: '', example_fixed: null, in_app: 'type' },
+  ],
+  known_limits: ['Not read', 'Headings', 'Numbers', 'Not built', 'Fifth'].map((title) => ({ title, text: `About ${title}.` })),
+  max_file_mb: 10, max_paragraphs: 2000,
+}
+
+test('Scope says what is checked and what is not, from the same answer as the Help page', async () => {
+  const fetch = apiAnswers({ '/help': () => Response.json(help) })
+  render(<App />)
+  await user.click(screen.getByRole('button', { name: 'Scope' }))
+  const dialog = screen.getByRole('dialog', { name: 'What the app checks' })
+  await within(dialog).findByText('The wrong number of spaces.')
+  expect(within(within(dialog).getByRole('region', { name: 'AI checks' })).getAllByRole('term').map((term) => term.textContent)).toEqual(['Party names'])
+  expect(within(within(dialog).getByRole('region', { name: 'What it does not check' })).getAllByRole('term').map((term) => term.textContent))
+    .toEqual(['Not read', 'Headings', 'Numbers', 'Not built'])
+  expect(fetch.mock.calls.map(([address]) => address)).toEqual(['/help'])
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Scope' })))
+})
+
+test('Scope says when the server does not answer', async () => {
+  apiAnswers({ '/help': () => Response.json({ detail: 'Something went wrong on the server. Try again.' }, { status: 500 }) })
+  render(<App />)
+  await user.click(screen.getByRole('button', { name: 'Scope' }))
+  expect(await screen.findByText('Something went wrong on the server. Try again.')).toBeTruthy()
 })

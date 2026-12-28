@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { getHelp, type ApiError } from '../api/client'
-import { HomeButton } from '../components/HomeLink'
+import { AppHeader, Banner } from '../components/AppHeader'
 import { MarkedText } from '../components/MarkedText'
+import { Pill } from '../components/Pill'
 import { TourButton } from '../components/TourButton'
 import { VisibleSpaces } from '../components/VisibleSpaces'
 import { fontLineLook, textLook } from '../lib/findings'
@@ -28,29 +29,30 @@ const Line = ({ decision }: { decision: Decision | null }) => (
 )
 
 const MARKS: { term: string; sample?: ReactNode; text: string }[] = [
-  { term: 'Blue', sample: <Text kind="fix" decision={null} changes={[]} />, text: 'The app can fix it, and you have not decided yet.' },
-  { term: 'Red', sample: <Text kind="flag" decision={null} changes={[]} />, text: 'It needs your judgement, and you have not decided yet. It also has a thick red line under it.' },
-  { term: 'Blue line', sample: <Line decision={null} />, text: 'Beside a paragraph: some of its text has the wrong font or size.' },
-  { term: 'Pale blue line', sample: <Line decision={decided('accept')} />, text: 'The font of the paragraph is fixed.' },
-  { term: 'Thin teal underline', sample: <Text kind="fix" decision={decided('accept')} changes={CHANGE} />, text: 'The text is fixed, or you typed it.' },
-  { term: 'Red underline', sample: <Text kind="flag" decision={decided('correct_in_word')} changes={[]} />, text: 'Without a highlight: you will correct this in Word.' },
-  { term: 'Dotted underline', sample: <Text kind="flag" decision={decided('not_a_problem')} changes={[]} />, text: 'You marked it as not a problem.' },
-  { term: 'No mark', sample: <Text kind="fix" decision={decided('reject')} changes={[]} />, text: 'There is no problem here, or you rejected the fix. Previous and Next still find it.' },
-  { term: 'Dark ring', sample: <span className="rounded-[3px] font-document text-lg ring-3 ring-ink">the text</span>, text: 'The item you have selected. A dark outline around a button or a link shows where the keyboard is.' },
+  { term: 'Green highlight', sample: <Text kind="fix" decision={null} changes={[]} />, text: 'The app can fix it, and you have not decided yet.' },
+  { term: 'Amber highlight', sample: <Text kind="flag" decision={null} changes={[]} />, text: 'It needs a person, and you have not decided yet. It also has a thick amber line under it.' },
+  { term: 'Green line', sample: <Line decision={null} />, text: 'Beside a paragraph: some of its text has the wrong font or size.' },
+  { term: 'Pale green line', sample: <Line decision={decided('accept')} />, text: 'The font of the paragraph is fixed.' },
+  { term: 'Thin green underline', sample: <Text kind="fix" decision={decided('accept')} changes={CHANGE} />, text: 'The text is fixed, or it is your own wording.' },
+  { term: 'Amber underline', sample: <Text kind="flag" decision={decided('correct_in_word')} changes={[]} />, text: 'Without a highlight: you will correct this in Word.' },
+  { term: 'Dotted underline', sample: <Text kind="flag" decision={decided('not_a_problem')} changes={[]} />, text: 'You keep it as it is written.' },
+  { term: 'No mark', sample: <Text kind="fix" decision={decided('reject')} changes={[]} />, text: 'There is no problem here, or you kept the original. Previous and Next still find it.' },
+  { term: 'Dark ring', sample: <span className="rounded-[3px] font-document text-lg ring-3 ring-ink">the text</span>, text: 'The finding you have selected. An outline around a button or a link shows where the keyboard is.' },
   { term: 'Solid red', sample: <span className="font-document text-lg"><MarkedText text="the text" fonts={[]} marks={[{ start: 0, end: 8, look: 'failed' }]} /></span>, text: 'Only on a blocked document: what a safety check refused.' },
-  { term: '· and °', sample: <span className="font-bold text-primary">· °</span>, text: 'One space, and one non-breaking space, which keeps two words on the same line. They are shown only where they matter. Blue is a fix and red is for you to decide.' },
-  { term: 'Pale and solid blue in the example', sample: <><span className="bg-fix px-1">·</span> <span className="bg-primary px-1 text-white">°</span></>, text: 'On the Upload page: the spaces before and after a fix.' },
-  { term: '3 left and Done', text: 'In the checklist: how many items of a check still need a decision. Blue means that the app can fix all of them, red that some need you. Done is teal.' },
-  { term: 'Passed and Not checked', text: 'Below the checklist: the checks that found nothing, and what the app did not check.' },
-  { term: 'Progress bar', sample: <span className="block h-1.5 w-16 rounded-full bg-done" />, text: 'At the top of the Review page: how many of all items have a decision.' },
-  { term: 'Fonts and colours of the text', text: 'The text is drawn in the font, size, colour, bold and italic it has now, after your accepted fixes. Very pale text is shown in the normal colour. Underlines of the document are left out, because an underline means something else here.' },
-  { term: 'Paler buttons', sample: <span className="rounded-md bg-primary px-3 py-1 font-semibold text-white opacity-60">Accept</span>, text: 'They are off for a moment, because something is being saved or nothing is ticked.' },
+  { term: '· and °', sample: <span className="font-bold text-primary">· °</span>, text: 'One space, and one non-breaking space, which keeps two words on the same line. They are shown only where they matter.' },
+  { term: 'Fixes left', sample: <Pill look="fix">3 fixes left</Pill>, text: 'On a check: how many findings the app can still fix.' },
+  { term: 'Needs you', sample: <Pill look="flag">2 need you</Pill>, text: 'On a check: how many findings still need a person, because only you know what is meant.' },
+  { term: 'Done', sample: <Pill look="plain">Done</Pill>, text: 'Every finding of the check has a decision. In the opened check it also says “This check is done”.' },
+  { term: 'Passed with no findings', text: 'A folded line below the checks. Open it to see which checks found nothing.' },
+  { term: 'Did not run', text: 'A check that could not run, with the reason. It never counts as passed, and the document stays a draft.' },
+  { term: 'Fonts and colours of the text', text: 'The text is drawn in the font, size, colour, bold and italic it has now, after the fixes you applied. Very pale text is shown in the normal colour. Underlines of the document are left out, because an underline means something else here.' },
+  { term: 'Paler buttons', sample: <span className="rounded-md bg-primary px-3 py-1 font-semibold text-white opacity-60">Apply fix</span>, text: 'They are off for a moment, because something is being saved or nothing is ticked.' },
 ]
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section aria-label={title} className="flex flex-col gap-4">
-      <h2 id={idOf(title)} tabIndex={-1} className="scroll-mt-4 text-2xl font-semibold outline-none">{title}</h2>
+    <section aria-label={title} className="card flex flex-col gap-4 px-[clamp(16px,3vw,32px)] py-6">
+      <h2 id={idOf(title)} tabIndex={-1} className="scroll-mt-10 text-2xl/tight font-bold tracking-tight outline-none">{title}</h2>
       {children}
     </section>
   )
@@ -103,8 +105,13 @@ function Check({ check }: { check: CheckHelp }) {
 const SECTIONS = ['What the app is for', 'The checks', 'What you can do', 'Colours, lines and marks',
   'Ready, Draft and Blocked', 'Files and limits', 'Messages', 'What is not checked']
 
+type Props = {
+  onTour: (runId: string) => void
+  onCodeNeeded: () => void // the tour needs the access code, which is asked for on the Upload page
+}
+
 /** Everything about the app on one page. It needs no document. */
-export function HelpPage({ onTour }: { onTour: (runId: string) => void }) {
+export function HelpPage({ onTour, onCodeNeeded }: Props) {
   const [help, setHelp] = useState<Help>()
   const [problem, setProblem] = useState('')
   const title = useRef<HTMLHeadingElement>(null)
@@ -125,16 +132,14 @@ export function HelpPage({ onTour }: { onTour: (runId: string) => void }) {
     heading?.focus({ preventScroll: true })
   }
 
-  const waiting = <p className={problem && 'rounded-md bg-flag-pale px-4 py-3'}>{problem || 'Loading…'}</p>
+  const waiting = <p className={problem && 'rounded-md bg-stop-pale px-4 py-3'}>{problem || 'Loading…'}</p>
   return (
     <div className="min-h-screen">
       <title>Help - AI Document QA</title>
-      <header className="flex items-center gap-x-5 bg-primary px-[clamp(20px,2.5vw,32px)] py-4.5 text-white">
-        <HomeButton />
-        <h1 ref={title} tabIndex={-1} className="text-[32px]/tight font-semibold outline-none">Help</h1>
-      </header>
-      <main className="flex max-w-4xl flex-col gap-12 px-[clamp(20px,5vw,72px)] py-9">
-        <nav aria-label="On this page">
+      <AppHeader help={false} />
+      <Banner title="Help" titleRef={title} />
+      <main className="mx-auto flex max-w-[1000px] flex-col gap-5 px-[clamp(12px,2.5vw,30px)] py-5">
+        <nav aria-label="On this page" className="card px-[clamp(16px,3vw,32px)] py-3">
           <ul className="flex flex-wrap gap-x-6">
             {SECTIONS.map((section) => (
               <li key={section}>
@@ -155,7 +160,7 @@ export function HelpPage({ onTour }: { onTour: (runId: string) => void }) {
             one, and get a new file with the changes you approved. Your original file is never changed.
           </p>
           <Explained entries={JOURNEY} />
-          <TourButton onStart={onTour} />
+          <TourButton onStart={onTour} onCodeNeeded={onCodeNeeded} />
         </Section>
 
         <Section title={SECTIONS[1]}>
@@ -174,11 +179,11 @@ export function HelpPage({ onTour }: { onTour: (runId: string) => void }) {
         <Section title={SECTIONS[3]}><Explained entries={MARKS} /></Section>
 
         <Section title={SECTIONS[4]}>
-          <p>The Download page shows one of three results, each with its own colour at the top.</p>
+          <p>The Preview page shows one of three results.</p>
           <Explained
             entries={(['ready', 'draft', 'blocked'] as const).map((result) => ({
               term: RESULTS[result].name, text: RESULTS_HELP[result],
-              sample: <span className={`block h-3 w-16 rounded-sm ${RESULTS[result].band}`} />,
+              sample: <Pill look={RESULTS[result].look}>{RESULTS[result].name}</Pill>,
             }))}
           />
           <p>Before every download, three safety checks compare the new file with your original.</p>
@@ -187,8 +192,8 @@ export function HelpPage({ onTour }: { onTour: (runId: string) => void }) {
               ...(['same_words', 'same_document', 'checklist_again'] as const)
                 .map((check) => ({ term: SAFETY[check].name, text: SAFETY_HELP[check] })),
               { term: 'Passed, Failed and Not run', text: 'How each safety check ended. One that was not run waits until nothing else is wrong.' },
-              { term: 'Still to decide', text: 'On a draft: how many blue and red items are open, for each check.' },
-              { term: 'Correct these in Word', text: 'The items you marked with Correct in Word. Correct them in the new file.' },
+              { term: 'Still open', text: 'On a draft: how many findings are open in each check, with a link to the first one.' },
+              { term: 'Correct in Word', text: 'The findings you left for Word. Correct them in the new file.' },
               { term: 'What went wrong', text: 'On a blocked document: the reason, with the original and the new text when there is one place.' },
             ]}
           />
@@ -202,11 +207,11 @@ export function HelpPage({ onTour }: { onTour: (runId: string) => void }) {
           <p>A file that is refused is not kept. The messages below say what to do.</p>
           <p>
             A document is deleted about 24 hours after upload, with its name, the quotes and the text you typed.
-            Delete now on the Download page does this at once. The sample of the tour is deleted in the same way.
+            Delete document, on the Review and the Preview page, does this at once. The sample of the tour is deleted in the same way.
           </p>
           <p>
             What was checked and decided stays for 30 days, without any text of the document. That is the name of the
-            person, the time, the kind of decision and the number of items.
+            person, the time, the kind of decision and the number of findings.
           </p>
         </Section>
 

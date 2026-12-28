@@ -17,7 +17,7 @@ CODE, NEW_CODE = "made-up-code-0001", "made-up-code-0002"
 VISITOR, OTHER = "192.0.2.1", "192.0.2.2"
 FIRST, WRONG, TOO_MANY = "Enter the access code first.", "This access code is not right.", "Too many wrong codes."
 RUN = "11111111-1111-4111-8111-111111111111"
-OPEN = {"/health", "/access"}
+OPEN = {"/health", "/access", "/help"}
 
 
 class Clock:
@@ -55,11 +55,11 @@ class Site:
     def enter(self, code, visitor=VISITOR):
         return self.browser(visitor).post("/access", json={"code": code})
 
-    def ask(self, cookie=None, visitor=VISITOR, path="/help", **headers):
+    def ask(self, cookie=None, visitor=VISITOR, path="/openapi.json", **headers):
         if cookie is not None:
             headers["Cookie"] = f"{COOKIE}={cookie}"
         browser = self.browser(visitor)
-        return browser.get(f"{browser.base_url}".rstrip("/") + path, headers=headers)  # whole, so //help stays a path
+        return browser.get(f"{browser.base_url}".rstrip("/") + path, headers=headers)  # whole, so // stays
 
 
 @pytest.fixture
@@ -103,14 +103,15 @@ def closed_requests():
 def test_every_address_needs_the_code(site):
     requests = list(closed_requests())
     paths = {path for _, path in requests}
-    assert {"/docs", "/openapi.json", "/help", "/sample", "/check", "/runs/{run_id}/corrected"} <= paths
+    assert {"/docs", "/openapi.json", "/sample", "/check", "/runs/{run_id}/corrected",
+            "/runs/{run_id}/original"} <= paths
     for method, path in requests:
         answer = site.browser().request(method, path.replace("{run_id}", RUN))
         assert answer.status_code == 401, (method, path)
         says(answer, 401, FIRST)
 
 
-@pytest.mark.parametrize("path", ["/new", "/runs", "/health/", "/access/x", "/assets", "//help", "/assetsx/y",
+@pytest.mark.parametrize("path", ["/new", "/runs", "/health/", "/access/x", "/assets", "//openapi.json", "/assetsx/y",
                                   "/index.htmlx", "/HEALTH"])
 def test_an_unknown_address_is_closed(site, path):
     says(site.ask(path=path), 401, FIRST)
@@ -121,10 +122,19 @@ def test_the_files_of_the_page_are_open(site, path):
     assert site.ask(path=path).status_code in (200, 404)  # 404: the page is not built on this computer
 
 
-@pytest.mark.parametrize("path", ["/assets/../help", "/assets/%2e%2e/help", "/assets/..%2fhelp"])
+def test_help_is_open(site):
+    """It says what the app checks, and nothing about any document."""
+    answer = site.ask(path="/help")
+    assert answer.status_code == 200
+    assert set(answer.json()) == {"checks", "known_limits", "max_file_mb", "max_paragraphs"}
+    says(site.ask(path="/help/"), 401, FIRST)
+
+
+@pytest.mark.parametrize("path", ["/assets/../openapi.json",
+                                  "/assets/%2e%2e/openapi.json", "/assets/..%2fopenapi.json"])
 def test_an_open_address_leads_to_nothing_else(site, path):
     answer = site.ask(path=path)
-    assert answer.status_code in (401, 404) and "known_limits" not in answer.text
+    assert answer.status_code in (401, 404) and "openapi" not in answer.text
 
 
 def test_the_code_opens_everything(api):
@@ -138,7 +148,7 @@ def test_the_code_opens_everything(api):
     entered = api.http.post("/access", json={"code": f" {CODE} "})  # pasted with a space
     assert (entered.status_code, entered.json()) == (200, {"needed": False})
     assert api.http.get("/access").json() == {"needed": False}
-    assert api.http.get("/help").status_code == 200
+    assert api.http.get("/openapi.json").status_code == 200
     assert api.http.get(f"{api.run}/corrected").status_code == 200  # a plain link: only the cookie is sent
     assert api.upload(docx_with(paragraph(run("See Section 4")))).status_code == 202
 
@@ -225,7 +235,7 @@ def test_a_colleague_who_is_in_stays_in(site):
     colleague = site.browser()
     assert colleague.post("/access", json={"code": CODE}).status_code == 200
     assert codes(site, 11)[-1] == 429
-    assert colleague.get("/help").status_code == 200
+    assert colleague.get("/openapi.json").status_code == 200
     assert colleague.get("/access").json() == {"needed": False}
 
 
@@ -257,7 +267,7 @@ def test_without_a_clear_address_nobody_gets_in(online, caplog, values):
     headers = [("CloudFront-Viewer-Address", value) for value in values]
     cookie = ("Cookie", f"{COOKIE}={inside.cookies[COOKIE]}")
     for answer in (http.post("/access", json={"code": CODE}, headers=headers), http.get("/access", headers=headers),
-                   http.get("/help", headers=headers), http.get("/help", headers=[*headers, cookie])):
+                   http.get("/openapi.json", headers=headers), http.get("/openapi.json", headers=[*headers, cookie])):
         says(answer, 500, "This app is not set up correctly.")
         assert "set-cookie" not in answer.headers
     assert "CloudFront-Viewer-Address" in caplog.text and "192.0.2" not in caplog.text
@@ -298,7 +308,7 @@ def test_the_cookie(site):
 @pytest.mark.parametrize("bad", ["expired", "wrong signature", "nonsense"])
 def test_the_browser_is_told_to_delete_a_bad_cookie(site, clock, bad):
     cookie = {"expired": made_at(clock, 13), "wrong signature": made_at(clock, 0, NEW_CODE), "nonsense": "x"}[bad]
-    for path in ("/help", "/access"):
+    for path in ("/openapi.json", "/access"):
         browser = site.browser()
         browser.cookies.set(COOKIE, cookie, domain="testserver.local", path="/")
         parts = [part.lower() for part in browser.get(path).headers["set-cookie"].split("; ")]
@@ -312,16 +322,16 @@ def test_a_restart_does_not_ask_again(site):
     browser = site.browser()
     browser.post("/access", json={"code": CODE})
     site.use(CODE)
-    assert browser.get("/help").status_code == 200
+    assert browser.get("/openapi.json").status_code == 200
 
 
 def test_a_new_code_signs_everyone_out(site):
     browser = site.browser()
     browser.post("/access", json={"code": CODE})
     site.use(NEW_CODE)
-    assert browser.get("/help").status_code == 401
+    assert browser.get("/openapi.json").status_code == 401
     assert browser.post("/access", json={"code": NEW_CODE}).status_code == 200
-    assert browser.get("/help").status_code == 200
+    assert browser.get("/openapi.json").status_code == 200
 
 
 @pytest.mark.parametrize("restarted", [False, True])
@@ -385,9 +395,9 @@ def test_online_needs_a_proper_code(aws, monkeypatch, code, starts):
 def test_the_code_of_the_environment_is_used(monkeypatch):
     monkeypatch.setenv("DOCQA_ACCESS_CODE", "short")  # enough on a laptop
     with TestClient(app, client=(VISITOR, 40000)) as http:
-        says(http.get("/help"), 401, FIRST)
+        says(http.get("/openapi.json"), 401, FIRST)
         assert http.post("/access", json={"code": "short"}).status_code == 200
-        assert http.get("/help").status_code == 200
+        assert http.get("/openapi.json").status_code == 200
 
 
 def test_the_code_can_be_in_the_env_file(monkeypatch, nothing_of_this_computer):
@@ -410,4 +420,4 @@ def test_the_code_cannot_be_in_the_public_settings_file(tmp_path):
 def test_without_a_start_the_app_stays_closed(monkeypatch):
     """No code has been read yet, so nobody can say that none is needed."""
     monkeypatch.delattr(app.state, "access")
-    assert TestClient(app, raise_server_exceptions=False).get("/help").status_code == 500
+    assert TestClient(app, raise_server_exceptions=False).get("/openapi.json").status_code == 500

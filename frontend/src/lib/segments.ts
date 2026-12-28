@@ -11,6 +11,9 @@ export type Segment = {
 
 const length = (finding: ReviewFinding) => finding.highlight_end - finding.highlight_start
 
+const covers = (finding: ReviewFinding, place: number) =>
+  finding.highlight_start <= place && place < finding.highlight_end
+
 /** The shortest first, because it is the hardest to reach. Of two on the same words, the undecided one. */
 const byReach = (a: ReviewFinding, b: ReviewFinding) =>
   length(a) - length(b) || Number(a.decision !== null) - Number(b.decision !== null) || a.id - b.id
@@ -18,10 +21,16 @@ const byReach = (a: ReviewFinding, b: ReviewFinding) =>
 /**
  * Cuts the text wherever a finding, the spaces that it is about, an accepted change or a font starts or ends.
  * Accepted changes come from the API and are shown in place of the original text.
+ * others: findings that are not marked here. Only the changes they made to the text count.
  */
-export function segments(text: string, findings: ReviewFinding[], fonts: FontPiece[] = []): Segment[] {
+export function segments(
+  text: string, findings: ReviewFinding[], fonts: FontPiece[] = [], others: ReviewFinding[] = [],
+): Segment[] {
   const shown = findings.filter((finding) => length(finding) > 0).sort(byReach)
-  const changes = shown.flatMap((finding) => finding.changes.map((change) => ({ ...change, finding })))
+  const changes = [
+    ...shown.flatMap((finding) => finding.changes.map((change) => ({ ...change, finding }))),
+    ...others.flatMap((finding) => finding.changes.map((change) => ({ ...change, finding: undefined }))),
+  ]
   const cuts = new Set([0, text.length])
   for (const finding of shown) {
     for (const cut of [finding.highlight_start, finding.start, finding.end, finding.highlight_end]) cuts.add(cut)
@@ -37,10 +46,10 @@ export function segments(text: string, findings: ReviewFinding[], fonts: FontPie
       start, text: change.text, change: change.finding,
       look: lookAt(Math.max(start - 1, 0)), // as in Word, added text looks like the text before it
       findings: shown.filter((finding) => finding === change.finding
-        || (finding.highlight_start < start && start < finding.highlight_end)),
+        || (finding.highlight_start < start && covers(finding, start))),
     }))
     if (index === places.length - 1) return added
-    const covering = shown.filter((finding) => finding.highlight_start <= start && start < finding.highlight_end)
+    const covering = shown.filter((finding) => covers(finding, start))
     const change = changes.find((change) => change.start <= start && start < change.end)
     const look = lookAt(change?.start ?? start)
     if (!change) return [...added, { start, text: text.slice(start, places[index + 1]), findings: covering, look }]

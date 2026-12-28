@@ -218,7 +218,7 @@ class Review(BaseModel):
     checks: list[CheckState]  # every check, in the order of the page
     blocks: list[ParagraphBlock | PlaceholderBlock]
     findings: list[ReviewFinding]
-    fixes_per_check: dict[str, int]  # what "Accept all fixes" would accept
+    fixes_per_check: dict[str, int]  # what "Apply all rule fixes" would accept
 
 
 class DecisionRequest(BaseModel):
@@ -238,6 +238,12 @@ class DecisionRequest(BaseModel):
         if self.action == "replace" and len(self.finding_ids) != 1:
             raise ValueError("Only one finding can be replaced at a time.")
         return self
+
+
+class Original(BaseModel):
+    """The uploaded document as it was, with its own fonts."""
+
+    blocks: list[ParagraphBlock | PlaceholderBlock]
 
 
 SafetyCheckName = Literal["same_words", "same_document", "checklist_again"]

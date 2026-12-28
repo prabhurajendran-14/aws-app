@@ -5,7 +5,16 @@ that converts them. Nothing is changed in place, because one finding can be in t
 """
 from __future__ import annotations
 
-from docqa.review.models import ParagraphBlock, PlaceholderBlock, Problem, Result, Review, ReviewFinding, TextChange
+from docqa.review.models import (
+    Original,
+    ParagraphBlock,
+    PlaceholderBlock,
+    Problem,
+    Result,
+    Review,
+    ReviewFinding,
+    TextChange,
+)
 from docqa.review.places import to_javascript
 
 
@@ -48,6 +57,10 @@ def review_for_javascript(review: Review) -> Review:
             "changes": changes, **convert(finding, text, "start", "end", "highlight_start", "highlight_end")}))
     return review.model_copy(update={
         "findings": findings, "blocks": [block_for_javascript(block) for block in review.blocks]})
+
+
+def original_for_javascript(original: Original) -> Original:
+    return Original(blocks=[block_for_javascript(block) for block in original.blocks])
 
 
 def result_for_javascript(result: Result) -> Result:

@@ -29,6 +29,7 @@ Reviewing a checked document:
     POST /runs/{run_id}/decisions   accept, reject, replace, mark or undo one or more findings
     GET  /runs/{run_id}/history     every decision, with the reviewer and the time
     GET  /runs/{run_id}/result      ready, draft or blocked, and what is left to do
+    GET  /runs/{run_id}/original    the original text with its own fonts
     GET  /runs/{run_id}/corrected   the corrected .docx
 
 GET / gives the React page, once it has been built with `npm run build`.
@@ -63,6 +64,7 @@ from docqa.api_access import add_access_code, use_access_code
 from docqa.api_errors import ErrorMessage, add_error_handlers, blocked_download
 from docqa.api_frontend import frontend_folder, serve_frontend
 from docqa.api_positions import (
+    original_for_javascript,
     report_for_javascript,
     result_for_javascript,
     review_for_javascript,
@@ -74,7 +76,7 @@ from docqa.llm_client import LLMClient
 from docqa.models import CheckChoices, DocumentType, FontChoice
 from docqa.review.deletion import delete_document, keep_deleting, prepare
 from docqa.review.help import Help, help_page
-from docqa.review.models import DecisionRequest, Deletion, HistoryEntry, Result, Review, RunStatus
+from docqa.review.models import DecisionRequest, Deletion, HistoryEntry, Original, Result, Review, RunStatus
 from docqa.review.service import ReviewService
 from docqa.review.stores import OriginalStore, RunStore, open_originals, open_runs, storage_problems
 from docqa.run_logging import utc_now
@@ -332,6 +334,12 @@ def result(run_id: str, service: ReviewService = Depends(get_review_service)) ->
     return result_for_javascript(service.corrected(run_id)[0])
 
 
+@app.get("/runs/{run_id}/original", responses=REVIEW_ERRORS)
+def original(run_id: str, service: ReviewService = Depends(get_review_service)) -> Original:
+    """The text of the uploaded document with its original fonts, to compare with the corrected copy."""
+    return original_for_javascript(service.original(run_id))
+
+
 @app.get("/runs/{run_id}/corrected", response_class=Response,
          responses=REVIEW_ERRORS | {200: {"content": {DOCX: {}}}})
 def corrected(run_id: str, service: ReviewService = Depends(get_review_service)) -> Response:
@@ -339,9 +347,10 @@ def corrected(run_id: str, service: ReviewService = Depends(get_review_service))
     outcome, data = service.corrected(run_id)
     if data is None:
         return blocked_download(outcome.problems)
-    name = f"{Path(service.document_name(run_id)).stem} (corrected).docx"
+    kind = "draft" if outcome.result == "draft" else "corrected"
+    name = f"{Path(service.document_name(run_id)).stem} ({kind}).docx"
     return Response(data, media_type=DOCX, headers={
-        "Content-Disposition": f"attachment; filename=\"corrected.docx\"; filename*=UTF-8''{quote(name, safe='')}"})
+        "Content-Disposition": f"attachment; filename=\"{kind}.docx\"; filename*=UTF-8''{quote(name, safe='')}"})
 
 
 serve_frontend(app, frontend_folder())  # must stay last

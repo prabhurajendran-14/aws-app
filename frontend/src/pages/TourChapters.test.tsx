@@ -13,7 +13,7 @@ async function start() {
   window.location.hash = '#/'
   const api = rememberingApi()
   const page = render(<App />)
-  await user.click(screen.getByRole('button', { name: 'Take the tour' }))
+  await user.click(screen.getByRole('button', { name: 'Take the guided tour' }))
   await screen.findByRole('region', { name: 'Tour' })
   return { ...api, page }
 }
@@ -38,7 +38,7 @@ test('the welcome says what the app does and has the chapters as links', async (
     'You upload a Word document, the app marks what looks wrong, and you decide what changes. Press Next to see everything, or go to a chapter.')
   expect(links().map((one) => one.textContent)).toEqual([
     'Upload: your choices and your file', 'Review: decide on each problem',
-    'Download: get your new copy', 'Change report: see who decided what',
+    'Preview: read and get your new copy', 'Change report: see who decided what',
   ])
   expect(opener()).toBeNull() // the list is there already
 })
@@ -63,7 +63,7 @@ test('Escape closes the tour at the welcome, where the list is not a question of
 test('each step names its chapter, and the recap only offers the list', async () => {
   await start()
   const names = ['Upload', 'Upload', 'Upload', 'Review', 'Review', 'Review', 'Review', 'Review',
-    'Download', 'Download', 'Download', 'Change report', 'Change report']
+    'Preview', 'Preview', 'Preview', 'Change report', 'Change report']
   for (const [at, name] of names.entries()) {
     await goTo(at + 2)
     expect(opener()!.textContent).toBe(`Chapter ${NAMES.indexOf(name) + 1} of 4: ${name}`)
@@ -74,11 +74,11 @@ test('each step names its chapter, and the recap only offers the list', async ()
 
 test('the list takes the place of the words, and a chapter can be chosen on another page', async () => {
   const { decisions } = await start()
-  await goTo(7)
+  await goTo(8)
   expect(opener()!.getAttribute('aria-expanded')).toBe('false')
   await user.click(opener()!)
   expect(opener()!.getAttribute('aria-expanded')).toBe('true')
-  expect(within(card()!).queryByText(/^Press Accept to try it/)).toBeNull()
+  expect(within(card()!).queryByText(/^Press Apply fix to try it/)).toBeNull()
   expect(title()).toBe('Decide one at a time')
   expect(links().map((one) => one.getAttribute('aria-current'))).toEqual([null, 'step', null, null])
   expect(document.activeElement).toBe(link('Review')) // where the user is
@@ -99,7 +99,7 @@ test('the list takes the place of the words, and a chapter can be chosen on anot
 
 test('the same chapter again goes to its first step', async () => {
   await start()
-  await goTo(8)
+  await goTo(9)
   await user.click(opener()!)
   await user.click(link('Review'))
   expect(step()).toBe('5 of 15')
@@ -112,7 +112,7 @@ test('Escape closes the list first, and then the tour', async () => {
   await user.click(opener()!)
   await user.keyboard('{Escape}')
   expect(list()).toBeNull()
-  expect(title()).toBe('Blue and red')
+  expect(title()).toBe('Green and amber')
   expect(document.activeElement).toBe(opener())
   await user.keyboard('{Escape}')
   expect(card()).toBeNull()
@@ -126,11 +126,11 @@ test('the button closes the list too, and so does going to another step', async 
   expect(list()).toBeNull()
   await user.click(opener()!)
   await next()
-  expect(title()).toBe('Decide one at a time')
+  expect(title()).toBe('Many fixes at once')
   expect(list()).toBeNull()
   await user.click(opener()!)
   await user.keyboard('{ArrowLeft}')
-  expect(title()).toBe('Blue and red')
+  expect(title()).toBe('Green and amber')
   expect(list()).toBeNull()
 })
 
@@ -180,7 +180,7 @@ test('difficult words are explained in plain words', async () => {
   expect(box()!.textContent).toContain('Cross-reference: words that point to another part of the document, such as "section 8".')
   await next()
   expect(box()).toBeNull()
-  await goTo(8)
+  await goTo(9)
   expect(box()!.textContent).toContain('Defined term: a word to which the document gives one fixed meaning, such as "Client".')
 })
 
@@ -209,8 +209,8 @@ test('step 12 says when a document is deleted, and the button it names is on the
   await goTo(12)
   expect(within(card()!).getByText('When is my document deleted?')).toBeTruthy()
   expect(within(card()!).getByText(
-    'About 24 hours after the upload, or at once with Delete now at the bottom of this page.')).toBeTruthy()
-  expect(screen.getByRole('button', { name: 'Delete now' })).toBeTruthy()
+    'About 24 hours after the upload, or at once with Delete document at the bottom of this page.')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Delete document' })).toBeTruthy()
 })
 
 test('the recap has three short points before Finish', async () => {

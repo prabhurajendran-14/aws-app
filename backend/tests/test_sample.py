@@ -152,7 +152,7 @@ def test_sample_has_what_the_tour_talks_about(http):
     [terms] = [check for check in shown["checks"] if check["name"] == "Defined terms"]
     assert (terms["status"], terms["left"]) == ("needs_you", 2)
     assert any("replace" in finding["actions"] for finding in shown["findings"] if finding["skill"] == terms["skill"])
-    assert any(finding["font_after"] for finding in shown["findings"])  # a blue line
+    assert any(finding["font_after"] for finding in shown["findings"])  # a green line
     assert result["not_checked"][:2] == ["Tables are not checked.", "Headers, footers and footnotes are not checked."]
 
 

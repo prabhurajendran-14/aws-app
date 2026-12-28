@@ -17,11 +17,11 @@ const message = () => document.querySelector('[data-tour-closed]')
 const titleOfUpload = () => screen.findByRole('heading', { level: 1, name: 'Check a Word document' })
 
 function looksLikeAButton(link: HTMLElement) {
-  expect(link.textContent).toBe('Home')
+  expect(link.getAttribute('aria-label')).toBe('Home') // it shows a picture of a house
   expect(link.getAttribute('href')).toBe('#/')
   expect(link.getAttribute('target')).toBeNull() // in this tab, also on the Help page
   expect(link.className).toMatch(/\bbg-white\b/)
-  expect(link.className).toMatch(/\bh-11\b/) // 44 pixels, for a finger
+  expect(link.className).toMatch(/\bsize-11\b/) // 44 pixels, for a finger
   expect(link.className).not.toMatch(/\bunderline\b/)
   expect(link.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true')
 }
@@ -43,7 +43,7 @@ beforeEach(() => localStorage.setItem('docqa.reviewer', 'Asha Example'))
 // --- On every page ---
 
 test.each([
-  ['Review', '#/review/run-1', 'letter.docx'], ['Download', '#/download/run-1', 'Draft'],
+  ['Review', '#/review/run-1', 'Review your document'], ['Preview', '#/download/run-1', 'Preview and download'],
   ['Change report', '#/report/run-1', 'Change report'], ['Help', '#/help', 'Help'],
 ])('the %s page starts with a Home button', async (_name, address, title) => {
   window.location.hash = address
@@ -86,13 +86,13 @@ test('the Upload page is home, so it has no button outside the tour', () => {
   expect(screen.queryByRole('link', { name: 'Home' })).toBeNull()
 })
 
-test('Back to review and Back to download are still there', async () => {
+test('Back to review and Back to preview are still there', async () => {
   window.location.hash = '#/download/run-1'
   rememberingApi()
   render(<App />)
   expect((await screen.findByRole('link', { name: 'Back to review' })).getAttribute('href')).toBe('#/review/run-1')
-  await user.click(screen.getByRole('link', { name: 'Change report' }))
-  expect((await screen.findByRole('link', { name: 'Back to download' })).getAttribute('href')).toBe('#/download/run-1')
+  await user.click(screen.getByRole('link', { name: 'View report' }))
+  expect((await screen.findByRole('link', { name: 'Back to preview' })).getAttribute('href')).toBe('#/download/run-1')
 })
 
 // --- During the tour ---
@@ -110,8 +110,8 @@ test.each(NUMBERS)('step %i: Home is above the dimmed page, and ends the tour', 
   expect(document.querySelector('[data-tour-spotlight]')).toBeNull()
   expect(sessionStorage.getItem('docqa.tour')).toBeNull()
   expect(screen.queryByText(/^Tour (closed|finished)/)).toBeNull()
-  const chosen = screen.getAllByRole<HTMLInputElement>('radio').filter((radio) => radio.checked)
-  expect(chosen.map(({ value }) => value)).toEqual(['european'])
+  const chosen = screen.getAllByRole<HTMLSelectElement>('combobox').map(({ value }) => value)
+  expect(chosen).toEqual(['european', ''])
 })
 
 test('after Home, the Back button of the browser does not bring the tour back', async () => {
@@ -119,7 +119,7 @@ test('after Home, the Back button of the browser does not bring the tour back', 
   await user.click(home())
   await titleOfUpload()
   act(() => { window.location.hash = PAGES.review })
-  await screen.findByRole('heading', { level: 1, name: 'letter.docx' })
+  await screen.findByRole('heading', { level: 1, name: 'Review your document' })
   expect(card()).toBeNull()
 })
 
@@ -161,14 +161,14 @@ test.each(NUMBERS)('step %i: closing stays on the page and says how to go on', a
 })
 
 test('the message goes away at the next click, which still does its work', async () => {
-  await at(7)
+  await at(8)
   await next('Close tour')
   expect(message()).toBeTruthy()
   await user.keyboard('{Tab}') // not a click
   expect(message()).toBeTruthy()
-  await user.click(screen.getByRole('button', { name: 'Accept' }))
+  await user.click(screen.getByRole('button', { name: 'Apply fix' }))
   await waitFor(() => expect(message()).toBeNull())
-  expect(await screen.findByText(/^1 of \d decided$/)).toBeTruthy()
+  expect(await screen.findByText(/findings left to review/)).toBeTruthy()
 })
 
 test('it also goes away when the page changes without a click', async () => {
@@ -176,14 +176,14 @@ test('it also goes away when the page changes without a click', async () => {
   await user.keyboard('{Escape}')
   expect(message()).toBeTruthy()
   act(() => { window.location.hash = PAGES.review }) // the Back button of the browser
-  await screen.findByRole('heading', { level: 1, name: 'letter.docx' })
+  await screen.findByRole('heading', { level: 1, name: 'Review your document' })
   expect(message()).toBeNull()
 })
 
 test('Finish has its own message, and a new tour starts without the old one', async () => {
   await at(1)
   await next('Close tour')
-  await user.click(screen.getByRole('button', { name: 'Take the tour' }))
+  await user.click(screen.getByRole('button', { name: /^Take the guided tour/ }))
   await waitFor(() => expect(card()).toBeTruthy())
   expect(message()).toBeNull()
   await goTo(STEPS.length)

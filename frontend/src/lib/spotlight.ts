@@ -8,9 +8,9 @@ type Size = { width: number; height: number }
 export const AROUND = 8 // between a part and its ring
 export const BESIDE = 6 // between the ring and the arrow
 export const EDGE = 12 // between the card and the edge of the window
-// The strip at the top of the window with the Home button (18 + 44 pixels, see HomeLink.tsx). The card and the
+// The strip at the top of the window with the Home button (10 + 44 pixels, see HomeLink.tsx). The card and the
 // highlighted parts stay below it.
-export const BELOW_HOME = 70
+export const BELOW_HOME = 64
 export const ARROW = 10 // how far the arrow sticks out
 const CLEAR = 40 // above and below a part, so that the arrow beside it is not at a corner of the card
 const PHONE = 768 // below this width the card is never beside a part
@@ -75,20 +75,20 @@ export const inWindow = ({ left, top, right, bottom }: Box) =>
 const isAlone = (mark: Element) => mark.getClientRects().length < 2
   && ![mark.previousSibling, mark.nextSibling].some((beside) => beside instanceof Element && beside.matches('[data-mark]'))
 
-/** An open blue and an open red mark in the text: rather two that are easy to see, and then the two nearest
- * to each other. In the same paragraph, where their rings could touch, only when there are no others.
+/** An open green and an open amber mark, on the cards of the checks or in the text: rather two that are easy to see, and then
+ * the two nearest to each other. In the same card or paragraph, where their rings could touch, only when there are no others.
  * With one colour left it is one mark, and with none a decided one. */
 function marks(): HTMLElement[] {
   const all = (kind: string) => [...document.querySelectorAll<HTMLElement>(`[data-mark="${kind}"]`)]
-  const paragraph = (mark: Element) => mark.closest('[data-paragraph]')
+  const place = (mark: Element) => mark.closest('[data-paragraph], [role=group]')
   const cost = (group: Element[]) => {
     const { top, bottom } = together(group.map((mark) => mark.getBoundingClientRect()))
     return bottom - top + window.innerHeight * (group.filter((mark) => !isAlone(mark)).length
-      + (group.length > 1 && paragraph(group[0]) === paragraph(group[1]) ? 10 : 0))
+      + (group.length > 1 && place(group[0]) === place(group[1]) ? 10 : 0))
   }
-  const [blue, red] = [all('fix'), all('flag')]
-  const pairs = blue.flatMap((one) => red.map((other) => [one, other]))
-  const groups = pairs.length ? pairs : [...blue, ...red].map((mark) => [mark])
+  const [green, amber] = [all('fix'), all('flag')]
+  const pairs = green.flatMap((one) => amber.map((other) => [one, other]))
+  const groups = pairs.length ? pairs : [...green, ...amber].map((mark) => [mark])
   if (!groups.length) return all('done').slice(0, 1)
   return groups.map((group) => ({ group, cost: cost(group) }))
     .reduce((best, other) => (other.cost < best.cost ? other : best)).group
@@ -102,9 +102,12 @@ export function partsOf({ targets, or }: Pick<Step, 'targets' | 'or'>): HTMLElem
   return parts.length || !or ? parts : find(or)
 }
 
+/** What the words of the tour call a button: "Apply all 19 rule fixes" is "Apply all rule fixes". */
+export const nameOf = (button: Element) => button.textContent.trim().replace(/ \d+ /, ' ')
+
 /** What can be read in these parts. */
 export function seenIn(parts: HTMLElement[]): Seen {
-  const buttons = parts.flatMap((part) => [...part.querySelectorAll('button, a')].map((one) => one.textContent.trim()))
+  const buttons = parts.flatMap((part) => [...part.querySelectorAll('button, a')].map(nameOf))
   const kinds = parts.flatMap((part) => part.dataset.mark ?? [])
   return { buttons, marks: kinds, text: parts.map((part) => part.textContent).join(' ') }
 }

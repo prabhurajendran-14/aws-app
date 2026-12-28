@@ -1,36 +1,52 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/inter';
+@import '@fontsource-variable/dm-sans';
 @import '@fontsource/tinos/400.css';
 @import '@fontsource/tinos/700.css';
+@import '@fontsource/carlito/400.css';
+@import '@fontsource/carlito/400-italic.css';
+@import '@fontsource/carlito/700.css';
+@import '@fontsource/carlito/700-italic.css';
 
-/* The approved colours and fonts, from docs/design/screens. Components use only these names. */
+/* The colours and fonts of the app. Components use only these names.
+ * Green is something the app can fix, amber needs a person, and red is only for Blocked, errors and Delete.
+ * A colour never says it alone: there is always a word too. */
 @theme {
-  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --font-sans: 'DM Sans Variable', system-ui, sans-serif;
   --font-document: Tinos, 'Times New Roman', serif;
 
-  /* Only for the font choices on the upload page */
-  --font-arial: Arial, sans-serif;
-  --font-calibri: Calibri, Carlito, sans-serif;
+  --color-primary: #176458;
+  --color-primary-hover: #0f4a41;
+  --color-fix: #d3efe4; /* behind words that the app can fix */
+  --color-panel: #e4f3ed;
+  --color-panel-light: #f7f8fd;
+  --color-flag: #85500a;
+  --color-flag-pale: #fbeacb; /* behind words that need a person */
+  --color-stop: #b3261e;
+  --color-stop-pale: #fdeae8;
+  --color-stop-dark: #8f1d17;
+  --color-done: #176458; /* only for finished things */
+  --color-ink: #1c233d;
+  --color-ink-soft: #44506c;
 
-  --color-primary: #004e98;
-  --color-primary-hover: #003a72;
-  --color-fix: #c5daee;
-  --color-panel: #e8f0f8;
-  --color-panel-light: #f8f9fe;
-  --color-flag: #b3261e;
-  --color-done: #007d80; /* only for finished things */
-  --color-ink: #14171f;
-  --color-ink-soft: #4a5160;
-
-  --color-flag-pale: #fbdcd8;
-  --color-flag-dark: #8f1d17;
-  --color-desk: #e6e9ef;
-  --color-draft: #3b4252;
+  --color-page: #d9e1f3; /* behind the cards of every page */
+  --color-desk: #f3f4fa; /* the small boxes inside a card */
   --color-decided: #5b6272;
-  --color-typed: #d6e5f3;
-  --color-edge: #8a92a3;
-  --color-edge-light: #b4bac7;
-  --color-divider: #d5d9e2;
+  --color-typed: #e4f3ed;
+  --color-edge: #7f88a3; /* around fields and buttons */
+  --color-edge-light: #b9bfd3;
+  --color-divider: #dddfee;
+
+  /* The bars at the top and the bottom, the band between them, and what is written on them */
+  --color-night: #111226;
+  --color-night-light: #232851;
+  --color-night-edge: #2c3260;
+  --color-night-foot: #1b1f3f;
+  --color-glow-violet: #534188;
+  --color-glow-teal: #174f69;
+  --color-night-soft: #e1e4f3;
+  --color-night-mint: #cbf3e5;
+  --color-mark-from: #a5f3d9;
+  --color-mark-to: #c4ebff;
 
   /* The bar of a check, a third of its track wide, goes calmly from one end to the other and back. */
   --animate-waiting: waiting 2.2s ease-in-out infinite alternate;
@@ -47,13 +63,44 @@
   margin: 15mm;
 }
 
+@utility night {
+  --focus: white;
+  color: white;
+  background:
+    linear-gradient(rgb(255 255 255 / 0.04) 1px, transparent 1px) 0 0 / 28px 28px,
+    linear-gradient(90deg, rgb(255 255 255 / 0.04) 1px, transparent 1px) 0 0 / 28px 28px,
+    radial-gradient(ellipse at 100% 0, var(--color-glow-violet), transparent 55%),
+    radial-gradient(ellipse at 55% 150%, var(--color-glow-teal), transparent 62%),
+    linear-gradient(120deg, var(--color-night), var(--color-night-light));
+}
+
+/* A dark bar. What has the focus gets a white outline there. */
+@utility bar {
+  --focus: white;
+  color: white;
+}
+
+/* A white card, also when it lies on the dark band. On paper it is only its text. */
+@utility card {
+  --focus: var(--color-ink);
+  color: var(--color-ink);
+  background: white;
+  border: 1px solid var(--color-divider);
+  border-radius: 12px;
+  box-shadow: 0 2px 10px rgb(28 35 61 / 0.1);
+  @media print {
+    border-color: transparent;
+    box-shadow: none;
+  }
+}
+
 @layer base {
   body {
-    @apply bg-white font-sans text-ink;
+    @apply bg-page font-sans text-ink print:bg-white;
   }
 
   :focus-visible {
-    outline: 3px solid var(--color-ink);
+    outline: 3px solid var(--focus, var(--color-ink));
     outline-offset: 2px;
   }
 }

@@ -9,6 +9,7 @@ type Props = {
   text: string
   fonts: FontPiece[]
   findings: ReviewFinding[]
+  others: ReviewFinding[] // of other checks: only their changes are shown
   names: Record<string, string> // the readable name of each check
   selectedId: number | undefined
   onPick: (id: number) => void
@@ -51,16 +52,16 @@ function groups(pieces: Segment[]): Segment[][] {
 }
 
 /** One paragraph. Each finding that can be seen is one button for the keyboard, in the flow of the text. */
-export function HighlightedText({ text, fonts, findings, names, selectedId, onPick }: Props) {
+export function HighlightedText({ text, fonts, findings, others, names, selectedId, onPick }: Props) {
   const reached = new Set<number>()
-  return groups(segments(text, findings, fonts)).map((pieces, position) => {
+  return groups(segments(text, findings, fonts, others)).map((pieces, position) => {
     const { findings: [finding], look: around } = pieces[0]
     const content = pieces.map((piece, index) => <Piece key={index} piece={piece} />)
     if (!finding) return <Fragment key={position}>{content}</Fragment>
     const selected = pieces.every((piece) => piece.findings.some(({ id }) => id === selectedId))
     const pick = () => onPick(finding.id)
     const shared = {
-      className: `cursor-pointer scroll-mt-24 scroll-mb-[55vh] rounded-[3px] box-decoration-clone py-0.5 min-[1030px]:scroll-mb-24 ${textLook(finding)} ${selected ? 'relative z-1 ring-3 ring-ink' : ''}`,
+      className: `cursor-pointer scroll-my-28 rounded-[3px] box-decoration-clone py-0.5 ${textLook(finding)} ${selected ? 'relative z-1 ring-3 ring-ink' : ''}`,
       // As high as its text. The rest of the look belongs to each piece, or it would spread to the others.
       style: around && fontStyle({ font: around.font, size: around.size }),
       'data-selected': selected || undefined,

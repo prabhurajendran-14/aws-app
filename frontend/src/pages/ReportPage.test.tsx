@@ -48,7 +48,7 @@ test('the report starts with the document and the result', async () => {
   await waitFor(() => expect(document.activeElement).toBe(title))
   expect(facts()).toEqual({
     Document: 'letter.docx', 'Document type': 'US document', Font: 'Times New Roman 12', Checked: '27 Dec 2026, 09:30 UTC',
-    Result: 'Ready', 'Fixes made': '2', 'Text changes typed': '1',
+    Result: 'Ready', 'Fixes applied': '2', 'Wording replaced': '1',
   })
   expect(document.title).toBe('Change report - letter.docx') // the name that the browser suggests for the PDF
 })
@@ -57,10 +57,10 @@ test('each decision has its check, before, after, action, person and time, in th
   await open(ALL)
   expect(rows('Decisions')).toEqual([
     ['Font and size', 'Paid. Next. Then rest.Calibri 11 pt', 'Paid. Next. Then rest.Times New Roman 12 pt',
-      'Accepted', 'Asha Example', '27 Dec 2026, 10:02'],
-    ['Spacing', 'Paid.·Next', 'Paid.··Next', 'Accepted', 'Asha Example', '27 Dec 2026, 10:03'],
-    ['Non-breaking spaces', '5·January', 'Not changed', 'Rejected', 'Sam Example', '27 Dec 2026, 10:04'],
-    ['Defined terms', 'the·Provider', 'the·Supplier', 'Text changed', 'Asha Example', '27 Dec 2026, 10:05'],
+      'Fix applied', 'Asha Example', '27 Dec 2026, 10:02'],
+    ['Spacing', 'Paid.·Next', 'Paid.··Next', 'Fix applied', 'Asha Example', '27 Dec 2026, 10:03'],
+    ['Non-breaking spaces', '5·January', 'Not changed', 'Original kept', 'Sam Example', '27 Dec 2026, 10:04'],
+    ['Defined terms', 'the·Provider', 'the·Supplier', 'Wording replaced', 'Asha Example', '27 Dec 2026, 10:05'],
     ['Party names', 'pays', 'Not changed', 'To correct in Word', 'Asha Example', '27 Dec 2026, 10:06'],
   ])
   expect(screen.getByText(/Times are in UTC\./)).toBeTruthy()
@@ -105,7 +105,7 @@ test('it opens the print window of the browser, and the buttons are not printed'
   await user.click(button)
   expect(print).toHaveBeenCalledOnce()
   expect(button.closest('header')!.className).toContain('print:hidden')
-  expect(screen.getByRole('link', { name: 'Back to download' }).getAttribute('href')).toBe('#/download/run-1')
+  expect(screen.getByRole('link', { name: 'Back to preview' }).getAttribute('href')).toBe('#/download/run-1')
 })
 
 test('spaces are explained once', async () => {
@@ -115,12 +115,12 @@ test('spaces are explained once', async () => {
   expect(screen.getAllByText(/· is a space and ° is a non-breaking space\./).length).toBe(1)
 })
 
-test('the Download page leads here, also when it is blocked', async () => {
+test('the Preview page leads here, also when it is blocked', async () => {
   window.location.hash = '#/download/run-1'
   apiAnswers({
     '/runs/run-1/review': () => Response.json(ALL),
     '/runs/run-1/result': () => Response.json(madeUpResult({ result: 'blocked' })),
   })
   render(<App />)
-  expect((await screen.findByRole('link', { name: 'Change report' })).getAttribute('href')).toBe('#/report/run-1')
+  expect((await screen.findByRole('link', { name: 'View report' })).getAttribute('href')).toBe('#/report/run-1')
 })

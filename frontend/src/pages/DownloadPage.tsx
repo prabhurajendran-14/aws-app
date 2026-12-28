@@ -1,128 +1,68 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { checkAccess, correctedUrl, decide, getResult, type ApiError } from '../api/client'
-import { Deleted, DeleteNow } from '../components/DeleteNow'
-import { HelpLink } from '../components/HelpLink'
-import { HomeButton } from '../components/HomeLink'
-import { MarkedText, type MarkLook } from '../components/MarkedText'
+import { AppHeader, Banner } from '../components/AppHeader'
+import { BlockedCopy } from '../components/BlockedCopy'
+import { Deleted } from '../components/DeleteDocument'
+import { DocumentBar } from '../components/DocumentBar'
+import { HomeLink } from '../components/HomeLink'
 import { Message } from '../components/Message'
 import { NameForm } from '../components/NameForm'
 import { Opening } from '../components/Opening'
-import { Paper } from '../components/Paper'
+import { Pill } from '../components/Pill'
+import { Preview } from '../components/Preview'
+import { SafetyChecks } from '../components/SafetyChecks'
 import { SampleNote } from '../components/SampleNote'
 import { Button } from '../components/ui/button'
 import { reportAddress, reviewAddress } from '../lib/address'
 import { focusTitle } from '../lib/focus'
-import { isFontFix } from '../lib/findings'
+import { fontOfWords } from '../lib/fonts'
 import { Home } from '../lib/home'
-import { changesIn, plural, RESULTS, SAFETY, summary } from '../lib/result'
+import { changesIn, plural, RESULTS, summary } from '../lib/result'
 import { rememberReviewer, reviewerOf } from '../lib/reviewer'
 import { useResult, type Opened } from '../lib/useResult'
-import type { CheckState, Deletion, Mark, ParagraphBlock, Problem, Result, ReviewFinding, SafetyCheck } from '../types/api'
+import type { CheckState, Deletion, ReviewFinding } from '../types/api'
 
-const STATUS = {
-  passed: { name: 'Passed', colour: '' },
-  failed: { name: 'Failed', colour: 'text-flag' },
-  not_run: { name: 'Not run', colour: 'text-ink-soft' },
-}
-const MOST_PROBLEMS = 5 // one mistake can damage every paragraph
-
-function safetyText({ check, status }: SafetyCheck, fixes: number, typed: number): string {
-  if (status === 'failed') return SAFETY[check].failed
-  if (status === 'not_run') return 'It runs when nothing else is wrong.'
-  if (check === 'same_document') return 'It opens, nothing is missing, and only fonts you approved have changed.'
-  if (check === 'checklist_again') {
-    return fixes ? 'The accepted fixes worked and caused no new problems.' : 'There are no new problems.'
-  }
-  if (typed) return `Only the ${plural(typed, 'change')} you typed ${typed === 1 ? 'is' : 'are'} different.`
-  return 'The text says exactly what your original says.'
-}
-
-function hint(result: Result): string {
-  if (result.result === 'blocked') {
-    return result.marks.length ? 'What failed is marked in solid red.'
-      : 'The problem is not in one place, so nothing is marked.'
-  }
-  return [
-    'Your corrected document. This view shows the text, not the exact page layout.',
-    result.undecided.length > 0 && 'Highlights and blue lines still need a decision.',
-    result.correct_in_word.length > 0 && 'A red underline is something to correct in Word.',
-  ].filter(Boolean).join(' ')
-}
-
-function Section({ title, tour, children }: { title: string; tour?: string; children: ReactNode }) {
+function Card({ title, tour, children }: { title: string; tour?: string; children: ReactNode }) {
   return (
-    <section aria-label={title} data-tour={tour}>
-      <h2 className="mb-2.5 text-xl font-semibold">{title}</h2>
+    <section aria-label={title} data-tour={tour} className="card flex flex-col gap-3 p-4.5">
+      <h2 className="text-lg/tight font-bold">{title}</h2>
       {children}
     </section>
   )
 }
 
-const LIST = 'divide-y divide-divider border-t border-divider'
+const LINK = 'font-semibold text-primary underline underline-offset-4 hover:text-primary-hover'
 
-/** The undecided findings of one colour, counted for each check. */
-function StillOpen({ findings, checks, name }: { findings: ReviewFinding[]; checks: CheckState[]; name: string }) {
-  if (!findings.length) return null
-  const counts = checks.map((check) => ({ ...check, open: findings.filter(({ skill }) => skill === check.skill).length }))
+/** The checks with open findings, each with a link to its first one. */
+function StillOpen({ runId, findings, checks }: { runId: string; findings: ReviewFinding[]; checks: CheckState[] }) {
   return (
-    <li className="flex flex-col gap-0.5 py-3">
-      <span className="font-medium">{plural(findings.length, name, name === 'blue fix' ? 'blue fixes' : 'red items')}</span>
-      <span className="text-[15px] text-ink-soft">
-        {counts.filter(({ open }) => open).map((check) => `${check.name}: ${check.open}`).join(', ')}
-      </span>
-    </li>
+    <ul className="divide-y divide-divider">
+      {checks.map(({ skill, name }) => {
+        const open = findings.filter((finding) => finding.skill === skill)
+        const fixes = open.filter(({ kind }) => kind === 'fix').length
+        const flags = open.length - fixes
+        return open.length > 0 && (
+          <li key={skill} className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-1">
+            <a href={reviewAddress(runId, skill, open[0].id)} className={`inline-flex min-h-9 items-center ${LINK}`}>{name}</a>
+            <span className="flex flex-wrap gap-1.5">
+              {fixes > 0 && <Pill look="fix">{plural(fixes, 'fix', 'fixes')}</Pill>}
+              {flags > 0 && <Pill look="flag">{flags} {flags === 1 ? 'needs' : 'need'} you</Pill>}
+            </span>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 
-function Version({ name, children }: { name: string; children: ReactNode }) {
-  return (
-    <div className="flex gap-3.5">
-      <dt className="w-20 flex-none text-base/7">{name}</dt>
-      <dd className="min-w-0 font-document text-lg/7 wrap-anywhere whitespace-pre-wrap">{children}</dd>
-    </div>
-  )
-}
-
-type WrongProps = { problems: Problem[]; marks: Mark[]; canUndo: (id: number) => boolean; saving: boolean; onUndo: (id: number) => void }
-
-function WhatWentWrong({ problems, marks, canUndo, saving, onUndo }: WrongProps) {
-  const more = problems.length - MOST_PROBLEMS
-  return problems.slice(0, MOST_PROBLEMS).map((problem, position) => {
-    const { finding_id: id, message, original_text: original, new_text: now } = problem
-    const last = problems.slice(0, MOST_PROBLEMS).findLastIndex((other) => other.finding_id === id) === position
-    return (
-      <div key={position} className="flex flex-col gap-3.5">
-        <p>{message}</p>
-        {original !== null && now !== null && (
-          <dl className="flex flex-col gap-1.5">
-            <Version name="Original">{original}</Version>
-            <Version name="New copy">
-              <MarkedText
-                text={now} fonts={[]}
-                marks={marks.filter((mark) => mark.finding_id === id && mark.paragraph_index === problem.paragraph_index)
-                  .map(({ start, end }) => ({ start, end, look: 'failed' }))}
-              />
-            </Version>
-          </dl>
-        )}
-        {id !== null && last && canUndo(id) && ( // one button, also when one fix caused several problems
-          <Button type="button" variant="danger" disabled={saving} onClick={() => onUndo(id)}>
-            Undo this fix and check again
-          </Button>
-        )}
-        {position === MOST_PROBLEMS - 1 && more > 0 && <p>There {more === 1 ? 'is 1 more problem' : `are ${more} more problems`}.</p>}
-      </div>
-    )
-  })
-}
-
+/** The preview of the new copy, its safety checks and the download. */
 export function DownloadPage({ runId }: { runId: string }) {
   const { opened, problem } = useResult(runId)
   const [deleted, setDeleted] = useState<Deletion['state']>()
   const { endTour } = useContext(Home)
   if (deleted) return <Deleted state={deleted} />
   if (opened) return <OpenResult first={opened} onDeleted={(state) => { setDeleted(state); endTour() }} />
-  return <Opening page="Download" waiting="Making the new copy and checking it…" problem={problem} />
+  return <Opening page="Preview" waiting="Making the new copy and checking it…" problem={problem} />
 }
 
 function OpenResult({ first, onDeleted }: { first: Opened; onDeleted: (state: Deletion['state']) => void }) {
@@ -133,23 +73,24 @@ function OpenResult({ first, onDeleted }: { first: Opened; onDeleted: (state: De
   const title = useRef<HTMLHeadingElement>(null)
   useEffect(() => focusTitle(title.current), [])
 
+  const { run_id: runId } = review
   const byId = new Map(review.findings.map((finding) => [finding.id, finding]))
   const listed = (ids: number[]) => ids.flatMap((id) => byId.get(id) ?? [])
   const names = Object.fromEntries(review.checks.map((check) => [check.skill, check.name]))
   const { fixes, typed } = changesIn(review)
   const undecided = listed(result.undecided)
   const forWord = listed(result.correct_in_word)
-  const blocked = result.result === 'blocked'
-  const { name, band } = RESULTS[result.result]
-  const canUndo = (id: number) => byId.get(id)?.actions.includes('undo') ?? false
-  const needsName = !reviewer && result.problems.some(({ finding_id: id }) => id !== null && canUndo(id))
+  const isBlocked = result.result === 'blocked'
+  const { name, title: resultTitle, look, edge } = RESULTS[result.result]
+  const causes = listed(result.problems.flatMap(({ finding_id: id }) => id ?? []))
+  const needsName = !reviewer && causes.some(({ actions }) => actions.includes('undo'))
 
   async function undo(id: number) {
     setSaving(true)
     setProblem('')
     try {
-      const changed = await decide(review.run_id, { action: 'undo', finding_ids: [id], reviewer })
-      setShown({ review: changed, result: await getResult(review.run_id) })
+      const changed = await decide(runId, { action: 'undo', finding_ids: [id], reviewer })
+      setShown({ review: changed, result: await getResult(runId) })
       title.current?.focus()
     } catch (error) {
       setProblem((error as ApiError).message)
@@ -158,132 +99,99 @@ function OpenResult({ first, onDeleted }: { first: Opened; onDeleted: (state: De
     }
   }
 
-  /** The text of one paragraph with its marked places. A wrong font has a line, as on the Review page. */
-  function text(block: ParagraphBlock) {
-    const here = result.marks.filter((mark) => mark.paragraph_index === block.index)
-    const isLine = (id: number | null) => !blocked && id !== null && isFontFix(byId.get(id)!)
-    const look = (id: number | null): MarkLook => {
-      const finding = id === null ? undefined : byId.get(id)
-      if (blocked || !finding) return 'failed'
-      return finding.decision ? 'word' : finding.kind
-    }
-    return (
-      <>
-        {here.some((mark) => isLine(mark.finding_id)) && (
-          <span data-font-line aria-hidden="true" className="absolute inset-y-0 -left-3.5 w-1 rounded-full bg-primary" />
-        )}
-        <MarkedText
-          text={block.text} fonts={block.fonts}
-          marks={here.filter((mark) => !isLine(mark.finding_id))
-            .map(({ start, end, finding_id }) => ({ start, end, look: look(finding_id) }))}
-        />
-      </>
-    )
-  }
-
-  const link = 'inline-flex min-h-11 items-center font-medium underline'
   return (
     <div className="flex min-h-screen flex-col">
       <title>{`${name}: ${review.document} - AI Document QA`}</title>
-      <header className={`flex flex-col gap-4 px-[clamp(20px,2.5vw,32px)] pt-4.5 pb-7 text-white ${band}`}>
-        <div className="flex flex-wrap justify-between gap-x-8">
-          <div className="flex flex-wrap gap-x-5">
-            <HomeButton />
-            <a href={reviewAddress(review.run_id)} className={link}>Back to review</a>
-          </div>
-          <HelpLink />
-        </div>
-        <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-5">
-          <div className="flex min-w-0 flex-[1_1_440px] flex-col gap-2">
-            <div data-tour="result" className="flex w-fit flex-col gap-2">
-              <h1 ref={title} tabIndex={-1} aria-describedby="summary" className="text-[44px]/[1.05] font-semibold tracking-tight outline-none">
-                {name}
-              </h1>
-              <p id="summary" className="max-w-[36em] text-lg">{summary(result, { fixes, typed })}</p>
+      <AppHeader start={<Button asChild variant="outline"><HomeLink>Upload new document</HomeLink></Button>}>
+        <Button asChild variant="bar"><a href={reviewAddress(runId)}><span aria-hidden="true">←</span>Back to review</a></Button>
+      </AppHeader>
+      <Banner title="Preview and download" titleRef={title} about="result-title summary" file={review.document} />
+      <main className="mx-auto flex w-full max-w-[1380px] flex-1 flex-col gap-4 px-[clamp(12px,2.5vw,30px)] py-5">
+        <section
+          aria-label="Result"
+          className={`card flex flex-wrap items-center justify-between gap-x-8 gap-y-3.5 border-l-[6px] px-5 py-4 ${edge}`}
+        >
+          <div data-tour="result" className="flex min-w-0 flex-[1_1_420px] flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h2 id="result-title" className="text-2xl/tight font-bold tracking-tight">{resultTitle}</h2>
+              <Pill look={look}>{name}</Pill>
             </div>
-            <p className="text-[15px] wrap-anywhere">{review.document}</p>
+            <p id="summary">{summary(result, { fixes, typed })}</p>
           </div>
-          <div data-tour="download" className="flex flex-wrap items-center gap-x-6 gap-y-2.5">
-            <a href={reportAddress(review.run_id)} className={link}>Change report</a>
-            {!blocked && (
-              <Button asChild variant="light" size="lg">
+          <div data-tour="download" className="flex flex-wrap items-center gap-2.5">
+            {isBlocked ? (
+              <Button asChild size="lg">
+                <a href={causes.length ? reviewAddress(runId, causes[0].skill, causes[0].id) : reviewAddress(runId)}>
+                  {causes.length ? 'Review flagged change' : 'Open the review'}
+                </a>
+              </Button>
+            ) : (
+              <Button asChild size="lg">
                 {/* The browser follows the link by itself, so only a question of our own notices the end of the 12 hours. */}
-                <a href={correctedUrl(review.run_id)} download onClick={() => { void checkAccess() }}>
-                  {result.result === 'draft' ? 'Download draft' : 'Download Word file'}
+                <a href={correctedUrl(runId)} download onClick={() => { void checkAccess() }}>
+                  {result.result === 'draft' ? 'Download draft' : 'Download Word file'} <span aria-hidden="true">↓</span>
                 </a>
               </Button>
             )}
+            <Button asChild variant="outline" size="lg"><a href={reportAddress(runId)}>View report</a></Button>
           </div>
+        </section>
+        <SampleNote review={review} />
+        <div className="grid items-start gap-5 min-[1030px]:grid-cols-[minmax(0,1fr)_380px]">
+          {/* On a phone the reason comes before the text, because nothing else can be done here. */}
+          <div className={`min-w-0 ${isBlocked ? 'max-[1029px]:order-last' : ''}`}><Preview review={review} result={result} /></div>
+          <aside aria-label="About this copy" className="flex min-w-0 flex-col gap-4">
+            {isBlocked && (
+              <Card title="What went wrong">
+                <BlockedCopy
+                  runId={runId} problems={result.problems} marks={result.marks} findingOf={(id) => byId.get(id)}
+                  fontOf={(finding) => fontOfWords(review.blocks, finding)}
+                  canUndo={reviewer !== ''} saving={saving} onUndo={undo}
+                />
+                {needsName && (
+                  <NameForm onName={(given) => { rememberReviewer(given); setReviewer(given.trim()) }} />
+                )}
+                {problem && <Message>{problem}</Message>}
+                <p role="status" className="empty:hidden">{saving && 'Undoing the fix and checking the new copy…'}</p>
+              </Card>
+            )}
+            <Card title="Safety checks" tour="safety">
+              <SafetyChecks checks={result.safety_checks} fixes={fixes} typed={typed} />
+            </Card>
+            {!isBlocked && undecided.length > 0 && (
+              <Card title="Still open">
+                <StillOpen runId={runId} checks={review.checks} findings={undecided} />
+              </Card>
+            )}
+            {!isBlocked && forWord.length > 0 && (
+              <Card title="Correct in Word">
+                <ul className="divide-y divide-divider">
+                  {forWord.map((finding) => (
+                    <li key={finding.id} className="flex flex-col gap-0.5 py-2.5 wrap-anywhere first:pt-0 last:pb-0">
+                      <span className="font-semibold">{names[finding.skill]}</span>
+                      <span className="text-[15px] text-ink-soft">{finding.issue}</span>
+                      <span className="font-document text-lg/7" style={fontOfWords(review.blocks, finding)}>“{finding.quote}”</span>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            )}
+            {result.not_checked.length > 0 && (
+              // Open from the start when a check did not run, because that is then the news.
+              <details className="card px-4.5 py-1" open={Object.keys(result.checks_not_run).length > 0}>
+                <summary className="min-h-11 cursor-pointer py-2.5 font-bold text-primary">What was not checked</summary>
+                <ul className="flex list-disc flex-col gap-1 pb-3 pl-5 text-[15px] text-ink-soft">
+                  {result.not_checked.map((sentence) => <li key={sentence}>{sentence}</li>)}
+                </ul>
+              </details>
+            )}
+          </aside>
         </div>
-      </header>
-
-      <div className="flex-1 min-[1030px]:grid min-[1030px]:grid-cols-[minmax(0,1fr)_420px]">
-        <main className="flex flex-col items-center bg-desk px-[clamp(14px,3vw,48px)] pt-7 pb-10">
-          <div className="flex w-full max-w-4xl flex-col gap-3.5">
-            <SampleNote review={review} />
-            <p className="text-[15px] text-draft">{hint(result)}</p>
-            <Paper blocks={result.blocks}>{text}</Paper>
-          </div>
-        </main>
-        <aside aria-label="About this copy" className="flex flex-col gap-8 px-[clamp(20px,2.5vw,32px)] pt-7 pb-9">
-          {blocked && (
-            <section aria-label="What went wrong" className="flex flex-col gap-3.5 rounded-lg bg-flag-pale p-5">
-              <h2 className="text-[22px] font-semibold">What went wrong</h2>
-              <WhatWentWrong
-                problems={result.problems} marks={result.marks} saving={saving} onUndo={undo}
-                canUndo={(id) => Boolean(reviewer) && canUndo(id)}
-              />
-              {needsName && (
-                <NameForm onName={(given) => { rememberReviewer(given); setReviewer(given.trim()) }} />
-              )}
-              {problem && <Message>{problem}</Message>}
-              <p role="status">{saving && 'Undoing the fix and checking the new copy…'}</p>
-            </section>
-          )}
-          <Section title="Safety checks on the new copy" tour="safety">
-            <ul className={LIST}>
-              {result.safety_checks.map((check) => (
-                <li key={check.check} className="flex items-baseline justify-between gap-4 py-3">
-                  <div className="flex min-w-0 flex-col gap-0.5">
-                    <span className="font-medium">{SAFETY[check.check].name}</span>
-                    <span className="text-[15px] text-ink-soft">{safetyText(check, fixes, typed)}</span>
-                  </div>
-                  <span className={`flex-none font-semibold ${STATUS[check.status].colour}`}>{STATUS[check.status].name}</span>
-                </li>
-              ))}
-            </ul>
-          </Section>
-          {!blocked && undecided.length > 0 && (
-            <Section title="Still to decide">
-              <ul className={LIST}>
-                <StillOpen name="blue fix" checks={review.checks} findings={undecided.filter(({ kind }) => kind === 'fix')} />
-                <StillOpen name="red item" checks={review.checks} findings={undecided.filter(({ kind }) => kind === 'flag')} />
-              </ul>
-            </Section>
-          )}
-          {!blocked && forWord.length > 0 && (
-            <Section title="Correct these in Word">
-              <ul className={LIST}>
-                {forWord.map(({ id, skill, issue, quote }) => (
-                  <li key={id} className="flex flex-col gap-0.5 py-3 wrap-anywhere">
-                    <span className="font-medium">{names[skill]}</span>
-                    <span className="text-[15px] text-ink-soft">{issue}</span>
-                    <span className="font-document text-lg/7">“{quote}”</span>
-                  </li>
-                ))}
-              </ul>
-            </Section>
-          )}
-          {result.not_checked.length > 0 && (
-            <Section title="Not checked">
-              <ul className="flex list-disc flex-col gap-1 pl-5 text-[15px] text-ink-soft">
-                {result.not_checked.map((sentence) => <li key={sentence}>{sentence}</li>)}
-              </ul>
-            </Section>
-          )}
-        </aside>
-      </div>
-      <DeleteNow runId={review.run_id} onDeleted={onDeleted} />
+      </main>
+      <DocumentBar
+        runId={runId} onDeleted={onDeleted}
+        words="We delete this document about 24 hours after upload. Until then you can go back, undo any fix and download a new copy."
+      />
     </div>
   )
 }

@@ -23,6 +23,7 @@ from docqa.review.models import (
     FontFix,
     HistoryEntry,
     Mark,
+    Original,
     ParagraphBlock,
     PlaceholderBlock,
     Problem,
@@ -211,7 +212,7 @@ class OpenReview:
         raise DecisionRefused(message, [finding.id for finding in refused])
 
     def refuse_conflict(self, finding_ids: list[int]) -> None:
-        raise DecisionRefused("Another accepted change covers the same text. Undo that one first.", finding_ids)
+        raise DecisionRefused("Another approved change covers the same text. Undo that one first.", finding_ids)
 
     def check_together(self, new: dict[int, list[TextEdit]], new_fonts: Sequence[FontFix] = ()) -> None:
         """The new changes must also be safe together with every accepted one."""
@@ -295,6 +296,11 @@ class ReviewService:
 
     def review(self, run_id: str) -> Review:
         return self.open(run_id).review()
+
+    def original(self, run_id: str) -> Original:
+        """The document before any change. Nothing is built for it."""
+        state = self.open(run_id)
+        return Original(blocks=with_fonts(state.blocks, state.paragraphs, state.looks))
 
     def report(self, run_id: str) -> dict:
         return report_of(self.record(run_id))

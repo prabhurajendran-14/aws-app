@@ -20,7 +20,7 @@ export function apiAnswers(answers: Answers) {
   return fetch
 }
 
-/** A blue fix on the first paragraph. A test gives only the parts that it is about. */
+/** A fix on the first paragraph. A test gives only the parts that it is about. */
 export function madeUpFinding(parts: Partial<ReviewFinding> = {}): ReviewFinding {
   return {
     id: 1, skill: 'spacing', severity: 'low', quote: 'Paid. Next', issue: 'One space after a sentence.',

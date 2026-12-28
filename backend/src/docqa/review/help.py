@@ -135,7 +135,7 @@ KNOWN_LIMITS = [
     KnownLimit(
         title="Some text must be corrected in Word",
         text="The app cannot change automatic cross-references, text boxes, content controls or moved "
-             "text, or the font of a paragraph with tracked changes. These stay red, with the reason.",
+             "text, or the font of a paragraph with tracked changes. These stay amber, with the reason.",
     ),
     KnownLimit(
         title="Only part of the text can be typed over",
@@ -179,8 +179,8 @@ KNOWN_LIMITS = [
     KnownLimit(
         title="Documents are kept for a day",
         text="After 24 hours nobody can open a document here, and it is deleted with its name, the quotes and "
-             "your typed text. Delete now on the Download page does this at once. Text for the AI checks goes to "
-             "the AI provider, which may keep it for a limited time.",
+             "your typed text. Delete document on the Review or the Preview page does this at once. Text for "
+             "the AI checks goes to the AI provider, which may keep it for a limited time.",
     ),
     KnownLimit(
         title="A check can be lost",

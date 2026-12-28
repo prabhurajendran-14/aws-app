@@ -24,7 +24,7 @@ This is simpler than the first draft: the separate queue and Cognito are gone. S
 6. It saves the findings and marks the run `needs_review` or `final`. The document stays in S3.
 7. The page asks "is it ready?" every two seconds, then shows the document with its findings highlighted. The user accepts or rejects fixes, types a replacement, marks the other findings, and can undo any of it. The API reads the original from S3 each time.
 8. For a download, the API builds the corrected copy from the original and the accepted changes, and checks it. If a safety check fails, there is no file and the page says why. Otherwise the API saves the copy in the same bucket. The browser fetches it with a link that works for five minutes. It can't come back through the API, because Lambda's 6 MB limit covers replies too.
-9. "Delete now" removes the document, the corrected copy, the quotes, the typed text and the file name at once. Otherwise they are removed automatically, as described below.
+9. "Delete document" removes the document, the corrected copy, the quotes, the typed text and the file name at once. Otherwise they are removed automatically, as described below.
 
 **Why two Lambda functions?** API Gateway stops waiting after 30 seconds, and one slow AI call is allowed 60. Short documents would work and longer ones would fail.
 
@@ -35,7 +35,7 @@ Results are in **DynamoDB**: one table for runs, findings and review decisions. 
 The Word document is in a **private, encrypted S3 bucket**, separate from the React page and the Terraform state. It is kept for about 24 hours, so the user can undo fixes and download a corrected copy.
 
 - **The original is never changed.** The app saves each decision and builds the corrected copy from the original every time, so an undo only leaves a change out.
-- **"Delete now"** deletes the document, any corrected copy, the quotes, the typed text and the file name straight away.
+- **"Delete document"** deletes the document, any corrected copy, the quotes, the typed text and the file name straight away.
 - **Automatic deletion:** a one-day S3 rule deletes the files. In DynamoDB, the quotes, typed text and file name get a 24-hour expiry. DynamoDB expires whole records, so they must be stored apart from the status, counts and decisions.
 - **AWS deletes late.** S3 counts the day from the next midnight UTC, so a file can last up to about 48 hours. A corrected copy's day starts when it is built, so it can last up to about three days after the upload. DynamoDB can take a few days. The app must therefore refuse to show or download anything older than 24 hours, even if it still exists.
 - **Versioning stays off** for this bucket. With it on, a deleted document would survive as an old version.

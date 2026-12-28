@@ -30,7 +30,7 @@ const seconds = (count: number) => act(() => vi.advanceTimersByTimeAsync(count *
 const NO_ANSWER = 'The server did not answer. Check that it is running, then try again.'
 const TRYING = 'Trying to reach the server again…'
 const NOTE = 'This can take a few minutes. You can close this page. Keep its link, and open it later to come back.'
-const opened = () => screen.findByRole('heading', { name: 'letter.docx' })
+const opened = () => screen.findByRole('heading', { name: 'Review your document' })
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
@@ -166,12 +166,11 @@ test('an unknown document has nothing to press', async () => {
 
 test.each([
   ['the waiting', checking, 'Copy link'], ['a check that stopped', failed, 'Check again'],
-])('%s is in the same white card on the pale background', async (_name, status, button) => {
+])('%s is in the same white card', async (_name, status, button) => {
   open(status)
   const card = (await screen.findByRole('button', { name: button })).closest('[data-card]')!
-  expect(card.className).toMatch(/\bbg-white\b/)
+  expect(card.className).toMatch(/\bcard\b/)
   expect(card.parentElement).toBe(screen.getByRole('main'))
-  expect(card.parentElement!.className).toMatch(/\bbg-desk\b/)
 })
 
 test('someone who comes back with the link finds the document', async () => {

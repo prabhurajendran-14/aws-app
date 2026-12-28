@@ -1,16 +1,17 @@
 import { fontStyle } from '../lib/fonts'
 import type { FontPiece } from '../types/api'
 
-/** fix and flag: still to decide. word: to correct in Word. failed: a safety check refused it. */
-export type MarkLook = 'fix' | 'flag' | 'word' | 'failed'
+/** changed: approved. fix and flag: still to decide. word: to correct in Word. failed: a safety check refused it. */
+export type MarkLook = 'changed' | 'fix' | 'flag' | 'word' | 'failed'
 export type TextMark = { start: number; end: number; look: MarkLook }
 
 const LINE = 'underline decoration-flag decoration-[3px] underline-offset-4'
 const LOOKS: Record<MarkLook, string> = {
+  changed: 'bg-transparent text-inherit underline decoration-done decoration-1 underline-offset-4',
   fix: 'bg-fix text-inherit',
   flag: `bg-flag-pale text-inherit ${LINE}`,
   word: `bg-transparent text-inherit ${LINE}`,
-  failed: 'bg-flag text-white',
+  failed: 'bg-stop text-white',
 }
 
 const length = (mark: TextMark) => mark.end - mark.start

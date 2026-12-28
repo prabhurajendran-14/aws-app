@@ -1,6 +1,6 @@
 """The one way to delete a document, and the work that deletes what is due.
 
-"Delete now", the 24 hours and a refused document all end in delete_document. It first marks the run, and from
+"Delete document", the 24 hours and a refused document all end in delete_document. It first marks the run, and from
 then on nobody can open the document. Then it deletes the text, the working copy and the file. If one of these
 fails, or the server stops in between, the run stays on a list in the database, and the app tries again every
 ten minutes and at each start. So the database and the files cannot disagree for good.

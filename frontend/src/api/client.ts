@@ -1,6 +1,6 @@
 /** Every call to the API. No other file uses fetch or knows an API address. */
 import type {
-  DecisionRequest, Deletion, DocumentType, FontChoice, Help, Report, Result, Review, RunStatus,
+  DecisionRequest, Deletion, DocumentType, FontChoice, Help, Original, Report, Result, Review, RunStatus,
 } from '../types/api'
 
 const NO_ANSWER = 'The server did not answer. Check that it is running, then try again.'
@@ -173,6 +173,11 @@ export async function previewReplacement(runId: string, findingId: number, text:
 /** Makes the corrected copy and checks it. */
 export function getResult(runId: string): Promise<Result> {
   return request(`${run(runId)}/result`, LIMIT)
+}
+
+/** The document as it was uploaded, for the preview. */
+export function getOriginal(runId: string): Promise<Original> {
+  return request(`${run(runId)}/original`, LIMIT)
 }
 
 /** Deletes the document and everything taken from it. This cannot be undone. */

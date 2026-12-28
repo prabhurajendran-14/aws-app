@@ -1,60 +1,59 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { checkAccess, checkDocument, isCodeNeeded, type ApiError } from '../api/client'
-import { AccessCodeField } from '../components/AccessForm'
-import { ExamplePage } from '../components/ExamplePage'
-import { HelpLink } from '../components/HelpLink'
-import { HomeButton } from '../components/HomeLink'
+import { AccessCode } from '../components/AccessForm'
+import { AppHeader } from '../components/AppHeader'
 import { Message } from '../components/Message'
+import { Scope } from '../components/Scope'
 import { TourButton } from '../components/TourButton'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
 import { Label } from '../components/ui/label'
+import { Select } from '../components/ui/select'
 import { reviewAddress } from '../lib/address'
+import { FONTS } from '../lib/choices'
 import { rememberReviewer, reviewerName } from '../lib/reviewer'
 import { SAMPLE_CHOSEN, type Chosen } from '../lib/tour'
 import { useAccessCode } from '../lib/useAccessCode'
 import type { DocumentType, FontChoice } from '../types/api'
 
-const TYPES: { value: DocumentType; name: string; rule: string }[] = [
-  { value: 'us', name: 'US', rule: 'Two spaces after a sentence' },
-  { value: 'european', name: 'European, financial or marketing', rule: 'One space after a sentence' },
-]
-// The example is shown at twice the size it has in Word.
-const FONTS: { value: FontChoice; name: string; face: string; size: string }[] = [
-  { value: 'arial_10', name: 'Arial 10', face: 'font-arial', size: 'text-[20px]' },
-  { value: 'times_new_roman_12', name: 'Times 12', face: 'font-document', size: 'text-[24px]' },
-  { value: 'calibri_11', name: 'Calibri 11', face: 'font-calibri', size: 'text-[22px]' },
+const TYPES: Record<DocumentType, string> = {
+  us: 'US · two spaces after a sentence',
+  european: 'European, financial or marketing · one space',
+}
+const STEPS = [
+  { name: 'Check', text: 'Check font, spacing, defined terms and cross-references.' },
+  { name: 'Review', text: 'See each finding in context and approve the changes you want.' },
+  { name: 'Export', text: 'Download the corrected Word file and view the report.' },
 ]
 
-function Choices({ legend, children }: { legend: string; children: ReactNode }) {
-  return (
-    <fieldset className="max-w-[520px] min-w-0">
-      <legend className="mb-2 text-[15px] font-semibold">{legend}</legend>
-      <div className="flex flex-wrap gap-2.5">{children}</div>
-    </fieldset>
-  )
+/** What the check needs, in the order of the page. name: of the field, for going there. */
+const NEEDED = {
+  reviewer: { what: 'your name', say: 'Enter your name.' },
+  document_type: { what: 'a document type', say: 'Choose a document type.' },
+  font: { what: 'a font', say: 'Choose a font.' },
+  file: { what: 'a Word document', say: 'Choose a Word document.' },
+}
+type Needed = keyof typeof NEEDED
+
+type FieldProps = {
+  name: Needed
+  label: string
+  asked: Needed | undefined // the field that was still empty when the button was pressed
+  hint?: ReactNode
+  children: (about: { id: string; name: string; 'aria-invalid': boolean; 'aria-describedby': string }) => ReactNode
 }
 
-type ChoiceProps = {
-  name: string
-  value: string
-  chosen: string | undefined
-  onChoose: () => void
-  width: string
-  children: ReactNode
-}
-
-function Choice({ name, value, chosen, onChoose, width, children }: ChoiceProps) {
+function Field({ name, label, asked, hint, children }: FieldProps) {
+  const isAsked = asked === name
   return (
-    <label
-      className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-md border border-edge-light bg-white px-3.5 py-2.5 has-checked:border-primary has-checked:bg-panel ${width}`}
-    >
-      <input
-        type="radio" name={name} value={value} checked={value === chosen} onChange={onChoose} required
-        className="size-5 flex-none accent-primary"
-      />
-      {children}
-    </label>
+    <div className="flex min-w-0 flex-col gap-1">
+      <Label htmlFor={name}>{label}</Label>
+      {children({ id: name, name, 'aria-invalid': isAsked, 'aria-describedby': `${name}-hint` })}
+      <div id={`${name}-hint`} className="text-sm text-ink-soft">
+        {isAsked && <p role="alert" className="font-semibold text-stop">{NEEDED[name].say}</p>}
+        {hint && <p>{hint}</p>}
+      </div>
+    </div>
   )
 }
 
@@ -74,135 +73,166 @@ export function UploadPage({ chosen, onChoose, touring, finished, cameHome, code
   const arrived = finished || cameHome
   useEffect(() => { if (arrived) title.current?.focus() }, [arrived])
   useEffect(() => { void checkAccess() }, [])
-  const code = useAccessCode(onEntered)
+  const [entered, setEntered] = useState(false) // just now, on this page
+  const code = useAccessCode(() => {
+    setEntered(true)
+    onEntered()
+  })
   const codeFirst = async () => codeNeeded === undefined || code.send()
-  const [uploading, setUploading] = useState(false)
+
+  // All of this stays while the code is entered, because the page around it stays.
+  const [name, setName] = useState(reviewerName)
+  const [file, setFile] = useState<File>()
+  const [asked, setAsked] = useState<Needed>()
+  const [busy, setBusy] = useState<'code' | 'uploading'>()
   const [problem, setProblem] = useState('')
   // The tour shows the choices of its sample. What the user tries then is gone when it ends.
   const [tried, setTried] = useState<Chosen>()
   if (!touring && tried) setTried(undefined)
   const shown = touring ? { ...SAMPLE_CHOSEN, ...tried } : chosen
   const choose = (choice: Chosen) => (touring ? setTried({ ...tried, ...choice }) : onChoose({ ...chosen, ...choice }))
-  const font = FONTS.find(({ value }) => value === shown.font)
 
-  // The browser itself refuses to send the form while the name or a choice is missing, and says which one.
+  const there = { reviewer: name.trim(), document_type: shown.documentType, font: shown.font, file }
+  const missing = (Object.keys(NEEDED) as Needed[]).filter((one) => !there[one])
+  if (asked && !missing.includes(asked)) setAsked(undefined)
+  const isReady = codeNeeded === undefined && !missing.length
+
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (busy) return
     const form = event.currentTarget
-    const answers = new FormData(form)
-    const file = (form.elements.namedItem('file') as HTMLInputElement).files?.[0]
-    rememberReviewer(answers.get('reviewer') as string)
-    if (!file) {
-      setProblem('Choose a Word document to upload.')
+    setProblem('')
+    setBusy('code')
+    const isIn = await codeFirst()
+    setBusy(undefined)
+    if (!isIn) return
+    if (missing.length || !file || !shown.documentType || !shown.font) {
+      setAsked(missing[0])
+      ;(form.elements.namedItem(missing[0]) as HTMLElement).focus()
       return
     }
-    setProblem('')
-    setUploading(true)
+    rememberReviewer(name)
+    setBusy('uploading')
     try {
-      if (!await codeFirst()) {
-        setUploading(false)
-        return
-      }
-      const runId = await checkDocument(
-        file, answers.get('document_type') as DocumentType, answers.get('font') as FontChoice)
+      const runId = await checkDocument(file, shown.documentType, shown.font)
       onChoose({}) // the next document starts without a choice
       if (form.isConnected) window.location.hash = reviewAddress(runId) // unless the person has left this page
     } catch (error) {
       if (!isCodeNeeded(error)) setProblem((error as ApiError).message) // the field for the code says it
-      setUploading(false)
+      setBusy(undefined)
     }
   }
 
-  return (
-    <div className="min-h-screen min-[1104px]:grid min-[1104px]:grid-cols-[664px_minmax(0,1fr)]">
-      <title>Check a Word document - AI Document QA</title>
-      <main className="flex min-w-0 flex-col gap-7 px-[clamp(20px,5vw,72px)] pt-10 pb-12">
-        <div className="flex flex-wrap items-center justify-between gap-x-6">
-          {touring ? <HomeButton /> : <p className="font-semibold">AI Document QA</p>}
-          <HelpLink className="text-primary hover:text-primary-hover" />
-        </div>
-        <div data-tour="purpose" className="flex flex-col gap-2.5">
-          <h1 ref={title} tabIndex={-1} aria-describedby={finished ? 'tour-finished' : undefined} className="text-[40px]/[1.1] font-semibold outline-none tracking-tight text-balance">Check a Word document</h1>
-          <p className="max-w-[34em] text-[17px]/normal text-ink-soft">
-            Choose how it should look, then review each suggestion. Your original file is never changed.
-          </p>
-        </div>
+  const still = [...(codeNeeded === undefined ? [] : ['the access code']), ...missing.map((one) => NEEDED[one].what)]
+  const state = busy === 'uploading' ? 'Uploading your document… Keep this page open.'
+    : isReady ? 'Ready to check.' : `Still needed: ${still.join(', ')}.`
 
+  return (
+    <div className="min-h-screen">
+      <title>Check a Word document - AI Document QA</title>
+      <AppHeader home={touring}><Scope /></AppHeader>
+      <main className="mx-auto flex max-w-[1320px] flex-col gap-5 p-[clamp(12px,2.5vw,26px)]">
+        {codeNeeded !== undefined && (
+          <AccessCode
+            code={code} problem={code.problem || codeNeeded}
+            hint="Enter the code you were given to check your own document or to take the tour."
+          />
+        )}
+        <p role="status" className="sr-only">{entered && codeNeeded === undefined && 'The access code is right.'}</p>
         {finished && (
-          <p id="tour-finished" className="max-w-[520px] rounded-md bg-panel px-4 py-3 font-medium">
+          <p id="tour-finished" className="card bg-panel px-4 py-3 font-semibold">
             Tour finished. Now try your own document.
           </p>
         )}
-        <TourButton onStart={onTour} first={codeFirst} />
-
-        <form onSubmit={send} className="flex flex-col gap-7">
-          {codeNeeded !== undefined && <AccessCodeField field={code.field} problem={code.problem || codeNeeded} />}
-
-          <div className="flex max-w-[520px] flex-col gap-2">
-            <Label htmlFor="reviewer">Your name</Label>
-            <Input
-              id="reviewer" name="reviewer" defaultValue={reviewerName()} aria-describedby="reviewer-hint"
-              onBlur={({ target }) => { if (target.value.trim()) rememberReviewer(target.value) }}
-              autoComplete="off" required maxLength={100} pattern=".*\S.*" title="Enter your name."
-            />
-            <p id="reviewer-hint" className="text-sm text-ink-soft">Saved with every change you approve.</p>
-          </div>
-
-          <div data-tour="choices" className="flex max-w-[520px] flex-col gap-7">
-            <Choices legend="Document type">
-              {TYPES.map(({ value, name, rule }) => (
-                <Choice
-                  key={value} name="document_type" value={value} width="flex-[1_1_220px]"
-                  chosen={shown.documentType} onChoose={() => choose({ documentType: value })}
-                >
-                  <span className="flex flex-col gap-0.5">
-                    <span className="font-medium">{name}</span>
-                    <span className="text-sm text-ink-soft">{rule}</span>
-                  </span>
-                </Choice>
-              ))}
-            </Choices>
-
-            <Choices legend="Body font">
-              {FONTS.map((choice) => (
-                <Choice
-                  key={choice.value} name="font" value={choice.value} width="flex-[1_1_150px]"
-                  chosen={shown.font} onChoose={() => choose({ font: choice.value })}
-                >
-                  <span className={choice.face}>{choice.name}</span>
-                </Choice>
-              ))}
-            </Choices>
-          </div>
-
-          <div data-tour="file" className="flex max-w-[520px] flex-col gap-2">
-            <Label htmlFor="file">Word document</Label>
-            {/* The box is the input itself, so a file dropped anywhere in it is taken by the browser. */}
-            <div className="relative">
-              <input
-                id="file" name="file" type="file" accept=".docx" aria-describedby="file-hint"
-                className="w-full cursor-pointer rounded-md border-[1.5px] border-dashed border-edge px-4 pt-4.5 pb-13 text-base file:mr-3 file:cursor-pointer file:rounded file:border file:border-solid file:border-edge file:bg-panel-light file:px-3 file:py-1"
-              />
-              <p id="file-hint" className="pointer-events-none absolute bottom-4 left-4 text-sm text-ink-soft">
-                Drop a .docx file here, up to 10 MB.
+        <div className="night grid items-center gap-[clamp(20px,4vw,52px)] rounded-2xl p-[clamp(18px,3.2vw,44px)] min-[900px]:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+          <div>
+            <div data-tour="purpose">
+              <h1
+                ref={title} tabIndex={-1} aria-describedby={finished ? 'tour-finished' : undefined}
+                className="max-w-[12ch] text-[clamp(34px,4.6vw,58px)]/[1.05] font-bold tracking-[-0.04em] text-balance outline-none"
+              >
+                Check a Word document
+              </h1>
+              <p className="mt-4 max-w-[40ch] text-[17px]/normal text-night-soft">
+                Catch formatting and consistency issues before you send a document. You decide which changes make it
+                into the Word file.
               </p>
             </div>
+            <ol aria-label="How it works" className="mt-6 max-w-[460px] divide-y divide-white/20 border-y border-white/25">
+              {STEPS.map(({ name: step, text }) => (
+                <li key={step} className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-2.5 py-2.5 text-[15px]">
+                  <strong className="font-bold text-night-mint">{step}</strong>
+                  <span className="text-night-soft">{text}</span>
+                </li>
+              ))}
+            </ol>
+            <div className="mt-4"><TourButton onStart={onTour} first={codeFirst} onDark /></div>
           </div>
 
-          {problem && <Message>{problem}</Message>}
-
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-            <Button type="submit" size="lg" disabled={uploading}>Check document</Button>
-            <p role="status">{uploading && 'Uploading your document… Keep this page open.'}</p>
-          </div>
-        </form>
-
-        <p className="max-w-[37em] text-sm/[1.55] text-ink-soft">
-          We delete your document and any text taken from it after about 24 hours, or as soon as you choose Delete now.
-          Text is also sent to Anthropic for the AI checks and is covered by its own retention period.
-        </p>
+          <section aria-labelledby="upload-title" className="card p-[clamp(16px,2.4vw,28px)] shadow-xl">
+            <h2 id="upload-title" className="text-2xl/tight font-bold tracking-tight">Upload your document</h2>
+            <p className="mt-0.5 text-[15px] text-ink-soft">Your original file stays unchanged.</p>
+            <form onSubmit={send} noValidate className="mt-4 flex flex-col gap-3.5">
+              <Field name="reviewer" label="Your name" asked={asked} hint="Saved with every change you approve.">
+                {(about) => (
+                  <Input
+                    {...about} value={name} onChange={({ target }) => setName(target.value)}
+                    onBlur={() => { if (name.trim()) rememberReviewer(name) }}
+                    placeholder="Enter your name" autoComplete="off" required maxLength={100}
+                  />
+                )}
+              </Field>
+              <div data-tour="choices" className="grid gap-3.5 min-[480px]:grid-cols-2">
+                <Field name="document_type" label="Document type" asked={asked}>
+                  {(about) => (
+                    <Select
+                      {...about} required value={shown.documentType ?? ''}
+                      onChange={({ target }) => choose({ documentType: target.value as DocumentType })}
+                    >
+                      <option value="" disabled>Choose a document type</option>
+                      {Object.entries(TYPES).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+                    </Select>
+                  )}
+                </Field>
+                <Field name="font" label="Body font" asked={asked}>
+                  {(about) => (
+                    <Select
+                      {...about} required value={shown.font ?? ''}
+                      onChange={({ target }) => choose({ font: target.value as FontChoice })}
+                    >
+                      <option value="" disabled>Choose a font</option>
+                      {Object.entries(FONTS).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+                    </Select>
+                  )}
+                </Field>
+              </div>
+              <div data-tour="file">
+                {/* The box is the input itself, so a file dropped anywhere in it is taken by the browser. */}
+                <Field name="file" label="Word document" asked={asked} hint=".docx only, up to 10 MB. You can also drop the file here.">
+                  {(about) => (
+                    <input
+                      {...about} type="file" accept=".docx" required onChange={({ target }) => setFile(target.files?.[0])}
+                      className="w-full cursor-pointer rounded-lg border-[1.5px] border-dashed border-edge bg-desk px-3 py-3 text-base wrap-anywhere file:mr-3 file:min-h-9 file:cursor-pointer file:rounded-md file:border-0 file:bg-panel file:px-3 file:font-semibold file:text-primary-hover"
+                    />
+                  )}
+                </Field>
+              </div>
+              {problem && <Message>{problem}</Message>}
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <Button type="submit" size="lg" variant={isReady ? 'default' : 'pale'} disabled={busy !== undefined} aria-describedby="check-state">
+                  Check document <span aria-hidden="true">→</span>
+                </Button>
+                <p id="check-state" role="status" className="min-w-0 flex-[1_1_190px] text-sm text-ink-soft">{state}</p>
+              </div>
+            </form>
+            <p className="mt-4 border-t border-divider pt-3 text-sm text-ink-soft">
+              This is a proof of concept, so please use only made-up documents. Documents are deleted after about
+              24 hours, or when you choose Delete document. Text is sent to Anthropic for the AI checks and is subject
+              to its retention policy.
+            </p>
+          </section>
+        </div>
       </main>
-      <ExamplePage documentType={shown.documentType} face={font && `${font.face} ${font.size}`} />
     </div>
   )
 }

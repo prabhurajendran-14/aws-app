@@ -1,4 +1,4 @@
-"""What the Download page shows: the corrected text, the marked places and the safety checks."""
+"""What the Preview page shows: the corrected text, the marked places and the safety checks."""
 import io
 
 import pytest

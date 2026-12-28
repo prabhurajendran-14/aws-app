@@ -1,6 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { HelpLink } from '../components/HelpLink'
-import { HomeButton } from '../components/HomeLink'
+import { AppHeader, Banner } from '../components/AppHeader'
 import { Opening } from '../components/Opening'
 import { ReportTable } from '../components/ReportTable'
 import { SampleNote } from '../components/SampleNote'
@@ -44,7 +43,7 @@ function After({ finding: { quote, after, font_after, decision } }: { finding: R
 function Part({ title, tour, children }: { title: string; tour?: string; children: ReactNode }) {
   return (
     <section aria-label={title} data-tour={tour} className="flex flex-col gap-2.5">
-      <h2 className="break-after-avoid text-xl font-semibold print:text-[13pt]">{title}</h2>
+      <h2 className="break-after-avoid text-xl font-bold print:text-[13pt]">{title}</h2>
       {children}
     </section>
   )
@@ -73,25 +72,21 @@ function Report({ review, result }: Opened) {
     ['Font', FONTS[review.font]],
     ['Checked', `${when(review.checked_at)} ${timeZone(review.checked_at)}`],
     ['Result', <strong key="result" className={`font-semibold ${text}`}>{name}</strong>],
-    ['Fixes made', changes.fixes],
-    ['Text changes typed', changes.typed],
+    ['Fixes applied', changes.fixes],
+    ['Wording replaced', changes.typed],
   ]
 
   return (
-    <div className="min-h-screen bg-desk print:bg-white">
+    <div className="min-h-screen">
       <title>{`Change report - ${review.document}`}</title>
-      <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2.5 bg-primary px-[clamp(20px,2.5vw,32px)] py-4.5 text-white print:hidden">
-        <div className="flex flex-wrap gap-x-5 self-start">
-          <HomeButton />
-          <a href={downloadAddress(review.run_id)} className="inline-flex min-h-11 items-center font-medium underline">Back to download</a>
-        </div>
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5">
-          <HelpLink />
-          <Button type="button" variant="light" onClick={() => window.print()}>Print or save as PDF</Button>
-        </div>
-      </header>
-      <main className="mx-auto my-7 flex max-w-5xl flex-col gap-8 bg-white px-[clamp(20px,4vw,48px)] py-9 shadow-sm print:m-0 print:max-w-none print:gap-6 print:p-0 print:text-[10pt] print:shadow-none">
-        <h1 ref={title} tabIndex={-1} className="text-[32px]/tight font-semibold outline-none print:text-[18pt]">Change report</h1>
+      <AppHeader>
+        <Button asChild variant="bar">
+          <a href={downloadAddress(review.run_id)}><span aria-hidden="true">←</span>Back to preview</a>
+        </Button>
+        <Button type="button" onClick={() => window.print()}>Print or save as PDF</Button>
+      </AppHeader>
+      <Banner title="Change report" titleRef={title} file={review.document} prints />
+      <main className="card mx-auto my-6 flex max-w-5xl flex-col gap-8 px-[clamp(16px,4vw,44px)] py-8 max-[1060px]:mx-3 print:m-0 print:mt-4 print:max-w-none print:gap-6 print:border-0 print:p-0 print:text-[10pt]">
         <Part title="Summary" tour="summary">
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-1">
             {facts.map(([fact, value]) => (
@@ -113,7 +108,7 @@ function Report({ review, result }: Opened) {
               name="Decisions" columns={['Check', 'Before', 'After', 'Action', 'Person', 'Time']}
               rows={findings.flatMap((finding) => finding.decision ? [{ id: finding.id, cells: [
                 names[finding.skill], <Before key="before" finding={finding} />, <After key="after" finding={finding} />,
-                finding.decision.action === 'replace' ? 'Text changed' : decisionText(finding.decision),
+                finding.decision.action === 'replace' ? 'Wording replaced' : decisionText(finding.decision),
                 finding.decision.reviewer, when(finding.decision.at),
               ] }] : [])}
             />

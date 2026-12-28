@@ -183,7 +183,7 @@ def check_font(p, finding: SavedFinding, fix: FontFix, fields_open: int = 0) -> 
 
 # --- The whole document, before the download ---------------------------------------------
 
-UNEXPLAINED = "No accepted change explains this."
+UNEXPLAINED = "No approved change explains this."
 
 
 def in_paragraphs(edits: Sequence[TextEdit]) -> dict[int, list[TextEdit]]:
@@ -257,7 +257,7 @@ def same_words(original: bytes, corrected: bytes, edits: Sequence[TextEdit]) -> 
             problems.append(problem("same_words", "This fix changed more than spaces.", index, old, new, wrong))
         elif new != expected:
             position = first_difference(expected, new)
-            problems.append(problem("same_words", "The text is not what the accepted changes give.", index,
+            problems.append(problem("same_words", "The text is not what the approved changes give.", index,
                                     old, new, nearest(position, grouped[index]), position))
     return problems
 

@@ -24,7 +24,8 @@ logger = logging.getLogger(__name__)
 
 COOKIE = "docqa_access"
 SHORTEST_ONLINE = 16
-OPEN = {"/health", "/access", "/", "/index.html", "/favicon.svg"}
+# /help says what the app checks and what it does not, and nothing about any document.
+OPEN = {"/health", "/access", "/help", "/", "/index.html", "/favicon.svg"}
 OPEN_FOLDER = "/assets/"  # the scripts, styles and fonts of the page
 
 router = APIRouter()

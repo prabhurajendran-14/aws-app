@@ -157,6 +157,9 @@ export type Help = {
   max_paragraphs: number
 }
 
+/** The uploaded document as it was, with its own fonts. */
+export type Original = { blocks: Block[] }
+
 export type Result = {
   result: 'ready' | 'draft' | 'blocked'
   problems: Problem[]
