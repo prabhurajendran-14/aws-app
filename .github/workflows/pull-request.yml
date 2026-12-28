@@ -1,10 +1,10 @@
-# Runs on every pull request into develop. It changes nothing on AWS.
+# Runs on every pull request: verify -> test -> build. It changes nothing on AWS.
 # The log is public. It must show no account ID, secret or email address.
 name: Pull request
 
 on:
   pull_request:
-    branches: [develop]
+    branches: [develop, main]
 
 permissions:
   contents: read
@@ -14,15 +14,36 @@ concurrency:
   group: pull-request-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
+# The merge rule on develop asks for these three names. When a job fails, GitHub skips the ones after it and counts
+# a skipped job as passed. So the rule must ask for all three, not only for the last one.
 jobs:
-  checks:
-    name: Checks
-    uses: ./.github/workflows/checks.yml
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verify
 
-  image:
-    name: Image
+  test:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/test
+
+  build:
+    needs: test
     runs-on: ubuntu-24.04-arm # the processor of the container on AWS
-    timeout-minutes: 20
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write # to sign in to AWS
+    # No environment here: AWS lets only runs without one use the role that can only read.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,31 +51,21 @@ jobs:
       - run: docker build --build-arg "VERSION=$GITHUB_SHA" --tag docqa .
       - run: scripts/check-image.sh docqa
 
-  plan:
-    name: Terraform plan
-    # Somebody else's copy of the repository gets no access to AWS.
-    if: github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: read
-      id-token: write # to sign in to AWS
-    # No environment here: AWS lets only runs without one use this role.
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      # The rest is skipped for somebody else's copy of the repository, because it gets no access to AWS.
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        if: github.event.pull_request.head.repo.full_name == github.repository
         with:
           terraform_version: "1.17.3"
           terraform_wrapper: false
       - name: Sign in to AWS, with a role that can only read
+        if: github.event.pull_request.head.repo.full_name == github.repository
         uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: ${{ secrets.AWS_PLAN_ROLE_ARN }}
           aws-region: eu-west-2
           mask-aws-account-id: true # not the default
-      - name: Show what a merge would change
+      - name: Show what a release would change
+        if: github.event.pull_request.head.repo.full_name == github.repository
         env:
           STATE_BUCKET: ${{ secrets.TF_STATE_BUCKET }}
         run: |

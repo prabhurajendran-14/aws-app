@@ -30,7 +30,7 @@ Those checks were built and evaluated in the original project. This repository a
 | React web page: upload, review, download, change report, Help and a guided tour with chapters | In `frontend/`. Live on AWS, and runs on a laptop |
 | Docker images | One image for the page and the API. It runs on AWS and on a laptop |
 | Terraform | In `infra/`. Applied |
-| Pull request and deploy pipelines | In `.github/workflows/`. A merge into `develop` releases the app |
+| Pull request and deploy pipelines | In `.github/workflows/`. A pull request runs `verify`, `test` and `build`. A merge into `develop` also runs `deploy` and `verify_deploy`, which release the app ([jobs](docs/deployment/README.md#the-pipelines)) |
 
 Update this table in the pull request that changes it.
 
@@ -156,7 +156,7 @@ On AWS, each finished check, also one of the tour's sample, writes one line of J
 | `docs/design/screens/` | The approved screens |
 | `docs/specs/` | What each feature must do |
 | `docs/plans/` | The steps to build each feature |
-| `.github/` | The pipelines and the pull request template |
+| `.github/` | The pipelines, the steps they share and the pull request template |
 
 Some file names in `backend/src/docqa/` are close to each other:
 
@@ -347,7 +347,7 @@ It runs no AI checks, never changes the original and never overwrites a file.
 
 ## How changes are made
 
-`develop` is the default branch, and every merge into it releases to AWS. `main` is kept for a future production version, and nothing is released from it.
+`develop` is the default branch, and every merge into it releases to AWS. `main` is kept for a future production version, and nothing is released from it. A pull request into either branch runs the jobs `verify`, `test` and `build`.
 
 1. Create a branch from `develop`.
 2. Write a short spec and get it approved.

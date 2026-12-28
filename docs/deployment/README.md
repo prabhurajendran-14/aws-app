@@ -4,18 +4,29 @@ How the application gets from GitHub to AWS. Update this in the same pull reques
 
 **State on 28 December 2026:** the app is live on AWS. The owner has done the setup below, and every merge to `develop` releases a new version. The commands under [Removing everything](#removing-everything) have not been tried yet. What was tested is in the [README](../../README.md#what-was-tested-on-aws).
 
-`develop` is the default branch on GitHub. `main` is kept for a future production version, and no pipeline runs for it.
+`develop` is the default branch on GitHub. `main` is kept for a future production version. A pull request into it is checked, but nothing is released from it, because there is one AWS environment.
 
 ## The pipelines
 
-| When | File | What happens |
+| When | File | Jobs, one after the other |
 |---|---|---|
-| Pull request into `develop` | `.github/workflows/pull-request.yml` | Lint and tests, the image is built and tried, and `terraform plan` shows what a merge would change. Nothing changes on AWS |
-| Merge to `develop` | `.github/workflows/deploy.yml` | The same checks, then the image is built, tried and pushed, `terraform apply` runs, and the new version is checked from outside |
+| Pull request into `develop` or `main` | `.github/workflows/pull-request.yml` | `verify` → `test` → `build`. Nothing changes on AWS |
+| Merge to `develop` | `.github/workflows/deploy.yml` | `verify` → `test` → `build` → `deploy` → `verify_deploy` |
 
-- Both use `checks.yml` for lint and tests, `scripts/check-image.sh` for the image, and the last step of a release is `scripts/check-release.sh`.
+| Job | What it does |
+|---|---|
+| `verify` | Looks for mistakes without running the code: ruff, oxlint, the TypeScript check, `terraform fmt` and `terraform validate` |
+| `test` | Runs the tests of the backend, the web page and Terraform |
+| `build` | Builds the image, which also builds the web page, and tries it with `scripts/check-image.sh`. In a pull request, `terraform plan` then shows what a release would change. In a release, the image goes to ECR instead, with the commit as its tag |
+| `deploy` | Runs `terraform apply` with the image that `build` has pushed, and waits until the new version is healthy |
+| `verify_deploy` | Checks the live address from outside with `scripts/check-release.sh` |
+
+- Each job starts only when the one before it is green. The first red job stops the rest.
+- Both files take the steps of `verify` and `test` from `.github/actions/`, so they are written once.
+- `build`, `deploy` and `verify_deploy` of a release each sign in to AWS, with the GitHub environment `development`. AWS accepts the role for releases from nowhere else.
+- The merge rule on `develop` must ask for `verify`, `test` and `build`. GitHub counts a skipped job as passed, so `build` alone would not be enough. Whoever renames one of these jobs must change the rule too, or nothing can be merged.
 - **The logs are public.** The account ID, the roles, the state bucket and the address of the app are hidden in them. Do not add a step that prints one of these in another form.
-- A pull request from somebody else's copy of the repository gets no plan, because it gets no access to AWS.
+- For a pull request from somebody else's copy of the repository, `build` leaves out the plan, because it gets no access to AWS.
 - Two releases never run at once. When several wait, GitHub keeps only the newest, which holds the changes of the others.
 
 ## The parts
@@ -148,7 +159,7 @@ In the Anthropic Console, set a monthly limit for the workspace of this key. It 
 
 Merge a pull request into `develop`. **From then on it costs about $41 a month**, also without visitors ([estimate](../architecture/02-ecs-fargate.md#estimated-cost)).
 
-1. The pipeline builds the image, pushes it and runs `terraform apply` in `infra/app`. The first time can take half an hour, because CloudFront alone can take 15 minutes.
+1. After its checks, the pipeline builds the image, pushes it and runs `terraform apply` in `infra/app`. The first time can take half an hour, because CloudFront alone can take 15 minutes.
 2. The log does not show the address of the app, because everybody can read it. This command does:
 
    ```bash
@@ -170,7 +181,7 @@ aws logs tail docqa-dev --region eu-west-2 --since 1h
 | `ResourceInitializationError` with `ssm` | One of the two secrets is missing or has another name. Repeat step 6 |
 | `Error acquiring the state lock` | A release was stopped in the middle. If no other is running, connect to the state as in [Remove the app](#2-remove-the-app), then: `terraform -chdir=infra/app force-unlock` with the ID from the message |
 
-To run the pipeline again, open the run on GitHub and choose **Re-run failed jobs**.
+To run the pipeline again, open the run on GitHub and choose **Re-run failed jobs**. It starts again at the job that failed, with the image that is already there.
 
 ## Every later release
 

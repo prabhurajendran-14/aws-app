@@ -1,0 +1,23 @@
+# The steps of the job "test" in both workflows. They need no AWS and no keys.
+name: Test
+description: Run the tests of the backend, the web page and Terraform
+
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/tools
+    - name: Backend
+      shell: bash
+      working-directory: backend
+      run: pytest -q
+    - name: Web page
+      shell: bash
+      working-directory: frontend
+      run: npm test
+    - name: Terraform, both folders without AWS
+      shell: bash
+      run: |
+        for folder in infra/bootstrap infra/app; do
+          terraform -chdir=$folder init -backend=false -input=false
+          terraform -chdir=$folder test
+        done
