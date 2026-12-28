@@ -14,6 +14,7 @@ const buttonVariants = cva(
         // Not ready yet: it can be pressed, and then says what is missing.
         pale: 'border border-primary/40 bg-panel text-primary-hover hover:border-primary',
         quiet: 'text-primary underline underline-offset-4 hover:text-primary-hover',
+        bar: 'text-white underline-offset-4 hover:underline', // on a dark bar
         remove: 'border border-stop/50 bg-white text-stop hover:bg-stop-pale',
         danger: 'bg-stop text-white hover:bg-stop-dark',
         outline: 'border border-edge bg-white text-ink hover:bg-panel-light',

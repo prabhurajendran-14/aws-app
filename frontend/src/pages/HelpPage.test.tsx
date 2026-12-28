@@ -58,20 +58,31 @@ test('each check says what it finds, with an example, what the app does and whet
 })
 
 test.each([
-  ['What you can do', ['Accept', 'Reject', 'Undo', 'Change text', 'Correct in Word', 'Not a problem', 'Accept all fixes',
-    'Undo everything', 'Previous and Next', 'Go to download', 'Download Word file or Download draft', 'Change report',
-    'Print or save as PDF', 'Check document', 'Save name', 'Delete now', 'Yes, delete it and Keep it',
-    'Check another document']],
+  ['What you can do', ['Apply fix', 'Keep original', 'Undo', 'Replace wording', 'Show the final text', 'Save this wording',
+    'I will correct it in Word instead', 'Correct in Word', 'Keep as written', 'Apply all rule fixes', 'Apply selected',
+    'Undo all in this check', 'Undo all decisions', 'Previous and Next', 'Open check', 'Back to checks',
+    'Preview and download, or Preview draft', 'Corrected copy and Original', 'Download Word file or Download draft',
+    'Review flagged change, or Open this finding', 'Undo this fix and check again', 'View report',
+    'Print or save as PDF', 'Check document', 'Save name', 'Delete document', 'Yes, delete it and Keep it',
+    'Check another document', 'Scope']],
   ['Messages', ['This document has been deleted.', 'Deleted. Your document and any text taken from it are gone from this app.',
     'Nobody can open this document any more.']],
-  ['Colours, lines and marks', ['Blue', 'Red', 'Blue line', 'Pale blue line', 'Thin teal underline', 'Red underline',
-    'Dotted underline', 'No mark', 'Dark ring', 'Solid red', '· and °', 'Progress bar']],
-  ['Ready, Draft and Blocked', ['Ready', 'Draft', 'Blocked', 'Same words', 'Same document', 'Checklist again',
+  ['Colours, lines and marks', ['Green highlight', 'Amber highlight', 'Green line', 'Pale green line', 'Thin green underline',
+    'Amber underline', 'Dotted underline', 'No mark', 'Dark ring', 'Solid red', '· and °', 'Fixes left', 'Needs you', 'Done']],
+  ['Ready, Draft and Blocked', ['Ready', 'Draft', 'Blocked', 'Only approved text changes', 'Word file structure preserved',
+    'Approved fixes verified',
     'Passed, Failed and Not run']],
 ])('%s explains each of them', async (name, terms) => {
   await open()
   const explained = within(section(name)).getAllByRole('term').map((term) => term.textContent)
   for (const term of terms) expect(explained).toContain(term)
+})
+
+test('no name of an old button or colour is left', async () => {
+  await open()
+  await screen.findByRole('heading', { name: 'Spacing' })
+  expect(document.body.textContent).not.toMatch(
+    /\b(Accept all|Undo everything|Change text|Not a problem|Delete now|Go to download|Download page|[Bb]lue|[Cc]hecklist)\b/)
 })
 
 test('the limits for a file are those of the server', async () => {
@@ -83,7 +94,7 @@ test('the limits for a file are those of the server', async () => {
 test('it says how long a document is kept, and what stays', async () => {
   await open()
   const kept = within(section('Files and limits')).getByText(/about 24 hours after upload/).textContent
-  expect(kept).toMatch(/Delete now/)
+  expect(kept).toMatch(/Delete document/)
   expect(within(section('Files and limits')).getByText(/for 30 days/).textContent).toMatch(/name of the person/)
 })
 

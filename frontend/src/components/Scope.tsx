@@ -29,7 +29,7 @@ export function Scope() {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <Button type="button" variant="quiet" className="px-2 text-white no-underline hover:text-white hover:underline" aria-haspopup="dialog" onClick={() => setOpen(true)}>Scope</Button>
+      <Button type="button" variant="bar" className="px-2" aria-haspopup="dialog" onClick={() => setOpen(true)}>Scope</Button>
       {open && <ScopeDialog onClose={() => setOpen(false)} />}
     </>
   )

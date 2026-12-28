@@ -218,7 +218,7 @@ class Review(BaseModel):
     checks: list[CheckState]  # every check, in the order of the page
     blocks: list[ParagraphBlock | PlaceholderBlock]
     findings: list[ReviewFinding]
-    fixes_per_check: dict[str, int]  # what "Accept all fixes" would accept
+    fixes_per_check: dict[str, int]  # what "Apply all rule fixes" would accept
 
 
 class DecisionRequest(BaseModel):

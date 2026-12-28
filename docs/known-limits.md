@@ -64,7 +64,7 @@ The fix is made on the text itself. New text typed in Word later can still get t
 
 ### Some text must be corrected in Word
 
-The app cannot change automatic cross-references, text boxes, content controls or moved text, or the font of a paragraph with tracked changes. These stay red, with the reason.
+The app cannot change automatic cross-references, text boxes, content controls or moved text, or the font of a paragraph with tracked changes. These stay amber, with the reason.
 
 - **Why:** Word would undo some of these changes, and others could damage the file ([decision 0004](decisions/0004-change-text-in-place.md)).
 - **Next:** nothing planned. The reason tells the person what to do.
@@ -120,7 +120,7 @@ There is one shared access code and no accounts. A name is whatever someone type
 
 ### Documents are kept for a day
 
-After 24 hours nobody can open a document here, and it is deleted with its name, the quotes and your typed text. Delete now on the Download page does this at once. Text for the AI checks goes to the AI provider, which may keep it for a limited time.
+After 24 hours nobody can open a document here, and it is deleted with its name, the quotes and your typed text. Delete document on the Review or the Preview page does this at once. Text for the AI checks goes to the AI provider, which may keep it for a limited time.
 
 - **Why:** the owner chose 24 hours, so that fixes can be undone and the copy downloaded again. While the app runs, it deletes within about 10 minutes after the 24 hours. When it is off, it deletes at the next start, and AWS's own deletion can take days. The decisions, with the names of the people who made them, and the counts stay for 30 days, without text of the document.
 - **Next:** nothing planned.

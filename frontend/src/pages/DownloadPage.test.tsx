@@ -11,7 +11,7 @@ const paragraph = (index: number, text: string): ParagraphBlock =>
   ({ type: 'paragraph', index, text, heading_level: null, fonts: [madeUpPiece(0, text.length, 'Arial', 10)] })
 
 /** Both spacing fixes accepted and the term typed over. */
-const DONE = decided(decided(decided(REVIEW, 1, 'accept'), 2, 'accept'), 3, 'replace')
+const DONE = decided(decided(decided(REVIEW, 1, 'accept'), 2, 'accept'), 3, 'replace', { changes: [{ start: 17, end: 29, text: 'the Supplier' }] })
 const READY = madeUpResult({
   blocks: [paragraph(0, 'Paid.  Next. Then rest.'), paragraph(1, `Due on 5${NB}January the Supplier pays.`)],
 })
@@ -32,7 +32,12 @@ async function open(...options: Parameters<typeof answers>) {
 const paper = () => screen.getByRole('article')
 const marks = () => [...paper().querySelectorAll('mark')].map((mark) => mark.textContent)
 const region = (name: string) => screen.getByRole('region', { name })
-const safety = () => within(region('Safety checks on the new copy')).getAllByRole('listitem').map((row) => row.textContent)
+/** The title of the result and the word beside it. */
+const shownResult = () => {
+  const title = within(region('Result')).getByRole('heading', { level: 2 })
+  return [title.textContent, title.nextElementSibling!.textContent]
+}
+const safety = () => within(region('Safety checks')).getAllByRole('listitem').map((row) => row.textContent)
 
 beforeEach(() => {
   localStorage.setItem('docqa.reviewer', 'Asha Example')
@@ -43,15 +48,16 @@ beforeEach(() => {
 
 test('a ready document can be downloaded', async () => {
   await open(DONE, READY)
-  const title = screen.getByRole('heading', { level: 1, name: 'Ready' })
+  const title = screen.getByRole('heading', { level: 1, name: 'Preview and download' })
   await waitFor(() => expect(document.activeElement).toBe(title))
-  expect(screen.getByText('We made 2 fixes and your 1 text change. Nothing else in the text has changed.')).toBeTruthy()
+  expect(title.getAttribute('aria-describedby')).toBe('result-title summary') // the result is read out with the title
+  expect(shownResult()).toEqual(['Ready to download', 'Ready'])
+  expect(screen.getByText('We applied 2 fixes and used your wording in 1 place. Nothing else in the text has changed.')).toBeTruthy()
   const link = screen.getByRole('link', { name: 'Download Word file' })
   expect(link.getAttribute('href')).toBe('/runs/run-1/corrected')
   expect(link.hasAttribute('download')).toBe(true)
   expect(screen.getByRole('link', { name: 'Back to review' }).getAttribute('href')).toBe('#/review/run-1')
   expect(screen.getByRole('link', { name: 'Home' }).getAttribute('href')).toBe('#/')
-  expect(screen.getByRole('banner').className).toContain('bg-done')
 })
 
 test('the corrected text is drawn in its fonts, as text', async () => {
@@ -70,20 +76,20 @@ test('nothing accepted is said plainly', async () => {
 test('what to correct in Word is listed and marked', async () => {
   const review = decided(DONE, 3, 'correct_in_word')
   await open(review, { ...READY, correct_in_word: [3], marks: [{ finding_id: 3, paragraph_index: 1, start: 17, end: 29 }] })
-  const row = within(region('Correct these in Word')).getByRole('listitem')
+  const row = within(region('Correct in Word')).getByRole('listitem')
   expect(row.textContent).toBe('Defined termsThis term is not defined.“the Provider”')
-  expect(marks()).toEqual(['the Supplier'])
-  expect(screen.getByText(/A red underline is something to correct in Word\./)).toBeTruthy()
+  expect(marks()).toEqual(['Paid.  Next', `5${NB}January`, 'the Supplier'])
+  expect(screen.getByText(/Thick amber underline: to correct in Word\./)).toBeTruthy()
 })
 
 test('the safety checks and what was not checked are shown', async () => {
   await open(DONE, { ...READY, not_checked: ['Tables are not checked.'] })
   expect(safety()).toEqual([
-    'Same wordsOnly the 1 change you typed is different.Passed',
-    'Same documentIt opens, nothing is missing, and only fonts you approved have changed.Passed',
-    'Checklist againThe accepted fixes worked and caused no new problems.Passed',
+    'Only approved text changesPassedBeside the fixes, only your wording in 1 place is different.',
+    'Word file structure preservedPassedIt opens, nothing is missing, and only fonts you approved have changed.',
+    'Approved fixes verifiedPassedThe fixes you applied worked and caused no new problems.',
   ])
-  expect(within(region('Not checked')).getByText('Tables are not checked.')).toBeTruthy()
+  expect(within(screen.getByText('What was not checked').closest('details')!).getByText('Tables are not checked.')).toBeTruthy()
 })
 
 // --- Draft ---
@@ -100,17 +106,19 @@ const HALF = decided({ ...REVIEW, findings: [spacing, date, term, FONT] }, 2, 'a
 
 test('a draft says what is still to decide', async () => {
   await open(HALF, DRAFT)
-  expect(screen.getByRole('heading', { level: 1, name: 'Draft' })).toBeTruthy()
-  expect(screen.getByText('We made 1 fix. 3 items still need a decision, so this is not the final version.')).toBeTruthy()
+  expect(shownResult()).toEqual(['Draft is ready to download', 'Draft'])
+  expect(screen.getByText('We applied 1 fix. 3 findings still need a decision, so this is not the final version.')).toBeTruthy()
   expect(screen.getByRole('link', { name: 'Download draft' })).toBeTruthy()
-  expect(within(region('Still to decide')).getAllByRole('listitem').map((row) => row.textContent)).toEqual([
-    '2 blue fixesSpacing: 1, Font and size: 1', '1 red itemDefined terms: 1'])
+  const rows = within(region('Still open')).getAllByRole('listitem')
+  expect(rows.map((row) => row.textContent)).toEqual(['Spacing1 fix', 'Font and size1 fix', 'Defined terms1 needs you'])
+  expect(rows.map((row) => within(row).getByRole('link').getAttribute('href'))).toEqual([
+    '#/review/run-1/spacing/1', '#/review/run-1/font_and_size/9', '#/review/run-1/defined_terms/3'])
 })
 
 test('a draft marks the open items, and a wrong font has a line', async () => {
   await open(HALF, DRAFT)
-  expect(marks()).toEqual(['Paid. Next', 'the Provider'])
-  const [fix, flag] = paper().querySelectorAll('mark')
+  expect(marks()).toEqual(['Paid. Next', `5${NB}January`, 'the Provider'])
+  const [fix, , flag] = paper().querySelectorAll('mark')
   expect([fix.className.includes('bg-fix'), flag.className.includes('bg-flag-pale')]).toEqual([true, true])
   expect(paper().querySelectorAll('[data-font-line]').length).toBe(1)
 })
@@ -120,7 +128,7 @@ test('a draft because of checks that did not run says so', async () => {
   await open(DONE, { ...READY, result: 'draft', checks_not_run: { defined_terms: 'no key' }, not_checked: [sentence] })
   expect(screen.getByText(/Some checks did not run, so this is not the final version\./)).toBeTruthy()
   expect(screen.getByText(sentence)).toBeTruthy()
-  expect(screen.queryByRole('region', { name: 'Still to decide' })).toBeNull()
+  expect(screen.queryByRole('region', { name: 'Still open' })).toBeNull()
 })
 
 // --- Blocked ---
@@ -141,14 +149,14 @@ const BLOCKED = madeUpResult({
 
 test('a blocked document cannot be downloaded and says why', async () => {
   await open(DONE, BLOCKED)
-  expect(screen.getByRole('heading', { level: 1, name: 'Blocked' })).toBeTruthy()
+  expect(shownResult()).toEqual(['Download blocked', 'Blocked'])
   expect(screen.queryByRole('link', { name: /download/i })).toBeNull()
   const wrong = within(region('What went wrong'))
   expect(wrong.getByText('This fix changed more than spaces.')).toBeTruthy()
   expect(wrong.getAllByRole('definition').map((text) => text.textContent)).toEqual(['Due on 5 January', 'Due on 5xJanuary'])
   expect(marks()).toEqual(['5xJanuary'])
   expect([...region('What went wrong').querySelectorAll('mark')].map((mark) => mark.textContent)).toEqual(['5xJanuary'])
-  expect(safety().map((row) => /(Passed|Failed|Not run)$/.exec(row!)![0])).toEqual(['Failed', 'Passed', 'Not run'])
+  expect(safety().map((row) => /Passed|Failed|Not run/.exec(row!)![0])).toEqual(['Failed', 'Passed', 'Not run'])
 })
 
 test('text on solid red stays white, whatever colour the document gives it', async () => {
@@ -169,7 +177,8 @@ test('the fix that caused it can be undone, and the copy is checked again', asyn
     },
   })
   await user.click(screen.getByRole('button', { name: 'Undo this fix and check again' }))
-  const title = await screen.findByRole('heading', { level: 1, name: 'Draft' })
+  await waitFor(() => expect(shownResult()).toEqual(['Draft is ready to download', 'Draft']))
+  const title = screen.getByRole('heading', { level: 1 })
   await waitFor(() => expect(document.activeElement).toBe(title))
   const [, options] = fetch.mock.calls.find(([address]) => address === '/runs/run-1/decisions')!
   expect(JSON.parse(options?.body as string)).toEqual({ action: 'undo', finding_ids: [2], reviewer: 'Asha Example' })
@@ -181,7 +190,7 @@ test('a refused undo shows the message and keeps the page', async () => {
   })
   await user.click(screen.getByRole('button', { name: 'Undo this fix and check again' }))
   expect((await screen.findByRole('alert')).textContent).toBe('There is no decision to undo.')
-  expect(screen.getByRole('heading', { level: 1, name: 'Blocked' })).toBeTruthy()
+  expect(shownResult()).toEqual(['Download blocked', 'Blocked'])
 })
 
 test('undoing needs a name', async () => {
@@ -200,6 +209,65 @@ test('a problem that no fix caused has no undo button', async () => {
   expect(screen.getByText('The corrected file does not open.')).toBeTruthy()
   expect(screen.getByText(/The problem is not in one place, so nothing is marked\./)).toBeTruthy()
   expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Delete document'])
+})
+
+test('a blocked copy leads to the change that caused it, and has no other copy to look at', async () => {
+  await open(DONE, BLOCKED)
+  const finding = '#/review/run-1/non_breaking_spaces/2'
+  expect(screen.getByRole('link', { name: 'Review flagged change' }).getAttribute('href')).toBe(finding)
+  expect(within(region('What went wrong')).getByRole('link', { name: 'Open this finding' }).getAttribute('href')).toBe(finding)
+  expect(screen.getByRole('link', { name: 'View report' }).getAttribute('href')).toBe('#/report/run-1')
+  expect(screen.queryByRole('group', { name: 'Which copy to show' })).toBeNull()
+})
+
+// --- Corrected copy and Original ---
+
+const ORIGINAL = [paragraph(0, 'Paid. Next. Then rest.'), paragraph(1, 'Due on 5 January the Provider pays.')]
+const chosen = () => within(screen.getByRole('group', { name: 'Which copy to show' })).getAllByRole('button')
+  .filter((one) => one.getAttribute('aria-pressed') === 'true').map((one) => one.textContent)
+const asked = (fetch: Awaited<ReturnType<typeof open>>) =>
+  fetch.mock.calls.filter(([address]) => address === '/runs/run-1/original').length
+
+test('the original is loaded when it is chosen, and only once', async () => {
+  const fetch = await open(DONE, READY, { '/runs/run-1/original': () => Response.json({ blocks: ORIGINAL }) })
+  expect(chosen()).toEqual(['Corrected copy'])
+  expect(marks()).toEqual(['Paid.  Next', `5${NB}January`, 'the Supplier'])
+  expect(asked(fetch)).toBe(0)
+
+  await user.click(screen.getByRole('button', { name: 'Original' }))
+  await waitFor(() => expect(paper().textContent).toBe('Paid. Next. Then rest.Due on 5 January the Provider pays.'))
+  expect(chosen()).toEqual(['Original'])
+  expect(marks()).toEqual([])
+  expect(screen.getByText(/Your document as you uploaded it\. It is never changed\./)).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Download Word file' })).toBeTruthy() // still the corrected one
+
+  await user.click(screen.getByRole('button', { name: 'Corrected copy' }))
+  expect(paper().textContent).toContain('the Supplier')
+  await user.click(screen.getByRole('button', { name: 'Original' }))
+  expect(paper().textContent).toContain('the Provider')
+  expect(asked(fetch)).toBe(1)
+})
+
+test('a double click loads the original once', async () => {
+  let finish: (answer: Response) => void = () => {}
+  const fetch = await open(DONE, READY, { '/runs/run-1/original': () => new Promise((resolve) => { finish = resolve }) })
+  await user.dblClick(screen.getByRole('button', { name: 'Original' }))
+  expect(screen.getByText('Opening the original…')).toBeTruthy()
+  finish(Response.json({ blocks: ORIGINAL }))
+  await screen.findByRole('article')
+  expect(asked(fetch)).toBe(1)
+})
+
+test('when the original cannot be loaded, it says so and can be tried again', async () => {
+  let works = false
+  await open(DONE, READY, { '/runs/run-1/original': () => works ? Response.json({ blocks: ORIGINAL })
+    : Response.json({ detail: 'Something went wrong on the server. Try again.' }, { status: 500 }) })
+  await user.click(screen.getByRole('button', { name: 'Original' }))
+  expect((await screen.findByRole('alert')).textContent).toBe('Something went wrong on the server. Try again.')
+  works = true
+  await user.click(screen.getByRole('button', { name: 'Try again' }))
+  expect((await screen.findByRole('article')).textContent).toContain('the Provider')
+  expect(screen.queryByRole('alert')).toBeNull()
 })
 
 // --- Deleting ---

@@ -212,7 +212,7 @@ class OpenReview:
         raise DecisionRefused(message, [finding.id for finding in refused])
 
     def refuse_conflict(self, finding_ids: list[int]) -> None:
-        raise DecisionRefused("Another accepted change covers the same text. Undo that one first.", finding_ids)
+        raise DecisionRefused("Another approved change covers the same text. Undo that one first.", finding_ids)
 
     def check_together(self, new: dict[int, list[TextEdit]], new_fonts: Sequence[FontFix] = ()) -> None:
         """The new changes must also be safe together with every accepted one."""

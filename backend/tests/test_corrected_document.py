@@ -350,7 +350,7 @@ def test_change_that_no_fix_explains():
     original = docx_with(paragraph(run("First")), paragraph(run("Second")))
     [problem] = same_words(original, docx_with(paragraph(run("First")), paragraph(run("Secund"))), [])
     assert (problem.finding_id, problem.paragraph_index, problem.start) == (None, 1, 3)
-    assert "No accepted change explains this." in problem.message
+    assert "No approved change explains this." in problem.message
 
 
 def test_lost_bold_blocks_the_download(check, monkeypatch):
@@ -485,7 +485,7 @@ def test_damage_next_to_a_font_fix_is_noticed(damage, named):
     [problem] = same_document(original, save(document), [], [FONT_FIX])
     assert (problem.check, problem.finding_id) == ("same_document", named)
     assert problem.paragraph_index == (1 if named is None else 0)
-    assert ("No accepted change explains this." in problem.message) == (named is None)
+    assert ("No approved change explains this." in problem.message) == (named is None)
     if named:
         assert (problem.start, problem.end) == (0, len("Pay the fee now"))
 
@@ -506,7 +506,7 @@ def test_changed_word_or_style_next_to_a_font_fix_is_noticed():
 
     [problem] = same_words(original, damaged(change_word), [])
     assert (problem.paragraph_index, problem.new_text) == (0, "Pay the sum now")
-    assert "No accepted change explains this." in problem.message  # a font fix never explains a word
+    assert "No approved change explains this." in problem.message  # a font fix never explains a word
     [problem] = same_document(original, damaged(change_style), [], [FONT_FIX])
     assert "other than its text" in problem.message
 
