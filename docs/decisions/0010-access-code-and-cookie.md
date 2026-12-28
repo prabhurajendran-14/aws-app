@@ -3,6 +3,8 @@
 Status: Accepted
 Date: 2026-12-27
 
+> **Note of 28 December 2026:** `/help` is on the short list too since the redesign. It says what the app checks, and nothing about any document. The text below is as it was decided.
+
 ## Why this came up
 
 One shared access code lets visitors in. The approved architecture says that every request checks it. But the corrected file is downloaded with a plain link, and a link cannot send a code. And a shared code can be guessed, so wrong tries need a limit.

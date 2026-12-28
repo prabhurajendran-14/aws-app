@@ -38,7 +38,8 @@ status=$(status_of /)
 [ "$status" = 200 ] || fail "the page answers $status, not 200"
 
 echo "Asking for data without the access code"
-status=$(status_of /help)
-[ "$status" = 401 ] || fail "/help answers $status without the code, not 401"
+closed=/runs/00000000-0000-0000-0000-000000000000/review # no such document, but the code is asked for first
+status=$(status_of "$closed")
+[ "$status" = 401 ] || fail "$closed answers $status without the code, not 401"
 
 echo "OK: version $commit is live and asks for the access code"
