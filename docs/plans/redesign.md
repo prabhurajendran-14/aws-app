@@ -1,7 +1,7 @@
 # Redesign: plan and progress
 
 Spec: the owner's request of 28 December 2026, with the approved designs for Home, Review and Preview.
-Status: approved by the owner on 28 December 2026. In progress on `feature/redesign`.
+Status: approved and built on 28 December 2026. In review as a pull request into `develop`.
 
 **Goal:** a new look and a new page structure on the API as it is. Review goes check by check.
 
@@ -30,10 +30,16 @@ Part 2: Review
 - [x] 6. Decisions, ticking and the three kinds of undo
 - [x] 7. All checks once, then screenshots. **Stop**
 
+After the owner's look at parts 1 and 2: seven changes
+- [x] Buttons never break inside a word, and quotes use the font of the document
+- [x] Two buttons for a finding that needs a person, with Replace wording
+- [x] "This check is done", with the way back to the checks
+- [x] Blue pages with dark bars, and white cards
+
 Part 3: the rest
-- [ ] 8. Preview, Change report, Help, and all words about colours and buttons
-- [ ] 9. The tour, a decision record, README
-- [ ] 10. All checks, the walk in Chrome, the pull request. **Stop**
+- [x] 8. Preview, Change report, Help, and all words about colours and buttons
+- [x] 9. The tour, a decision record, README
+- [x] 10. All checks, the walk in Chrome, the pull request. **Stop**
 
 ## Small choices made on the way
 
@@ -45,12 +51,25 @@ Part 3: the rest
 - Apply selected does not ask first, because Undo is beside it. Apply all rule fixes and both large undos ask.
 - After the last finding of a check the page stays there, with Back to checks.
 - After the access code runs out, the same finding opens again. Ticks and words that were not saved are gone.
+- Quotes use the font of the document, but the size of the page, so that small or large text can be read.
+- In the Preview, approved changes have a thin green underline. A blocked copy has no switch to the original, because the reason shows both texts.
+- Draft is amber, because something still needs a person. The address of the Preview stays `#/download`, so old links work.
+- At step 6 the tour points at a green and an amber word on the cards. Every step of the Review chapter opens its own part again, also when someone went elsewhere.
+- While a question is open, the arrow keys do not move the tour.
+- Messages of the API say "approved change" instead of "accepted change".
+
+## Tested
+
+- All automatic checks: 1,764 tests for the backend, 476 for the web page, both linters and the build.
+- By the owner in Chrome, after part 2: all decisions, undo of one decision and of one check, refresh, Back, a phone, zoom at 200%, and 1,950 paragraphs with 5,790 findings.
+- With a script that clicks in real Chrome, at 1440 x 900 and 390 x 844: the whole journey with the sample, all 15 steps of the tour, decisions, chapters and a refresh during the tour. At phone size also an own made-up document without the AI. The script checks that every button it presses is in view and not covered, and that no page is too wide.
+- The new Preview with 1,950 paragraphs and 2,591 open findings, on a laptop: it opens in 9.5 seconds, and the original in 1 second.
+- The change report, printed to a PDF from Chrome: white, with the table heads on every page.
 
 ## Not tested
 
-After part 2:
-
-- The tour still describes the old Review page, so its tests fail until step 9.
-- Clicking through a whole review in a browser. The screenshots show the pages, and the automatic tests press the buttons.
-- A document near 2,000 paragraphs and 2,000 findings on the new page.
-- Zoom at 200%, and a real screen reader.
+- A real screen reader.
+- Another browser than Chrome.
+- A real blocked copy. The page was tried with a made-up refusal, because no safety check fails with the sample.
+- The new pages on AWS. That comes with the release after the merge.
+- The AI checks with a real key. The backend's checks have not changed.

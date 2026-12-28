@@ -22,7 +22,7 @@ The first draft kept Streamlit, which made this option much less work than the o
 4. It saves the findings in SQLite. The document stays in the folder.
 5. The page asks "is it ready?" every two seconds, then shows the document with its findings highlighted. The user accepts or rejects fixes, types a replacement, marks the other findings, and can undo any of it.
 6. For a download, FastAPI builds the corrected copy from the original and the accepted changes, checks it, and sends it straight to the browser. If a safety check fails, there is no file and the page says why. The copy is not stored.
-7. "Delete now" removes the document, the quotes, the typed text and the file name at once. Otherwise a daily clean-up does the same for everything older than 24 hours.
+7. "Delete document" removes the document, the quotes, the typed text and the file name at once. Otherwise a daily clean-up does the same for everything older than 24 hours.
 
 If the server or container stops during a check, the check is lost and the user tries again. The document is still in the folder, so they don't have to upload it a second time.
 
@@ -33,7 +33,7 @@ Results are in **SQLite**, in one file on the server's encrypted disk, outside t
 The Word document is in **a folder on the same encrypted disk**, also outside the container. It is kept for about 24 hours, so the user can undo fixes and download a corrected copy.
 
 - **The original is never changed.** The app saves each decision and builds the corrected copy from the original every time, so an undo only leaves a change out.
-- **"Delete now"** deletes the document, the quotes, the typed text and the file name straight away.
+- **"Delete document"** deletes the document, the quotes, the typed text and the file name straight away.
 - **Daily clean-up:** a scheduled job on the server does the same for documents older than 24 hours. In SQLite, it clears the quotes, the typed text and the file name. It runs once a day, so a file can last up to about 48 hours. The app must refuse to show or download anything older than 24 hours.
 - **We own the clean-up.** If the job stops working, documents pile up without anyone noticing, so it needs a test and a log message in CloudWatch.
 - **Cleared text can stay in the SQLite file** until something overwrites it. Turning on SQLite's `secure_delete` setting overwrites it at once.

@@ -159,6 +159,13 @@ test('a blocked document cannot be downloaded and says why', async () => {
   expect(safety().map((row) => /Passed|Failed|Not run/.exec(row!)![0])).toEqual(['Failed', 'Passed', 'Not run'])
 })
 
+test('the two versions of a blocked change are in the font of the document', async () => {
+  const blocks = REVIEW.blocks.map((block) => ({ ...block, fonts: [madeUpPiece(0, 35, 'Arial', 10)] }) as ParagraphBlock)
+  await open({ ...DONE, blocks }, BLOCKED)
+  const versions = within(region('What went wrong')).getAllByRole('definition')
+  expect(versions.map((one) => one.style.fontFamily)).toEqual(['Arial, sans-serif', 'Arial, sans-serif'])
+})
+
 test('text on solid red stays white, whatever colour the document gives it', async () => {
   const block = { ...paragraph(1, 'Due on 5xJanuary'), fonts: [madeUpPiece(0, 16, 'Arial', 10, { colour: '365F91', bold: true })] }
   await open(DONE, { ...BLOCKED, blocks: [block] })

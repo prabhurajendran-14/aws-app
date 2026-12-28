@@ -145,6 +145,7 @@ function OpenResult({ first, onDeleted }: { first: Opened; onDeleted: (state: De
               <Card title="What went wrong">
                 <BlockedCopy
                   runId={runId} problems={result.problems} marks={result.marks} findingOf={(id) => byId.get(id)}
+                  fontOf={(finding) => fontOfWords(review.blocks, finding)}
                   canUndo={reviewer !== ''} saving={saving} onUndo={undo}
                 />
                 {needsName && (

@@ -201,7 +201,7 @@ test('without an answer about the code the page can still be used', async () => 
 
 test.each([
   ['#/review/run-1', 'Review your document'],
-  ['#/download/run-1', 'Ready'],
+  ['#/download/run-1', 'Preview and download'],
   ['#/report/run-1', 'Change report'],
 ])('%s asks for the code at the same address, and then opens', async (address, heading) => {
   closedApi()
@@ -229,7 +229,7 @@ test('when the 12 hours end on a page, it asks for the code and comes back', asy
   await user.click(screen.getAllByRole('link', { name: /^Preview and download/ })[0])
   await user.type(await field(), CODE)
   await press('Continue')
-  expect(await screen.findByRole('heading', { name: 'Ready' })).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: 'Preview and download' })).toBeTruthy()
   expect(window.location.hash).toBe('#/download/run-1')
 })
 

@@ -25,15 +25,15 @@ Those checks were built and evaluated in the original project. This repository a
 | Backend: checks and API | In `backend/`. Live on AWS, and runs on a laptop |
 | Document type and font choices | Done, in the API and the web page |
 | Non-breaking space and spacing checks | Done, in the API and the web page |
-| Accepting fixes, typed replacements, undo and the corrected `.docx` | Done, in the API and the web page |
+| Applying fixes, Replace wording, undo and the corrected `.docx` | Done, in the API and the web page |
 | Font and size as a fix | Done, in the API and the web page |
 | GitHub to AWS sign-in (OIDC) | Done, tested |
 | Architecture | ECS Fargate behind CloudFront. Live |
 | Storage in S3 and DynamoDB | Live |
-| Deleting documents after 24 hours, or at once with Delete now | Live. Delete now was tried on AWS. The deletion after 24 hours is covered by the automatic tests only |
+| Deleting documents after 24 hours, or at once with Delete document | Live. Delete document was tried on AWS. The deletion after 24 hours is covered by the automatic tests only |
 | One shared access code | Live, and tried on AWS. Off on a laptop unless it is set |
 | Safeguards for the app online: what it needs to start, and limits on checks and on the unpacked size | Live. The limits are covered by the automatic tests only |
-| React web page: upload, review, download, change report, Help and a guided tour with chapters | In `frontend/`. Live on AWS, and runs on a laptop |
+| React web page: upload, review check by check, preview with the original, change report, Help and a guided tour with chapters | In `frontend/`. Live on AWS, and runs on a laptop |
 | Docker images | One image for the page and the API. It runs on AWS and on a laptop |
 | Terraform | In `infra/`. Applied |
 | Pull request and deploy pipelines | In `.github/workflows/`. A pull request runs `verify`, `test` and `build`. A merge into `develop` also runs `deploy` and `verify_deploy`, which release the app ([jobs](docs/deployment/README.md#the-pipelines)) |
@@ -42,7 +42,7 @@ Update this table in the pull request that changes it.
 
 ### What was tested on AWS
 
-The owner did these tests on 28 December 2026. All of them passed. The automatic tests need no AWS: on the same day, 1,744 for the backend and 448 for the web page passed.
+The owner did these tests on 28 December 2026. All of them passed. They were done with the version before the new page design. The automatic tests need no AWS: on the same day, 1,764 for the backend and 476 for the web page passed.
 
 | Test | Result |
 |---|---|
@@ -50,7 +50,7 @@ The owner did these tests on 28 December 2026. All of them passed. The automatic
 | How long a check takes | 20 paragraphs: 6.0 seconds. 400 paragraphs: 16.8 seconds. Each number is from one check |
 | A document of 1,950 paragraphs, close to the limit of 2,000 | With the font Calibri 11, it can be checked, reviewed and downloaded, and Word opens the copy. It is too long for the AI checks, so only the rules ran |
 | Wrong access codes, with a made-up visitor address in each request | After ten wrong codes the app answers 429, so the made-up addresses did not help |
-| Delete now | The file and the text records were gone from S3 and DynamoDB |
+| Delete document | The file and the text records were gone from S3 and DynamoDB |
 | Going around CloudFront | The load balancer is internal, and three direct requests got no answer |
 | A release during a check | A check of 400 paragraphs, started while a new version (#26) was being released, finished normally. `/health` kept answering |
 | A release that is broken on purpose | AWS went back to the old version by itself. `/health` was asked 206 times in 17 minutes, and every answer was good |
@@ -332,7 +332,7 @@ On this computer, a document is in `backend/uploads/`, and its findings and deci
 
 | What | How long |
 |---|---|
-| The document, its name, the quotes and the typed text | 24 hours after the upload, or until **Delete now** on the Download page |
+| The document, its name, the quotes and the typed text | 24 hours after the upload, or until **Delete document** on the Review or the Preview page |
 | Status, counts and decisions, with the reviewer's name and the time | 30 days |
 | The run log, without file names or document text. In `backend/logs/runs.jsonl`, and on the standard output with `aws` | Until you delete it |
 

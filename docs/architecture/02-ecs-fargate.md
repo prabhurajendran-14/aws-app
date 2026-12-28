@@ -75,7 +75,7 @@ This comes from the AWS documentation and the Terraform provider's source code. 
 5. It saves the findings and marks the run `needs_review` or `final`. The document stays in S3.
 6. The page asks "is it ready?" every two seconds, then shows the document with its findings highlighted. The user accepts or rejects fixes, types a replacement, marks the other findings, and can undo any of it. FastAPI reads the original from S3 each time.
 7. For a download, FastAPI builds the corrected copy from the original and the accepted changes, checks it, and sends it straight to the browser. If a safety check fails, there is no file and the page says why. The copy is not stored.
-8. "Delete now" removes the document, the quotes, the typed text and the file name at once. Otherwise they are removed automatically, as described below.
+8. "Delete document" removes the document, the quotes, the typed text and the file name at once. Otherwise they are removed automatically, as described below.
 
 **The weak point is step 4.** The check exists only inside this container. With `stopTimeout` set to 120 in Terraform (the default is 30), a normal release gives it up to 120 seconds to finish. Recorded checks took 4 to 8 seconds. If the container crashes, the check is lost, so the app must mark any run stuck for ten minutes as `failed` and let the user try again. The document is still in S3, so they don't have to upload it a second time.
 
@@ -86,7 +86,7 @@ Results are in **DynamoDB**: one table for runs, findings and review decisions. 
 The Word document is in a **private, encrypted S3 bucket**, separate from the Terraform state. It is kept for about 24 hours, so the user can undo fixes and download a corrected copy, even if a release replaces the container in between.
 
 - **The original is never changed.** The app saves each decision and builds the corrected copy from the original every time, so an undo only leaves a change out.
-- **"Delete now"** deletes the document, the quotes, the typed text and the file name straight away.
+- **"Delete document"** deletes the document, the quotes, the typed text and the file name straight away.
 - **Automatic deletion:** a one-day S3 rule deletes the file. In DynamoDB, the quotes, typed text and file name get a 24-hour expiry. DynamoDB expires whole records, so they must be stored apart from the status, counts and decisions.
 - **AWS deletes late.** S3 counts the day from the next midnight UTC, so a file can last up to about 48 hours. DynamoDB can take a few days. The app must therefore refuse to show or download anything older than 24 hours, even if it still exists.
 - **Versioning stays off** for this bucket. With it on, a deleted document would survive as an old version.

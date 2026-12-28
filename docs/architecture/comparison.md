@@ -19,7 +19,7 @@ Prices are eu-west-2 list prices from AWS's public price list, read on 25 Decemb
 | Results stored in | DynamoDB | DynamoDB | SQLite on the server |
 | Document kept for about 24 hours in | Private S3 bucket | Private S3 bucket | Folder on the server's disk |
 | Automatic deletion by | S3 and DynamoDB expiry | S3 and DynamoDB expiry | Daily job we write |
-| "Delete now" | Yes | Yes | Yes |
+| "Delete document" | Yes | Yes | Yes |
 | HTTPS from | CloudFront | CloudFront | Caddy and Let's Encrypt |
 | Needs a domain | No | No | No, but better with one |
 | Who can read the API key | The worker only | The one container | Everything on the server |
@@ -87,7 +87,7 @@ The app keeps the uploaded document for about 24 hours, so the user can undo fix
 | | Options 1 and 2 | Option 3 |
 |---|---|---|
 | Where | A private, encrypted S3 bucket with versioning off | A folder on the server's encrypted disk |
-| Deleted on request | "Delete now" removes all of it at once | The same |
+| Deleted on request | "Delete document" removes all of it at once | The same |
 | Deleted automatically | One-day S3 rule, and a 24-hour expiry in DynamoDB | Daily clean-up job, for both the folder and SQLite |
 | What stays for 30 days | Status, counts and decisions, with the reviewer's name and the time | The same |
 
@@ -107,7 +107,7 @@ Based on `backend/` at commit `464524f`. FastAPI, LangGraph, the seven rule chec
 
 | Today | Problem | Change |
 |---|---|---|
-| The React page does not show how far a check is, and has no "Delete now" | Both need the changes below | Add them. The rest of the page is built, and Streamlit is removed |
+| The React page does not show how far a check is, and has no "Delete document" | Both need the changes below | Add them. The rest of the page is built, and Streamlit is removed |
 | `POST /check` waits for the whole check | A long check outlasts the web request | Answer at once with a run ID, check in the background, let the page ask for the result |
 | A run is saved only when it finishes | The page can't show progress | Add `checking` and `failed` states, plus `waiting` in Option 1. Mark a run stuck for ten minutes as `failed`, so the user can try again. Until a check finishes, the review endpoints must say so |
 | The original is saved only after the check | A crash loses it, so the user must upload again | Save it first, and delete it if the document is refused |
@@ -115,7 +115,7 @@ Based on `backend/` at commit `464524f`. FastAPI, LangGraph, the seven rule chec
 | Run logs go to a file in the project folder | The file is lost with the container | Write them to standard output, which AWS collects. Leave out the file name |
 | A missing API key quietly gives a rules-only report | A broken release looks healthy | Refuse to start without the key. In Option 1 this applies to the worker only, because the API can't read the key |
 | `/health` always answers `ok` | Rollback depends on this answer | Report unhealthy when set-up is wrong, and include the release version. Don't call Anthropic from it |
-| Nothing is ever deleted | Documents and quotes are kept for good | Add a delete to both storage interfaces, a "Delete now" endpoint and the automatic deletion. If a check is still running, throw its results away |
+| Nothing is ever deleted | Documents and quotes are kept for good | Add a delete to both storage interfaces, a "Delete document" endpoint and the automatic deletion. If a check is still running, throw its results away |
 | Nothing looks at a document's age | AWS and the daily job delete late | Refuse to show, change or download anything more than 24 hours after its upload |
 | Document text is mixed with facts we keep. Findings hold quotes, paragraph text and AI sentences that can quote the document. The history holds typed text. The run holds the file name, twice | Text would outlive the document | Separate them, so the text goes after 24 hours and the status, counts and decisions stay for 30 days |
 | No limit on the total time of a check | 30 AI calls of 60 seconds could take half an hour | Add an overall limit and return a partial report |
@@ -172,7 +172,7 @@ Also set a monthly spend limit in the Anthropic workspace, a daily limit on chec
 
 ### Documents leave the UK
 
-The document text and the file name are sent to Anthropic, which currently offers only "global" or "US" processing and deletes API data within 30 days by default. Deleting a document in our app, even with "Delete now", does not delete Anthropic's copy. That is fine for made-up test documents. Get approval before using real ones.
+The document text and the file name are sent to Anthropic, which currently offers only "global" or "US" processing and deletes API data within 30 days by default. Deleting a document in our app, even with "Delete document", does not delete Anthropic's copy. That is fine for made-up test documents. Get approval before using real ones.
 
 The code can also send run details, such as counts, times and cost, to Langfuse, a tracing service outside AWS. It sends no file name, and no document text unless `capture_content` is switched on. It does so only if Langfuse keys are set, and the AWS setup has none.
 
@@ -195,7 +195,7 @@ The code can also send run details, such as counts, times and cost, to Langfuse,
 - Options 1 and 3 were never built or run on AWS. Option 2 is live, and its rollback was tried ([results](../../README.md#what-was-tested-on-aws)).
 - 60 seconds per document was a guess. On AWS, a check of 400 paragraphs took 16.8 seconds. 0.5 vCPU with 1 GB was enough for every test there. At most 25% of the memory was used, also with 1,950 paragraphs.
 - Lambda's start-up delay and the image size are unknown until the image exists.
-- "Delete now" was tried on AWS, and the file and the text records were gone. The deletion times come from AWS's documentation. Still to test there: that the automatic deletion really removes the document, the quotes, the typed text and the file name, and that none of them reach the logs, even through an error message.
+- "Delete document" was tried on AWS, and the file and the text records were gone. The deletion times come from AWS's documentation. Still to test there: that the automatic deletion really removes the document, the quotes, the typed text and the file name, and that none of them reach the logs, even through an error message.
 - Costs leave out tax, unusual traffic and anything else in the AWS account.
 
 ## Decisions
@@ -204,7 +204,7 @@ The code can also send run details, such as counts, times and cost, to Langfuse,
 |---|---|---|
 | Hosting | Standard ECS on Fargate | Approved, [decision 0005](../decisions/0005-host-on-ecs-fargate.md) |
 | Uploaded documents | Keep for about 24 hours, then delete with the quotes, typed text and file name. The app refuses anything older than 24 hours | Chosen by the owner |
-| "Delete now" | In every option | Chosen by the owner |
+| "Delete document" | In every option | Chosen by the owner |
 | Status, counts and decisions | Keep for 30 days, without document text | Chosen by the owner |
 | Who can get in | One shared access code | Chosen by the owner |
 | After the demo | Switch it off | Chosen by the owner |
