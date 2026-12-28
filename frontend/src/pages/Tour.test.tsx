@@ -83,7 +83,7 @@ test('Finish leads to an own document', async () => {
 
 test('deleting the sample ends the tour, because there is nothing left to show', async () => {
   await take()
-  await goTo(10)
+  await goTo(12)
   apiAnswers(answers({ '/runs/run-1': () => Response.json({ state: 'gone' }) }))
   await user.click(screen.getByRole('button', { name: 'Delete now' }))
   await user.click(screen.getByRole('button', { name: 'Yes, delete it' }))
@@ -95,7 +95,7 @@ test('deleting the sample ends the tour, because there is nothing left to show',
 
 test('Escape first closes the question about deleting, and then the tour', async () => {
   await take()
-  await goTo(10)
+  await goTo(12)
   await user.click(screen.getByRole('button', { name: 'Delete now' }))
   await user.keyboard('{Escape}')
   expect(screen.queryByRole('button', { name: 'Keep it' })).toBeNull()
@@ -108,44 +108,49 @@ test('Escape first closes the question about deleting, and then the tour', async
 
 test('it points at small parts', async () => {
   await take()
-  await goTo(2)
+  await goTo(3)
   expect(within(lit()[0]).getAllByRole('group').map((group) => group.querySelector('legend')!.textContent))
     .toEqual(['Document type', 'Body font'])
   expect(within(lit()[0]).queryByLabelText('Your name')).toBeNull()
-  await goTo(3)
+  await goTo(4)
+  expect(within(lit()[0]).getByLabelText('Word document')).toBeTruthy()
+  expect(within(lit()[0]).queryByRole('button', { name: 'Check document' })).toBeNull()
+  await goTo(5)
   expect(within(lit()[0]).getAllByRole('button')).toHaveLength(3)
   expect(lit()[0].textContent).not.toContain('Passed')
-  await goTo(4)
+  await goTo(6)
   expect(lit()).toEqual([highlight(/^Spacing/), highlight(/^Defined terms/)])
-  await goTo(5)
+  await goTo(7)
   expect(within(lit()[0]).getAllByRole('button').map((button) => button.textContent))
     .toEqual(['Accept', 'Reject', 'Previous', 'Next'])
-  await goTo(9)
+  await goTo(11)
   expect(lit()[0].textContent).toMatch(/^Draft.*decision/)
   expect(within(lit()[0]).queryByRole('link')).toBeNull()
-  await goTo(10)
+  await goTo(12)
   expect(within(lit()[0]).getAllByRole('link').map((link) => link.textContent)).toEqual(['Change report', 'Download draft'])
+  await goTo(15)
+  expect(lit()).toEqual([screen.getByRole('region', { name: 'Summary' })])
 })
 
-test('step 6 selects a red item, and Back a blue one. Nothing is decided', async () => {
+test('step 8 selects a red item, and Back a blue one. Nothing is decided', async () => {
   const fetch = await take()
-  await goTo(5)
+  await goTo(7)
   expect(itemButtons()).toContain('Accept')
   await next()
   expect(within(item()).getByRole('heading').textContent).toBe('Defined terms')
   await waitFor(() => expect(lit()[0]?.textContent).toContain('Correct in Word'))
   expect(lit()[0].textContent).toContain('Not a problem')
   expect(lit()[0].textContent).not.toContain('Previous')
-  expect(title()).toBe(STEPS[5].title)
+  expect(title()).toBe(STEPS[7].title)
   expect(document.activeElement).toBe(within(card()!).getByRole('heading')) // not taken by the item
   await next('Back')
   expect(itemButtons()).toContain('Accept')
   expect(posts(fetch)).toEqual(['/sample'])
 })
 
-test('someone who picks another item at step 6 keeps it', async () => {
+test('someone who picks another item at step 8 keeps it', async () => {
   await take()
-  await goTo(6)
+  await goTo(8)
   await user.click(highlight(/^Spacing/))
   expect(within(item()).getByRole('heading').textContent).toBe('Spacing')
   expect(await within(card()!).findByText(NOT_HERE)).toBeTruthy() // the red buttons
@@ -198,7 +203,7 @@ async function outlinesAfterNext() {
     return new DOMRect(50, this.matches('[data-tour="choices"]') ? 400 : 100, 200, 50)
   })
   await take()
-  await waitFor(() => expect(lit()).not.toEqual([]))
+  await goTo(2) // the welcome and step 2 are about the same part
   const drawn = new Set<string>()
   const watch = new MutationObserver(() => drawn.add(document.querySelector('[data-tour-spotlight] [data-ring]')!.getAttribute('d')!))
   watch.observe(document.querySelector('[data-tour-spotlight]')!, { attributes: true, subtree: true, attributeFilter: ['d'] })
@@ -240,14 +245,14 @@ test('without a name the sample is reviewed as Tour guest, which is not remember
   render(<App />)
   await user.click(screen.getByRole('button', { name: 'Take the tour' }))
   await screen.findByRole('region', { name: 'Tour' })
-  await goTo(5)
+  await goTo(7)
   expect(screen.getByText('Reviewing as Tour guest')).toBeTruthy()
   await press('Accept')
   await screen.findByRole('region', { name: 'Last decision' })
   expect(decisions.map(({ reviewer }) => reviewer)).toEqual(['Tour guest'])
-  await goTo(11)
+  await goTo(13)
   expect(lit()[0].textContent).toContain('Tour guest')
-  await goTo(12)
+  await goTo(STEPS.length)
   await next('Finish')
   expect(screen.getByLabelText<HTMLInputElement>('Your name').value).toBe('')
   expect(localStorage).toHaveLength(0)
@@ -255,7 +260,7 @@ test('without a name the sample is reviewed as Tour guest, which is not remember
 
 test('a saved name is used for the sample too', async () => {
   await take()
-  await goTo(3)
+  await goTo(5)
   expect(screen.getByText('Reviewing as Asha Example')).toBeTruthy()
 })
 
@@ -272,7 +277,7 @@ test('an uploaded file still asks for a name', async () => {
 test('an own document cannot be sent without a name, also after the tour', async () => {
   localStorage.clear()
   const fetch = await take()
-  await goTo(3)
+  await goTo(5)
   await close()
   await user.click(screen.getAllByRole('link', { name: 'Home' })[0])
   await screen.findByRole('heading', { name: 'Check a Word document' })
@@ -294,7 +299,7 @@ test('US and Arial 10 are shown as chosen, and nothing is chosen after closing',
   expect(chosen()).toEqual([])
 })
 
-test.each([['closing', 2], ['closing on another page', 4], ['Finish', 12]])(
+test.each([['closing', 3], ['closing on another page', 6], ['Finish', STEPS.length]])(
   'what the user had chosen is back after %s, also with a refresh in between', async (_name, number) => {
     apiAnswers(answers())
     const page = render(<App />)
@@ -306,9 +311,9 @@ test.each([['closing', 2], ['closing on another page', 4], ['Finish', 12]])(
     page.unmount()
     render(<App />)
     await waitFor(() => expect(lit()).not.toEqual([]))
-    if (number === 12) await next('Finish')
+    if (number === STEPS.length) await next('Finish')
     else await close()
-    if (number === 4) await user.click(screen.getAllByRole('link', { name: 'Home' })[0])
+    if (number === 6) await user.click(screen.getAllByRole('link', { name: 'Home' })[0])
     await screen.findByRole('heading', { name: 'Check a Word document' })
     expect(chosen()).toEqual(['european'])
   })
@@ -334,13 +339,13 @@ test('the place is kept for this tab only, and is gone after closing and after F
   expect(kept()).toBeNull()
   await user.click(screen.getByRole('button', { name: 'Take the tour' }))
   await screen.findByRole('region', { name: 'Tour' })
-  await goTo(12)
+  await goTo(STEPS.length)
   await next('Finish')
   expect(kept()).toBeNull()
 })
 
 test.each([
-  'nonsense', 'null', '[]', '{"runId":"run-1"}', '{"runId":"run-1","at":12}', '{"runId":"run-1","at":-1}', '{"runId":5,"at":1}',
+  'nonsense', 'null', '[]', '{"runId":"run-1"}', '{"runId":"run-1","at":15}', '{"runId":"run-1","at":-1}', '{"runId":5,"at":1}',
 ])('a kept place that makes no sense is ignored: %s', (kept) => {
   sessionStorage.setItem('docqa.tour', kept)
   apiAnswers(answers())
@@ -350,7 +355,7 @@ test.each([
 })
 
 test('a kept place does not open the tour on another document', async () => {
-  sessionStorage.setItem('docqa.tour', '{"runId":"run-1","at":4,"chosen":{}}')
+  sessionStorage.setItem('docqa.tour', '{"runId":"run-1","at":6,"chosen":{}}')
   window.location.hash = '#/review/run-2'
   apiAnswers(answers())
   render(<App />)
@@ -364,9 +369,9 @@ test('without storage in the browser the tour still works', async () => {
   for (const name of ['localStorage', 'sessionStorage'] as const) vi.spyOn(window, name, 'get').mockImplementation(refuse)
   try {
     await take()
-    await goTo(5)
+    await goTo(7)
     expect(screen.getByText('Reviewing as Tour guest')).toBeTruthy()
-    await goTo(12)
+    await goTo(STEPS.length)
     await next('Finish')
     expect(card()).toBeNull()
   } finally {
@@ -378,11 +383,11 @@ test('without storage in the browser the tour still works', async () => {
 
 test('the real buttons work during the tour, and the tour stays where it is', async () => {
   const fetch = await take()
-  await goTo(5)
+  await goTo(7)
   await press('Accept')
   await screen.findByRole('region', { name: 'Last decision' })
   expect(posts(fetch)).toEqual(['/sample', '/runs/run-1/decisions'])
-  expect(title()).toBe(STEPS[4].title)
+  expect(title()).toBe(STEPS[6].title)
 })
 
 test('the arrow keys go back and forward', async () => {
@@ -417,7 +422,7 @@ test('the right arrow does not finish the tour', async () => {
 
 test('Tab leaves the card, so that the whole page can be reached', async () => {
   await take()
-  await goTo(5)
+  await goTo(7)
   await user.tab()
   expect(document.activeElement).toBe(inCard('Back'))
   await user.tab({ shift: true })
@@ -441,7 +446,7 @@ test('it works from the keyboard', async () => {
 
 test('Escape closes a question on the page first, and then the tour', async () => {
   await take()
-  await goTo(7)
+  await goTo(9)
   await user.click(screen.getByRole('button', { name: 'Accept all fixes' }))
   await user.keyboard('{Escape}')
   expect(card()).toBeTruthy()
@@ -458,14 +463,14 @@ test('a name typed on the Upload page is there on the next page', async () => {
   localStorage.clear()
   await take()
   await user.type(screen.getByLabelText('Your name'), 'Asha Example')
-  await goTo(3)
+  await goTo(5)
   expect(screen.getByText('Reviewing as Asha Example')).toBeTruthy()
 })
 
 test('emptying the name field does not wipe the remembered name', async () => {
   await take()
   await user.clear(screen.getByLabelText('Your name'))
-  await goTo(3)
+  await goTo(5)
   expect(screen.getByText('Reviewing as Asha Example')).toBeTruthy()
 })
 
@@ -498,14 +503,13 @@ test('the button cannot be pressed twice', async () => {
 
 test('when a page does not load, Next, Back and the X still work', async () => {
   await take({ '/runs/run-1/review': () => Response.json({ detail: 'Run not found.' }, { status: 404 }) })
-  await next()
-  await next()
+  for (let step = 1; step < 5; step++) await next()
   await screen.findByText('Run not found.')
   expect(await within(card()!).findByText(NOT_HERE)).toBeTruthy()
   await next()
-  expect(title()).toBe(STEPS[3].title)
+  expect(title()).toBe(STEPS[5].title)
   await next('Back')
-  expect(title()).toBe(STEPS[2].title)
+  expect(title()).toBe(STEPS[4].title)
   await close()
   expect(card()).toBeNull()
 })
@@ -514,29 +518,29 @@ test('when a page does not load, Next, Back and the X still work', async () => {
 
 test('the tour follows the user to another page of the same document, and back', async () => {
   await take()
-  await goTo(5)
+  await goTo(7)
   await user.click(screen.getByRole('link', { name: 'Go to download' }))
-  await waitFor(() => expect(title()).toBe(STEPS[7].title))
+  await waitFor(() => expect(title()).toBe(STEPS[9].title))
   act(() => { window.location.hash = '#/review/run-1' }) // what the Back button of the browser does
-  await waitFor(() => expect(title()).toBe(STEPS[4].title))
+  await waitFor(() => expect(title()).toBe(STEPS[6].title))
 })
 
 const VISITS = [
-  ['Upload', 1, async () => {
+  ['Upload', 2, async () => {
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Check document' }).disabled).toBe(false)
     await user.click(screen.getByRole('radio', { name: /^US/ }))
     expect(screen.getByRole<HTMLInputElement>('radio', { name: /^US/ }).checked).toBe(true)
   }],
-  ['Review', 5, async () => {
+  ['Review', 7, async () => {
     await user.click(highlight(/^Spacing/))
     await press('Accept')
     await waitFor(() => expect(within(item()).queryByText('One space after a sentence.')).toBeNull())
   }],
-  ['Download', 9, async () => {
+  ['Download', 11, async () => {
     const link = screen.getByRole('link', { name: 'Download draft' })
     expect(link.getAttribute('href')).toBe('/runs/run-1/corrected')
   }],
-  ['report', 11, async () => {
+  ['report', 13, async () => {
     await user.click(screen.getByRole('link', { name: 'Back to download' }))
     await screen.findByRole('heading', { level: 1, name: 'Draft' })
   }],
@@ -562,7 +566,7 @@ async function uploadOwn() {
 
 test('a file uploaded during the tour gets a new check, and the tour ends', async () => {
   const fetch = await take()
-  await goTo(2)
+  await goTo(4)
   await uploadOwn()
   expect(posts(fetch)).toEqual(['/sample', '/check'])
   expect(card()).toBeNull()
@@ -575,7 +579,7 @@ test('a file uploaded during the tour gets a new check, and the tour ends', asyn
 
 test('a file uploaded after closing the tour gets a new check', async () => {
   const fetch = await take()
-  await goTo(4)
+  await goTo(6)
   await screen.findByText(NOTE)
   await close()
   await user.click(screen.getAllByRole('link', { name: 'Home' })[0])

@@ -33,7 +33,7 @@ export function TourButton({ onStart, first }: Props) {
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         <Button type="button" variant="outline" disabled={opening} onClick={open}>Take the tour</Button>
         <p aria-live="polite" className="text-[15px] text-ink-soft">
-          {opening ? 'Opening the sample…' : 'About two minutes, with a sample document.'}
+          {opening ? 'Opening the sample…' : 'About three minutes, with a sample document.'}
         </p>
       </div>
       {problem && <Message>{problem}</Message>}

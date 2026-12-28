@@ -10,7 +10,7 @@ export const JOURNEY: Entry[] = [
   { term: 'Review', text: 'See the text with every problem marked, and decide on each one. This page is saved as you go, and its address opens the same document again until it is deleted.' },
   { term: 'Download', text: 'Get a new Word file with the changes you approved. It is checked again first.' },
   { term: 'Change report', text: 'See every decision with the person and the time, and print it or save it as a PDF.' },
-  { term: 'Take the tour', text: 'It shows all of this with a sample document, and you can try every button. You need no name: without one, the sample is reviewed as Tour guest. While the tour is on the Upload page it shows US and Arial 10, and your own choices come back when it ends. After a refresh it goes on at the same step.' },
+  { term: 'Take the tour', text: 'It shows all of this with a sample document, and you can try every button. It has four chapters, and you can go to any of them from the card. You need no name: without one, the sample is reviewed as Tour guest. While the tour is on the Upload page it shows US and Arial 10, and your own choices come back when it ends. After a refresh it goes on at the same step.' },
   { term: 'Leaving the tour', text: 'The X or the Escape key closes it, and you stay on the same page. Home closes it too, and goes to the Upload page. The left and right arrow keys go back and forward.' },
 ]
 

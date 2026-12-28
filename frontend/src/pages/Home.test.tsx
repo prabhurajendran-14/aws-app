@@ -115,7 +115,7 @@ test.each(NUMBERS)('step %i: Home is above the dimmed page, and ends the tour', 
 })
 
 test('after Home, the Back button of the browser does not bring the tour back', async () => {
-  await at(5)
+  await at(7)
   await user.click(home())
   await titleOfUpload()
   act(() => { window.location.hash = PAGES.review })
@@ -124,7 +124,7 @@ test('after Home, the Back button of the browser does not bring the tour back', 
 })
 
 test('Home in another tab leaves the tour here alone', async () => {
-  await at(5)
+  await at(7)
   fireEvent.click(home(), { ctrlKey: true })
   expect(card()).toBeTruthy()
   fireEvent.click(home(), { metaKey: true })
@@ -161,7 +161,7 @@ test.each(NUMBERS)('step %i: closing stays on the page and says how to go on', a
 })
 
 test('the message goes away at the next click, which still does its work', async () => {
-  await at(5)
+  await at(7)
   await next('Close tour')
   expect(message()).toBeTruthy()
   await user.keyboard('{Tab}') // not a click
@@ -172,7 +172,7 @@ test('the message goes away at the next click, which still does its work', async
 })
 
 test('it also goes away when the page changes without a click', async () => {
-  await at(9)
+  await at(11)
   await user.keyboard('{Escape}')
   expect(message()).toBeTruthy()
   act(() => { window.location.hash = PAGES.review }) // the Back button of the browser
@@ -193,7 +193,7 @@ test('Finish has its own message, and a new tour starts without the old one', as
 })
 
 test('the message is not printed', async () => {
-  await at(11)
+  await at(13)
   await next('Close tour')
   expect(message()!.className).toContain('print:hidden')
 })

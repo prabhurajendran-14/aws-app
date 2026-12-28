@@ -92,7 +92,7 @@ function Report({ review, result }: Opened) {
       </header>
       <main className="mx-auto my-7 flex max-w-5xl flex-col gap-8 bg-white px-[clamp(20px,4vw,48px)] py-9 shadow-sm print:m-0 print:max-w-none print:gap-6 print:p-0 print:text-[10pt] print:shadow-none">
         <h1 ref={title} tabIndex={-1} className="text-[32px]/tight font-semibold outline-none print:text-[18pt]">Change report</h1>
-        <Part title="Summary">
+        <Part title="Summary" tour="summary">
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-1">
             {facts.map(([fact, value]) => (
               <div key={fact} className="contents">
