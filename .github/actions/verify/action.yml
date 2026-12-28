@@ -1,0 +1,31 @@
+# The steps of the job "verify" in both workflows. They read the code but do not run it, and need no AWS and no keys.
+# An action and not a workflow of its own, because GitHub would then show the job as "... / verify".
+name: Verify
+description: Look for mistakes in the Python, TypeScript and Terraform code without running it
+
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/tools
+    - name: Python, with ruff
+      shell: bash
+      working-directory: backend
+      run: ruff check --no-cache .
+    - name: Web page, with oxlint
+      shell: bash
+      working-directory: frontend
+      run: npm run lint
+    - name: Web page, the TypeScript check
+      shell: bash
+      working-directory: frontend
+      run: npx tsc -b
+    - name: Terraform, the format
+      shell: bash
+      run: terraform fmt -check -recursive infra
+    - name: Terraform, validate both folders without AWS
+      shell: bash
+      run: |
+        for folder in infra/bootstrap infra/app; do
+          terraform -chdir=$folder init -backend=false -input=false
+          terraform -chdir=$folder validate
+        done
