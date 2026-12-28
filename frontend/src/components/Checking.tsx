@@ -13,7 +13,7 @@ export function Checking() {
   useEffect(() => focusTitle(title.current), [])
   return (
     <div className="flex flex-col items-start gap-5">
-      <h1 ref={title} tabIndex={-1} aria-describedby="about-checking" className="text-[28px]/tight font-semibold tracking-tight outline-none">
+      <h1 ref={title} tabIndex={-1} aria-describedby="about-checking" className="text-[28px]/tight font-bold tracking-tight outline-none">
         Checking your document
       </h1>
       <div aria-hidden="true" className="h-1.5 w-full overflow-hidden rounded-full bg-panel">

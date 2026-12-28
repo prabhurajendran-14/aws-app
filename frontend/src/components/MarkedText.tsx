@@ -10,7 +10,7 @@ const LOOKS: Record<MarkLook, string> = {
   fix: 'bg-fix text-inherit',
   flag: `bg-flag-pale text-inherit ${LINE}`,
   word: `bg-transparent text-inherit ${LINE}`,
-  failed: 'bg-flag text-white',
+  failed: 'bg-stop text-white',
 }
 
 const length = (mark: TextMark) => mark.end - mark.start

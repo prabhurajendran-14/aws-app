@@ -3,7 +3,7 @@ import type { Result, Review } from '../types/api'
 export const RESULTS = {
   ready: { name: 'Ready', band: 'bg-done', text: 'text-done' },
   draft: { name: 'Draft', band: 'bg-draft', text: 'text-draft' },
-  blocked: { name: 'Blocked', band: 'bg-flag', text: 'text-flag' },
+  blocked: { name: 'Blocked', band: 'bg-stop', text: 'text-stop' },
 }
 
 export const SAFETY = {

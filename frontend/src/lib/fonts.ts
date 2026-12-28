@@ -5,6 +5,8 @@ const PIXELS_PER_POINT = 1.6 // one scale for all text: larger than in Word, so 
 const SMALLEST = 6 // points; sizes outside these limits would be unreadable or break the page
 const LARGEST = 36
 const LONGEST_NAME = 64
+// Fonts that the app brings along. Their letters are as wide as those of the real ones.
+const SPARE = new Map([['Times New Roman', 'Tinos, serif'], ['Calibri', 'Carlito, sans-serif']])
 const LOWEST_CONTRAST = 3 // against white; below this, text is too pale to read
 
 /**
@@ -15,7 +17,7 @@ const LOWEST_CONTRAST = 3 // against white; below this, text is too pale to read
 function family(font: string | null): string | undefined {
   const safe = font?.replace(/[^\p{L}\p{M}\p{N} ._&+-]/gu, '').slice(0, LONGEST_NAME).trim()
   if (!safe) return undefined
-  return `"${safe}", ${safe === 'Times New Roman' ? 'Tinos, serif' : 'sans-serif'}`
+  return `"${safe}", ${SPARE.get(safe) ?? 'sans-serif'}`
 }
 
 /** How much a colour stands out from white, from 1 to 21, as the web accessibility rules (WCAG) measure it. */

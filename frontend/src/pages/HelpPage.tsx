@@ -103,8 +103,13 @@ function Check({ check }: { check: CheckHelp }) {
 const SECTIONS = ['What the app is for', 'The checks', 'What you can do', 'Colours, lines and marks',
   'Ready, Draft and Blocked', 'Files and limits', 'Messages', 'What is not checked']
 
+type Props = {
+  onTour: (runId: string) => void
+  onCodeNeeded: () => void // the tour needs the access code, which is asked for on the Upload page
+}
+
 /** Everything about the app on one page. It needs no document. */
-export function HelpPage({ onTour }: { onTour: (runId: string) => void }) {
+export function HelpPage({ onTour, onCodeNeeded }: Props) {
   const [help, setHelp] = useState<Help>()
   const [problem, setProblem] = useState('')
   const title = useRef<HTMLHeadingElement>(null)
@@ -125,7 +130,7 @@ export function HelpPage({ onTour }: { onTour: (runId: string) => void }) {
     heading?.focus({ preventScroll: true })
   }
 
-  const waiting = <p className={problem && 'rounded-md bg-flag-pale px-4 py-3'}>{problem || 'Loading…'}</p>
+  const waiting = <p className={problem && 'rounded-md bg-stop-pale px-4 py-3'}>{problem || 'Loading…'}</p>
   return (
     <div className="min-h-screen">
       <title>Help - AI Document QA</title>
@@ -155,7 +160,7 @@ export function HelpPage({ onTour }: { onTour: (runId: string) => void }) {
             one, and get a new file with the changes you approved. Your original file is never changed.
           </p>
           <Explained entries={JOURNEY} />
-          <TourButton onStart={onTour} />
+          <TourButton onStart={onTour} onCodeNeeded={onCodeNeeded} />
         </Section>
 
         <Section title={SECTIONS[1]}>

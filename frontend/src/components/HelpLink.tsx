@@ -5,9 +5,9 @@ export function HelpLink({ className = '' }: { className?: string }) {
   return (
     <a
       href={HELP_ADDRESS} target="_blank"
-      className={`inline-flex min-h-11 items-center font-medium underline print:hidden ${className}`}
+      className={`inline-flex min-h-11 items-center gap-1 px-1 font-semibold underline-offset-4 hover:underline print:hidden ${className}`}
     >
-      Help (opens in a new tab)
+      Help <span aria-hidden="true">↗</span><span className="sr-only"> (opens in a new tab)</span>
     </a>
   )
 }

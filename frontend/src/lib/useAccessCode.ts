@@ -1,19 +1,31 @@
 import { useRef, useState } from 'react'
 import { enterCode, type ApiError } from '../api/client'
 
+export const ENTER_CODE = 'Enter the access code.'
+
 /** The field for the access code, and sending what is in it. The code is only ever in the field itself. */
 export function useAccessCode(onEntered: () => void) {
   const field = useRef<HTMLInputElement>(null)
   const [problem, setProblem] = useState('')
 
+  /** The field says this and takes the focus, also when it already said the same. */
+  function say(words: string) {
+    setProblem(words)
+    if (words) field.current?.focus()
+  }
+
   /** Whether the code was right. When it was not, the field says why. */
   async function send(): Promise<boolean> {
-    if (!field.current?.reportValidity()) return false // the browser says that it is empty
+    const code = field.current?.value.trim()
+    if (!code) {
+      say(ENTER_CODE)
+      return false
+    }
     setProblem('')
     try {
-      await enterCode(field.current.value)
+      await enterCode(code)
     } catch (error) {
-      setProblem((error as ApiError).message)
+      say((error as ApiError).message)
       return false
     }
     onEntered()

@@ -92,3 +92,10 @@ def test_help_through_the_api():
     assert (answer.json()["max_file_mb"], answer.json()["max_paragraphs"]) == (7, 300)
     assert len(answer.json()["checks"]) == 10
     assert answer.json()["known_limits"][0]["title"] == "Some parts of a document are not read"
+
+
+def test_what_is_not_checked_comes_first():
+    """The page shows the first four in Scope, under "What it does not check"."""
+    assert [limit.title for limit in KNOWN_LIMITS[:4]] == [
+        "Some parts of a document are not read", "Headings get fewer checks",
+        "Only main clause numbers are checked", "Some checks are not built yet"]

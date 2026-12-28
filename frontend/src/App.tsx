@@ -35,10 +35,14 @@ export default function App() {
   // Why the server wants the access code. Only the Upload page shows the reason, at its own field.
   const [codeNeeded, setCodeNeeded] = useState<string>()
   useEffect(() => onCodeNeeded((message) => {
-    setCodeNeeded(pageAt(window.location.hash).name === 'upload' ? message : '')
+    // The tour can be started on the Help page too, which then goes to the Upload page. A question whether the
+    // code is needed has no message, and does not take away an earlier one.
+    const isShown = ['upload', 'help'].includes(pageAt(window.location.hash).name)
+    setCodeNeeded((now) => (isShown && message) || now || '')
   }), [])
   const onEntered = () => setCodeNeeded(undefined)
-  const asking = codeNeeded !== undefined && page.name !== 'upload'
+  // The Upload page asks for the code itself, and the Help page is open for everyone.
+  const asking = codeNeeded !== undefined && page.name !== 'upload' && page.name !== 'help'
 
   /** Goes to a step, and to its page. */
   function show(runId: string, at: number) {
@@ -70,7 +74,7 @@ export default function App() {
       case 'review': return <ReviewPage key={page.runId} runId={page.runId} wanted={STEPS[at]?.select} />
       case 'download': return <DownloadPage key={page.runId} runId={page.runId} />
       case 'report': return <ReportPage key={page.runId} runId={page.runId} />
-      case 'help': return <HelpPage onTour={onTour} />
+      case 'help': return <HelpPage onTour={onTour} onCodeNeeded={() => { window.location.hash = UPLOAD_ADDRESS }} />
       case 'upload': return (
         <UploadPage
           chosen={chosen} onChoose={setChosen} touring={at >= 0}

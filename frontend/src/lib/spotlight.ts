@@ -8,9 +8,9 @@ type Size = { width: number; height: number }
 export const AROUND = 8 // between a part and its ring
 export const BESIDE = 6 // between the ring and the arrow
 export const EDGE = 12 // between the card and the edge of the window
-// The strip at the top of the window with the Home button (18 + 44 pixels, see HomeLink.tsx). The card and the
+// The strip at the top of the window with the Home button (10 + 44 pixels, see HomeLink.tsx). The card and the
 // highlighted parts stay below it.
-export const BELOW_HOME = 70
+export const BELOW_HOME = 64
 export const ARROW = 10 // how far the arrow sticks out
 const CLEAR = 40 // above and below a part, so that the arrow beside it is not at a corner of the card
 const PHONE = 768 // below this width the card is never beside a part

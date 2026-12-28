@@ -47,7 +47,7 @@ export function ChangeText({ words, saving, onPreview, onConfirm }: Props) {
           onChange={(event) => type(event.target.value)}
         />
         <div id="change-problem">
-          {problem && <p role="alert" className="rounded-md bg-flag-pale px-3 py-2">{problem}</p>}
+          {problem && <p role="alert" className="rounded-md bg-stop-pale px-3 py-2">{problem}</p>}
         </div>
       </div>
       <Button type="submit" variant={final === undefined ? 'default' : 'outline'} disabled={saving}>Change text</Button>

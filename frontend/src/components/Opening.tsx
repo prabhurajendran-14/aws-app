@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
-import { HelpLink } from './HelpLink'
-import { HomeButton } from './HomeLink'
+import { AppHeader } from './AppHeader'
 import { Message } from './Message'
 
 type Props = {
@@ -22,12 +21,9 @@ export function Opening({ page, waiting, silent = false, problem, action, childr
   return (
     <div className="flex min-h-screen flex-col">
       <title>{`${page} - AI Document QA`}</title>
-      <header className="flex flex-wrap items-center justify-between gap-x-8 bg-primary px-[clamp(20px,2.5vw,32px)] py-4.5 text-white">
-        <HomeButton />
-        <HelpLink />
-      </header>
-      <main className="flex flex-1 flex-col items-center bg-desk px-[clamp(14px,3vw,48px)] py-[clamp(28px,10vh,96px)]">
-        <div data-card className="w-full max-w-[600px] rounded-lg bg-white px-[clamp(20px,5vw,40px)] py-9 shadow-sm">
+      <AppHeader />
+      <main className="flex flex-1 flex-col items-center night px-[clamp(14px,3vw,48px)] py-[clamp(28px,10vh,96px)]">
+        <div data-card className="card w-full max-w-[600px] px-[clamp(20px,5vw,40px)] py-9 shadow-xl">
           <p role="status">{!problem && !children && waiting}</p>
           {!problem && children}
           <p aria-live="polite" className="font-medium not-empty:mt-5">

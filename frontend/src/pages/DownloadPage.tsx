@@ -21,7 +21,7 @@ import type { CheckState, Deletion, Mark, ParagraphBlock, Problem, Result, Revie
 
 const STATUS = {
   passed: { name: 'Passed', colour: '' },
-  failed: { name: 'Failed', colour: 'text-flag' },
+  failed: { name: 'Failed', colour: 'text-stop' },
   not_run: { name: 'Not run', colour: 'text-ink-soft' },
 }
 const MOST_PROBLEMS = 5 // one mistake can damage every paragraph
@@ -227,7 +227,7 @@ function OpenResult({ first, onDeleted }: { first: Opened; onDeleted: (state: De
         </main>
         <aside aria-label="About this copy" className="flex flex-col gap-8 px-[clamp(20px,2.5vw,32px)] pt-7 pb-9">
           {blocked && (
-            <section aria-label="What went wrong" className="flex flex-col gap-3.5 rounded-lg bg-flag-pale p-5">
+            <section aria-label="What went wrong" className="flex flex-col gap-3.5 rounded-lg bg-stop-pale p-5">
               <h2 className="text-[22px] font-semibold">What went wrong</h2>
               <WhatWentWrong
                 problems={result.problems} marks={result.marks} saving={saving} onUndo={undo}
