@@ -301,7 +301,7 @@ Without a setting, a laptop needs no code. To try it, set `DOCQA_ACCESS_CODE` in
 | `GET /access` | `{"needed": true}` when this browser still has to send the code |
 | `POST /access` | Takes `{"code": "..."}` and sets a cookie for 12 hours. 401 for a wrong code, and 429 after ten wrong ones in 10 minutes |
 
-Without the cookie, everything except these two, `/health` and the files of the page answers 401. That includes `/docs`. A new code signs everyone out. Why it works like this is in [decision 0010](docs/decisions/0010-access-code-and-cookie.md).
+Without the cookie, everything except these two, `/health`, `/help` and the files of the page answers 401. That includes `/docs`. A new code signs everyone out. Why it works like this is in [decision 0010](docs/decisions/0010-access-code-and-cookie.md).
 
 ### What is different online
 
