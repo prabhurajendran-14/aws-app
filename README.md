@@ -335,7 +335,11 @@ With `aws` and a name missing or wrong, the app does not start and says which on
 python scripts/check_one.py data/synthetic/dev/engagement_letter_19.docx --rules-only
 ```
 
-This does not ask for the choices. It checks against Calibri 11 pt and leaves out the non-breaking space and spacing checks.
+This checks against Calibri 11 pt and leaves out the non-breaking space and spacing checks. To run them too, give the same two choices as on the web page, always both:
+
+```bash
+python scripts/check_one.py data/synthetic/dev/engagement_letter_19.docx --rules-only --type us --font arial_10
+```
 
 To get a corrected copy of a document with every suggested fix accepted:
 

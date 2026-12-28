@@ -3,6 +3,8 @@
 Status: Accepted
 Date: 2026-12-26
 
+> **Note of 28 December 2026:** `check_one.py` can now take both choices, and then it runs the new checks too. The text below is as it was decided.
+
 ## Why this came up
 
 The user now chooses a document type and a font, and two new checks run: non-breaking spaces and spacing. The evaluation compares the checks with labelled sample documents. Those labels were written before the new checks existed. The samples contain 78 ordinary spaces in text such as `30 days`, and the new check would report each one. None is labelled, so every correct finding would count as a false alarm.
