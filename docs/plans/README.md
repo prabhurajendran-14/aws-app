@@ -11,6 +11,7 @@ Finished plans are history and are not rewritten, so some still have open boxes.
 | [guided-tour.md](guided-tour.md), [chapters](tour-chapters.md) | Finished |
 | [react-frontend.md](react-frontend.md) | Finished |
 | [smart-checklist.md](smart-checklist.md), [step 2](smart-checklist-step-2.md), [step 3](smart-checklist-step-3.md) | Finished |
+| [redesign.md](redesign.md) | In progress |
 | [backend-audit.md](backend-audit.md) | A report from before the backend was changed, not a plan |
 
 ## Template
