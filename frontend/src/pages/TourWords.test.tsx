@@ -175,7 +175,7 @@ test('step 5: the words fit after every single decision, down to the last item',
     await screen.findByText(left > 1 ? `${6 - left} of 5 decided` : 'Everything is decided')
     await waitFor(() => expect(litButtons()).toEqual(expect.arrayContaining(['Undo', ...namedIn(words())])))
   }
-  expect(words()).toContain('already decided')
+  await waitFor(() => expect(words()).toContain('already decided')) // the exact words come with the next frame
 })
 
 test('step 6: after Defined terms the other red item is used, and then a decided one', async () => {
@@ -217,12 +217,17 @@ test('no wrong words are ever drawn, not even for one frame', async () => {
   await decideRed()
   await goTo(3, 'Back')
   const drawn = new Set<string>()
-  let frame = requestAnimationFrame(function look() { // asked for after the tour has asked for its own frame
-    if (title() === 'Blue and red') drawn.add(words())
+  let frames = 0
+  let frame = requestAnimationFrame(function look() {
+    queueMicrotask(() => { // after everything else in this frame, so these are the words that would be drawn
+      if (title() !== 'Blue and red') return
+      drawn.add(words())
+      frames++
+    })
     frame = requestAnimationFrame(look)
   })
   await next()
-  await new Promise((resolve) => setTimeout(resolve, 100))
+  await waitFor(() => expect(frames).toBeGreaterThan(4))
   cancelAnimationFrame(frame)
   expect([...drawn]).toEqual([expect.stringContaining('were red, and they are all decided')])
 })
