@@ -67,7 +67,7 @@ test('the upload page asks for the code above the name', async () => {
   expect(code.autocomplete).toBe('off')
   expect(code.required).toBe(true)
   expect(document.getElementById(code.getAttribute('aria-describedby')!)!.textContent)
-    .toBe('Enter the code you were given to check your own document or to take the tour.')
+    .toBe('Enter the code you were given to check your own document. The tour needs no code.')
   const name = screen.getByLabelText('Your name')
   expect(code.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   expect(screen.queryByRole('alert')).toBeNull() // nothing has gone wrong yet
@@ -94,7 +94,7 @@ test('Check document sends the code first, and then the document', async () => {
   expect([...document.values()]).not.toContain(CODE)
 })
 
-test('Take the tour sends the code first', async () => {
+test('Take the tour sends a typed code first, so that this person has no limits', async () => {
   const { asked } = closedApi()
   render(<App />)
   await user.type(await field(), CODE)
@@ -124,12 +124,12 @@ test.each(['Check document', 'Take the guided tour'])('with a wrong code, %s say
   expect(await screen.findByRole('heading', { name: 'Review your document' })).toBeTruthy()
 })
 
-test.each(['Check document', 'Take the guided tour'])('without a code, %s sends nothing', async (button) => {
+test('without a code, Check document sends nothing', async () => {
   const { asked } = closedApi()
   render(<App />)
   await field()
   await fillIn()
-  await press(button)
+  await press('Check document')
   expect(asked()).toEqual([])
   expect(screen.getByRole('alert').textContent).toBe('Enter the access code.')
   expect(document.activeElement).toBe(await field())
@@ -164,13 +164,13 @@ test('too many wrong codes are explained at the field', async () => {
   expect((await screen.findByRole('alert')).textContent).toBe(words)
 })
 
-test.each(['Check document', 'Take the guided tour'])('when the 12 hours end on the upload page, %s asks for the code and keeps the form', async (button) => {
+test('when the 12 hours end on the upload page, Check document asks for the code and keeps the form', async () => {
   const { cookie } = closedApi({}, true)
   render(<App />)
   await fillIn()
   noField()
   cookie.inside = false
-  await press(button)
+  await press('Check document')
   const code = await field()
   expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual([FIRST])
   await focused(code)
@@ -272,18 +272,17 @@ test('Home on the page that asks goes to the upload page, which asks too', async
   expect(screen.queryByRole('alert')).toBeNull()
 })
 
-test('Help and Scope are open without the code, and the tour in Help leads to the field', async () => {
+test('Help and Scope are open without the code', async () => {
   const { asked } = closedApi({ '/help': () => Response.json({ checks: [], known_limits: [], max_file_mb: 10, max_paragraphs: 2000 }) })
   window.location.hash = '#/help'
   render(<App />)
   expect(await screen.findByText(/A document can have at most 10 MB/)).toBeTruthy()
   noField()
-  await press('Take the guided tour')
-  expect(await screen.findByRole('heading', { name: 'Check a Word document' })).toBeTruthy()
-  await focused(await field())
+  await user.click(screen.getByRole('link', { name: 'Home' }))
+  await field()
   await press('Scope')
   expect(await screen.findByRole('dialog', { name: 'What the app checks' })).toBeTruthy()
-  expect(asked()).toEqual(['/help', '/sample', '/help'])
+  expect(asked()).toEqual(['/help', '/help'])
 })
 
 // --- Where the code may not be --------------------------------------------------------------------------------------

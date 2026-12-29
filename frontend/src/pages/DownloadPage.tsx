@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { checkAccess, correctedUrl, decide, getResult, type ApiError } from '../api/client'
+import { checkOpen, correctedUrl, decide, getResult, type ApiError } from '../api/client'
 import { AppHeader, Banner } from '../components/AppHeader'
 import { BlockedCopy } from '../components/BlockedCopy'
 import { Deleted } from '../components/DeleteDocument'
@@ -57,12 +57,17 @@ function StillOpen({ runId, findings, checks }: { runId: string; findings: Revie
 
 /** The preview of the new copy, its safety checks and the download. */
 export function DownloadPage({ runId }: { runId: string }) {
-  const { opened, problem } = useResult(runId)
+  const { opened, problem, again } = useResult(runId)
   const [deleted, setDeleted] = useState<Deletion['state']>()
   const { endTour } = useContext(Home)
   if (deleted) return <Deleted state={deleted} />
   if (opened) return <OpenResult first={opened} onDeleted={(state) => { setDeleted(state); endTour() }} />
-  return <Opening page="Preview" waiting="Making the new copy and checking it…" problem={problem} />
+  return (
+    <Opening
+      page="Preview" waiting="Making the new copy and checking it…" problem={problem}
+      action={again && <Button type="button" onClick={again}>Try again</Button>}
+    />
+  )
 }
 
 function OpenResult({ first, onDeleted }: { first: Opened; onDeleted: (state: Deletion['state']) => void }) {
@@ -70,6 +75,7 @@ function OpenResult({ first, onDeleted }: { first: Opened; onDeleted: (state: De
   const [reviewer, setReviewer] = useState(() => reviewerOf(first.review))
   const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState('')
+  const [noFile, setNoFile] = useState('') // why the download did not work
   const title = useRef<HTMLHeadingElement>(null)
   useEffect(() => focusTitle(title.current), [])
 
@@ -127,14 +133,21 @@ function OpenResult({ first, onDeleted }: { first: Opened; onDeleted: (state: De
               </Button>
             ) : (
               <Button asChild size="lg">
-                {/* The browser follows the link by itself, so only a question of our own notices the end of the 12 hours. */}
-                <a href={correctedUrl(runId)} download onClick={() => { void checkAccess() }}>
+                {/* The browser follows the link by itself, so only a question of our own hears why there is no file. */}
+                <a
+                  href={correctedUrl(runId)} download
+                  onClick={() => {
+                    setNoFile('')
+                    checkOpen(runId).catch((error: ApiError) => setNoFile(error.message))
+                  }}
+                >
                   {result.result === 'draft' ? 'Download draft' : 'Download Word file'} <span aria-hidden="true">↓</span>
                 </a>
               </Button>
             )}
             <Button asChild variant="outline" size="lg"><a href={reportAddress(runId)}>View report</a></Button>
           </div>
+          {noFile && <div className="w-full"><Message>{noFile}</Message></div>}
         </section>
         <SampleNote review={review} />
         <div className="grid items-start gap-5 min-[1030px]:grid-cols-[minmax(0,1fr)_380px]">

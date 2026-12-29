@@ -4,6 +4,8 @@ Status: Accepted
 Date: 2026-12-27
 
 > **Note of 28 December 2026:** `/help` is on the short list too since the redesign. It says what the app checks, and nothing about any document. The text below is as it was decided.
+>
+> **Note of 29 December 2026:** the guided tour needs no code any more. `POST /sample` is open, and gives a pass for one sample document: [decision 0013](0013-tour-without-the-code.md).
 
 ## Why this came up
 

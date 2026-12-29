@@ -174,7 +174,8 @@ KNOWN_LIMITS = [
     KnownLimit(
         title="There is no sign-in",
         text="There is one shared access code and no accounts. A name is whatever someone types, and anyone "
-             "with the code and the link can open the document.",
+             "with the code and the link can open the document. Only the guided tour needs no code, and it "
+             "opens nothing but its own sample document.",
     ),
     KnownLimit(
         title="Documents are kept for a day",
@@ -192,6 +193,13 @@ KNOWN_LIMITS = [
         text="When the app runs online, at most 2 documents are checked at once and 50 a day, for "
              "everyone together. The page says when you can try again, and a refused upload is not "
              "saved. Check again counts too. The tour does not.",
+    ),
+    KnownLimit(
+        title="The tour without the access code has limits",
+        text="Without the access code, 10 tours can be started in an hour from one network, and 200 in a "
+             "day by everyone together. A tour ends after 2 hours, or when a new version of the app starts. "
+             "One tour can have 200 decisions and typed wording of 500 characters. With the code there are "
+             "none of these limits.",
     ),
     KnownLimit(
         title="The sample's AI results are saved ones",

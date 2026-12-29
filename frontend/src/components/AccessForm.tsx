@@ -1,6 +1,7 @@
-import { useEffect, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
 import { useAccessCode } from '../lib/useAccessCode'
 import { Opening } from './Opening'
+import { TourButton } from './TourButton'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
 import { Label } from './ui/label'
@@ -46,17 +47,31 @@ export function AccessCode({ code: { field, send }, problem, hint }: CodeProps) 
   )
 }
 
-/** In place of any page that the server refuses without the code. The address stays, so the page opens after it. */
-export function AccessForm({ onEntered }: { onEntered: () => void }) {
+type FormProps = {
+  over: string // why the tour does not open this document any more, or ''
+  onEntered: () => void
+  onTour: (runId: string) => void
+}
+
+/** In place of any page that the server does not open. The address stays, so the page opens after the code. */
+export function AccessForm({ over, onEntered, onTour }: FormProps) {
   const code = useAccessCode(onEntered)
   const { field } = code
-  useEffect(() => field.current?.focus(), [field])
+  const why = useRef<HTMLParagraphElement>(null)
+  useEffect(() => (over ? why : field).current?.focus(), [field, over])
+  const tour = <TourButton onStart={onTour} />
   return (
-    <Opening page="Access code" waiting="" problem="">
-      <AccessCode
-        code={code} problem={code.problem}
-        hint="This page needs the access code. You stay in for 12 hours after you enter it."
-      />
+    <Opening page={over ? 'Guided tour' : 'Access code'} waiting="" problem="">
+      <div className="flex flex-col gap-5">
+        {over && <p ref={why} tabIndex={-1} className="text-lg font-semibold outline-none">{over}</p>}
+        {over && tour}
+        <AccessCode
+          code={code} problem={code.problem}
+          hint={over ? 'With the code you can go on where you were. You stay in for 12 hours after you enter it.'
+            : 'This page needs the access code. You stay in for 12 hours after you enter it.'}
+        />
+        {!over && tour}
+      </div>
     </Opening>
   )
 }

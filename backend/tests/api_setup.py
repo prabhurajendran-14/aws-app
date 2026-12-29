@@ -19,6 +19,19 @@ SECRET = "Confidential Zebra"  # stands for document text that must not leak
 UNKNOWN = "/runs/11111111-1111-4111-8111-111111111111"
 
 
+def addresses(routes=None):
+    """Every method and path of the app, also of the routers in it, which FastAPI keeps in objects of their own."""
+    found = set()
+    for route in app.routes if routes is None else routes:
+        if hasattr(route, "original_router"):
+            found |= addresses(route.original_router.routes)
+        elif getattr(route, "methods", None):
+            found |= {(method, route.path) for method in route.methods if method != "HEAD"}
+        else:
+            assert route.name == "frontend", f"Nobody knows which addresses are in {route}."
+    return found
+
+
 class Api:
     def __init__(self, folder, storage):
         self.folder = folder

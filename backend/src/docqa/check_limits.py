@@ -17,6 +17,7 @@ from docqa.review.stores import RunStore
 
 BUSY = "Too many documents are being checked. Try again in a minute."
 USED_UP = "All {} checks for today have been used. Try again after midnight (UTC)."
+NO_TOURS = "All {} tours for today have been used. Try again after midnight (UTC), or enter the access code."
 
 
 class LimitReached(Exception):
@@ -59,3 +60,9 @@ def room_for_check(places: Places, runs: RunStore, settings: Settings, now: date
     except BaseException:
         places.give_back()
         raise
+
+
+def count_tour(runs: RunStore, settings: Settings, now: datetime) -> None:
+    """Before a visitor without the access code gets a tour. Raises LimitReached."""
+    if not runs.count_tour(now, settings.limits.max_tours_per_day):
+        raise LimitReached(NO_TOURS.format(settings.limits.max_tours_per_day))

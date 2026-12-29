@@ -50,9 +50,9 @@ function Part({ title, tour, children }: { title: string; tour?: string; childre
 }
 
 export function ReportPage({ runId }: { runId: string }) {
-  const { opened, problem } = useResult(runId)
+  const { opened, problem, again } = useResult(runId)
   if (opened) return <Report {...opened} />
-  return <Opening page="Change report" waiting="Making the report…" problem={problem} />
+  return <Opening page="Change report" waiting="Making the report…" problem={problem} action={again && <Button type="button" onClick={again}>Try again</Button>} />
 }
 
 /** Every decision that counts now, for the file. It comes from the saved history, without undone decisions. */

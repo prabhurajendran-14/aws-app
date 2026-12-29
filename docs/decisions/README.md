@@ -18,6 +18,7 @@ Accepted notes are not rewritten. If we change our mind, write a new note and ma
 | [0010](0010-access-code-and-cookie.md) | The access code is checked once, then a signed cookie | Accepted |
 | [0011](0011-roles-in-the-first-folder.md) | The roles are in the first Terraform folder | Accepted |
 | [0012](0012-review-check-by-check.md) | The review goes check by check, with two buttons for a finding that needs a person | Accepted |
+| [0013](0013-tour-without-the-code.md) | A tour pass opens one sample document without the access code | Accepted |
 
 ## Template
 

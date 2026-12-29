@@ -16,6 +16,7 @@ One more partition, TO-DELETE, has a record for each run that still has text: pa
 delete it. It never expires, because AWS would then forget a file that could not be deleted.
 
 The partition CHECKS-PER-DAY has a record for each day: part is the date in UTC, and checks how many have begun.
+TOURS-PER-DAY has the same, with tours, for the tours that began without the access code.
 
 Findings are compressed and cut into pieces, because one record holds at most 400 KB.
 """
@@ -45,7 +46,7 @@ from docqa.review.stores import HistoryChanged, file_name, is_run_id
 if TYPE_CHECKING:
     from docqa.workflow import Report
 
-TO_DELETE, CHECKS_PER_DAY = "TO-DELETE", "CHECKS-PER-DAY"
+TO_DELETE, CHECKS_PER_DAY, TOURS_PER_DAY = "TO-DELETE", "CHECKS-PER-DAY", "TOURS-PER-DAY"
 MARK_TRIES = 5  # when something else changes the run at the same moment
 PIECE = 300_000  # bytes
 # One transaction holds at most 4 MB and 100 steps. The margin is for what AWS counts and we cannot see.
@@ -223,12 +224,18 @@ class DynamoRunStore:
             raise
 
     def count_check(self, now: datetime, most: int) -> bool:
+        return self.count_today(CHECKS_PER_DAY, "checks", now, most)
+
+    def count_tour(self, now: datetime, most: int) -> bool:
+        return self.count_today(TOURS_PER_DAY, "tours", now, most)
+
+    def count_today(self, partition: str, what: str, now: datetime, most: int) -> bool:
         """When only the answer of AWS is lost, the next try adds one more. So it can count too many, never too few."""
         try:
             self.client.update_item(
-                TableName=self.table, Key=self.key(CHECKS_PER_DAY, now.astimezone(UTC).date().isoformat()),
-                UpdateExpression="SET expires_at = :expires_at ADD checks :one",
-                ConditionExpression="attribute_not_exists(checks) OR checks < :most",
+                TableName=self.table, Key=self.key(partition, now.astimezone(UTC).date().isoformat()),
+                UpdateExpression=f"SET expires_at = :expires_at ADD {what} :one",
+                ConditionExpression=f"attribute_not_exists({what}) OR {what} < :most",
                 ExpressionAttributeValues=typed({
                     ":one": 1, ":most": most, ":expires_at": int((now + RUN_KEPT).timestamp())}))
         except self.client.exceptions.ConditionalCheckFailedException:

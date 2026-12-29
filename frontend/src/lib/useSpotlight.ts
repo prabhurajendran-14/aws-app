@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import {
-  anchorFor, between, boxesOf, inWindow, outline, panelsOf, partsOf, scrollTo, seenIn, sideFor, together, windowBox, within, type Box,
+  anchorFor, between, boxesOf, inWindow, outline, panelsOf, partsOf, scrollTo, seenIn, sideFor, sizeOf, together, windowBox, within, type Box,
   type Side,
 } from './spotlight'
 import { wordsFor, type Step } from './tour'
@@ -77,7 +77,7 @@ export function useSpotlight(step: Step, card: RefObject<HTMLElement | null>) {
       ]
       if (glide && (next.length !== about.length || next.some((one, at) => one !== about[at]))) glide = undefined
       about = next
-      const size = { width: card.current.offsetWidth, height: card.current.offsetHeight }
+      const size = sizeOf(card.current)
       if (!glide) {
         const scrolls = scrollTo(parts, card.current, step.select && selected)
         const to = boxesOf(parts, size) // where they will be

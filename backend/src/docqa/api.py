@@ -8,7 +8,8 @@ With DOCQA_STORAGE=aws the app is online. It then starts only with an access cod
 bucket that it can use.
 
 With DOCQA_ACCESS_CODE set, everything except /health, /access, /help and the files of the page answers 401
-until the browser has sent the code (api_access.py).
+until the browser has sent the code (api_access.py). Anyone can start the tour: POST /sample then also gives a
+cookie that opens that one sample document for 2 hours (tours.py).
 
 Endpoints:
     GET  /health                    is the service up, which version is it, and is the LLM configured?
@@ -60,7 +61,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel
 
 from docqa import sample, tracing
-from docqa.api_access import add_access_code, use_access_code
+from docqa.api_access import add_access_code, give_tour_pass, has_code, use_access_code
 from docqa.api_errors import ErrorMessage, add_error_handlers, blocked_download
 from docqa.api_frontend import frontend_folder, serve_frontend
 from docqa.api_positions import (
@@ -69,7 +70,7 @@ from docqa.api_positions import (
     result_for_javascript,
     review_for_javascript,
 )
-from docqa.check_limits import Places, room_for_check
+from docqa.check_limits import Places, count_tour, room_for_check
 from docqa.checker import run_check, validate_upload
 from docqa.config import Settings, load_settings
 from docqa.llm_client import LLMClient
@@ -150,9 +151,12 @@ def get_originals(settings: Settings = Depends(get_settings)) -> OriginalStore:
     return open_originals(settings)
 
 
-def get_review_service(runs: RunStore = Depends(get_runs),
+def get_review_service(request: Request,
+                       settings: Settings = Depends(get_settings),
+                       runs: RunStore = Depends(get_runs),
                        originals: OriginalStore = Depends(get_originals)) -> ReviewService:
-    return ReviewService(runs, originals, now=lambda: datetime.now(UTC))
+    return ReviewService(runs, originals, now=lambda: datetime.now(UTC),
+                         tour=None if has_code(request) else settings.limits)
 
 
 def get_places(request: Request) -> Places:
@@ -249,13 +253,23 @@ def check(file: UploadFile,
     return RunOpened(run_id=run_id)
 
 
-@app.post("/sample")
-def open_sample(settings: Settings = Depends(get_settings),
+@app.post("/sample", responses=TRY_LATER)
+def open_sample(request: Request, response: Response,
+                settings: Settings = Depends(get_settings),
+                runs: RunStore = Depends(get_runs),
                 originals: OriginalStore = Depends(get_originals)) -> RunOpened:
     """Check the sample document of the tour. It takes no input, and never calls the AI: the AI's
-    answers are saved ones. So it counts for no limit. Each call gives a new document without decisions."""
+    answers are saved ones. So it counts as no check. Each call gives a new document without decisions.
+
+    Without the access code, the answer sets a cookie that opens this one document for 2 hours. Then there are
+    limits: so many tours in an hour for one visitor, and in a day for everyone.
+    """
+    if not has_code(request):
+        count_tour(runs, settings, datetime.now(UTC))
     run_id, data = sample.check_sample(settings)
     originals.save(run_id, data)
+    if not has_code(request):
+        give_tour_pass(request, response, run_id)
     return RunOpened(run_id=run_id)
 
 
