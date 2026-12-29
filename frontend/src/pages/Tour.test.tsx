@@ -268,6 +268,22 @@ test('each step begins at its title, also when the text of the one before was sc
   expect(text.scrollTop).toBe(0)
 })
 
+test.each([[true, 'instant'], [false, 'smooth']])('an opened answer is scrolled into view inside the card. Less motion: %s', async (less, behavior) => {
+  reduceMotion(less)
+  await take()
+  await goTo(4)
+  const text = card()!.querySelector<HTMLElement>('[data-tour-scrolls]')!
+  const scrolled = vi.fn()
+  text.scrollTo = scrolled
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    if (this === text) return new DOMRect(0, 100, 300, 150)
+    return this.matches('[data-opened-question]') ? new DOMRect(0, 200, 300, 110) : new DOMRect(0, 0, 300, 50)
+  })
+  await next('Which files can I use?')
+  vi.restoreAllMocks()
+  expect(scrolled.mock.calls).toEqual([[{ top: 60, behavior }]]) // it ended 60 pixels below the text
+})
+
 test('Back goes all the way back', async () => {
   await take()
   await goTo(STEPS.length)

@@ -60,7 +60,7 @@ export function Questions({ questions, opened, onOpen }: QuestionsProps) {
       {questions.map(({ question, answer }) => {
         const isOpen = question === opened
         return (
-          <div key={question} className="flex flex-col">
+          <div key={question} data-opened-question={isOpen || undefined} className="flex flex-col">
             <button
               type="button" aria-expanded={isOpen} onClick={() => onOpen(isOpen ? undefined : question)}
               className={`${LINK} flex items-center justify-between gap-2 font-medium`}

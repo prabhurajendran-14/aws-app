@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { anchorFor, AROUND, BELOW_HOME, between, boxesOf, partsOf, scrollTo, sideFor, sizeOf, together, windowBox, type Box } from './spotlight'
+import { anchorFor, AROUND, BELOW_HOME, between, boxesOf, partsOf, placeOfQuestion, scrollTo, sideFor, sizeOf, together, windowBox, type Box } from './spotlight'
 
 const box = (left: number, top: number, width: number, height: number): Box =>
   ({ left, top, right: left + width, bottom: top + height })
@@ -36,6 +36,22 @@ test('the card says how high it wants to be, also while it has less room', () =>
   height(text, 'scrollHeight', 900)
   expect(sizeOf(card).height).toBe(400) // its own limit
   card.remove()
+})
+
+test.each([
+  ['below what can be seen', 210, 100, 80 + 60],
+  ['higher than the card, so it starts at the top', 210, 400, 80 + 110],
+  ['above what can be seen', 70, 100, 80 - 30],
+  ['in view', 120, 100, 80],
+])('an opened question %s', (_name, top, height, expected) => {
+  const text = document.createElement('div')
+  text.innerHTML = '<div data-opened-question></div>'
+  text.scrollTop = 80
+  text.getBoundingClientRect = () => new DOMRect(0, 100, 300, 150)
+  text.firstElementChild!.getBoundingClientRect = () => new DOMRect(0, top, 300, height)
+  expect(placeOfQuestion(text)).toBe(expected)
+  text.innerHTML = '' // no question is open
+  expect(placeOfQuestion(text)).toBe(80)
 })
 
 test('the card stays on its side while there is room', () => {
