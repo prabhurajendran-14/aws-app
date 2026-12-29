@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { anchorFor, AROUND, BELOW_HOME, between, boxesOf, partsOf, scrollTo, sideFor, together, windowBox, type Box } from './spotlight'
+import { anchorFor, AROUND, BELOW_HOME, between, boxesOf, partsOf, scrollTo, sideFor, sizeOf, together, windowBox, type Box } from './spotlight'
 
 const box = (left: number, top: number, width: number, height: number): Box =>
   ({ left, top, right: left + width, bottom: top + height })
@@ -18,6 +18,24 @@ test.each([
   ['where most of it fits, when it fits nowhere', box(0, 150, 1280, 520), LAPTOP, 'top'],
 ])('the card goes %s', (_name, part, window, side) => {
   expect(sideFor(part, CARD, window)).toBe(side)
+})
+
+test('the card says how high it wants to be, also while it has less room', () => {
+  const card = document.createElement('div')
+  card.innerHTML = '<div data-tour-content style="max-height: 400px"><div data-tour-scrolls></div></div>'
+  document.body.append(card)
+  const height = (of: Element, name: string, value: number) => Object.defineProperty(of, name, { value, configurable: true })
+  const text = card.querySelector('[data-tour-scrolls]')!
+  height(card, 'offsetWidth', 360)
+  height(card, 'offsetHeight', 200)
+  height(text, 'clientHeight', 100)
+  height(text, 'scrollHeight', 100)
+  expect(sizeOf(card)).toEqual({ width: 360, height: 200 }) // all of it can be seen
+  height(text, 'scrollHeight', 250)
+  expect(sizeOf(card).height).toBe(350) // 150 pixels are hidden
+  height(text, 'scrollHeight', 900)
+  expect(sizeOf(card).height).toBe(400) // its own limit
+  card.remove()
 })
 
 test('the card stays on its side while there is room', () => {

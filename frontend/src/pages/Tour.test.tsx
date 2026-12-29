@@ -257,6 +257,17 @@ test('with reduced motion it is there at once', async () => {
   expect(await outlinesAfterNext()).toBe(1)
 })
 
+test('each step begins at its title, also when the text of the one before was scrolled', async () => {
+  await take()
+  await goTo(4)
+  const text = card()!.querySelector('[data-tour-scrolls]')!
+  text.scrollTop = 80
+  await next('Which files can I use?')
+  expect(text.scrollTop).toBe(80) // a question opens where it is
+  await next()
+  expect(text.scrollTop).toBe(0)
+})
+
 test('Back goes all the way back', async () => {
   await take()
   await goTo(STEPS.length)

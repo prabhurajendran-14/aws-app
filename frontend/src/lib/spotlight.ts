@@ -153,6 +153,15 @@ export function outline(boxes: Box[]): string {
   }).join('')
 }
 
+/** How large the card wants to be. It is lower while there is less room, and then its text scrolls. */
+export function sizeOf(card: HTMLElement): Size {
+  const [content, text] = ['[data-tour-content]', '[data-tour-scrolls]'].map((name) => card.querySelector<HTMLElement>(name))
+  const hidden = text ? text.scrollHeight - text.clientHeight : 0
+  const most = content ? parseFloat(getComputedStyle(content).maxHeight) : NaN // in pixels, or not a number
+  const height = Math.min(card.offsetHeight + hidden, most || Infinity)
+  return { width: card.offsetWidth, height: Math.max(height, card.offsetHeight) }
+}
+
 /** Scrolls so that the parts and the card fit, and says how far everything scrolled. It moves nothing
  * that is in the right place already. selected: something in the text that is good to see too. */
 export function scrollTo(
@@ -162,7 +171,7 @@ export function scrollTo(
   const last = parts[parts.length - 1] // the last decision, if it is a part too, always stays in view
   const panels = panelsOf(last)
   const start = [...panels, page].map((box) => ({ box, from: box.scrollTop }))
-  const size = { width: card.offsetWidth, height: card.offsetHeight }
+  const size = sizeOf(card)
   selected?.scrollIntoView({ block: 'nearest' })
 
   for (const panel of panels) {

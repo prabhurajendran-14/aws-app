@@ -24,6 +24,7 @@ const BARS = { done: 'bg-primary/45', now: 'bg-primary', later: 'bg-divider' }
 export function TourCard({ step, number, count, onMove, onClose, onFinish }: Props) {
   const card = useRef<HTMLDivElement>(null)
   const title = useRef<HTMLHeadingElement>(null)
+  const text = useRef<HTMLDivElement>(null)
   const opener = useRef<HTMLButtonElement>(null)
   const { words, lit, missing, side, anchor, drawing } = useSpotlight(step, card)
   // The list of chapters or the answer that the user opened, until the tour is at another step.
@@ -42,6 +43,7 @@ export function TourCard({ step, number, count, onMove, onClose, onFinish }: Pro
       open(undefined)
       onMove(steps)
     })
+    if (text.current) text.current.scrollTop = 0 // each step begins at its title
     title.current?.focus({ preventScroll: true })
   }
 
@@ -86,16 +88,18 @@ export function TourCard({ step, number, count, onMove, onClose, onFinish }: Pro
             title.current?.focus({ preventScroll: true })
           }}
           onCloseAutoFocus={(event) => event.preventDefault()}
-          className="z-20 w-[360px] max-w-[calc(100vw-24px)] rounded-lg bg-white shadow-xl ring-2 ring-primary print:hidden"
+          // Never higher than the room on its side, or the X or Next would be outside the window.
+          className="z-20 flex max-h-(--radix-popover-content-available-height) w-[360px] max-w-[calc(100vw-24px)] flex-col rounded-lg bg-white shadow-xl ring-2 ring-primary print:hidden"
         >
           {/* A Popover keeps Tab inside. Here it must lead to the page, whose buttons can be tried. */}
           <div
+            data-tour-content
             // On a phone, the Review page has a panel at the lower edge, so there is less room for the card.
-            className={`flex max-h-[calc(100dvh-10rem)] flex-col ${step.select || (listing && step.page === 'review') ? 'max-md:max-h-[40dvh]' : ''} ${isFirst ? 'pt-1' : 'pt-11'}`}
+            className={`flex max-h-[calc(100dvh-10rem)] min-h-0 flex-col ${step.select || (listing && step.page === 'review') ? 'max-md:max-h-[40dvh]' : ''} ${isFirst ? 'pt-1' : 'pt-11'}`}
             onKeyDown={(event) => { if (event.key === 'Tab') event.stopPropagation() }}
           >
             {/* Only this scrolls, so that Back and Next can always be seen. */}
-            <div className={`flex min-h-0 flex-col gap-3 overflow-y-auto px-4 pb-3 ${isFirst ? 'pt-3' : 'pt-0.5'}`}>
+            <div ref={text} data-tour-scrolls className={`flex min-h-0 flex-col gap-3 overflow-y-auto px-4 pb-3 ${isFirst ? 'pt-3' : 'pt-0.5'}`}>
               <div aria-live="polite" className="flex flex-col gap-1.5">
                 <h2 ref={title} tabIndex={-1} className={`text-lg/tight font-semibold outline-none ${isFirst ? 'pr-9' : ''}`}>{step.title}</h2>
                 {!listing && (
