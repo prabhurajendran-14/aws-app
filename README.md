@@ -267,7 +267,7 @@ Open <http://127.0.0.1:8000/docs> and use `POST /check` to upload a `.docx`. Two
 
 `GET /help` gives the parts of the Help page that depend on the checks: their names and descriptions, the known limits and the size limits. It is open without the access code.
 
-`POST /sample` checks the made-up sample document of the tour instead. It takes no input, needs no API key and costs nothing, because its AI answers are saved ones ([decision 0008](docs/decisions/0008-tour-uses-saved-ai-answers.md)).
+`POST /sample` checks the made-up sample document of the tour instead. It takes no input, needs no access code and no API key and costs nothing, because its AI answers are saved ones ([decision 0008](docs/decisions/0008-tour-uses-saved-ai-answers.md)).
 
 `POST /check` answers at once with a `run_id`, and the check runs in the background. A wrong file type, a file that is too large and one that is not a real `.docx` are refused in that answer. A `.docx` is a zip file, so a small one that unpacks to more than 50 MB is refused too. Ask for the status until it is `ready`, then review the document:
 
@@ -301,7 +301,23 @@ Without a setting, a laptop needs no code. To try it, set `DOCQA_ACCESS_CODE` in
 | `GET /access` | `{"needed": true}` when this browser still has to send the code |
 | `POST /access` | Takes `{"code": "..."}` and sets a cookie for 12 hours. 401 for a wrong code, and 429 after ten wrong ones in 10 minutes |
 
-Without the cookie, everything except these two, `/health`, `/help` and the files of the page answers 401. That includes `/docs`. A new code signs everyone out. Why it works like this is in [decision 0010](docs/decisions/0010-access-code-and-cookie.md).
+Without the cookie, everything except these two, `/health`, `/help`, `/sample` and the files of the page answers 401. That includes `/docs`. A new code signs everyone out. Why it works like this is in [decision 0010](docs/decisions/0010-access-code-and-cookie.md).
+
+### The tour without the code
+
+Anyone can take the guided tour. Without the access code, `POST /sample` also sets a **tour pass**: a signed cookie that opens that one sample document for 2 hours, and nothing else. It opens these addresses of its own run:
+
+`GET /runs/{run_id}`, `DELETE /runs/{run_id}`, `GET .../status`, `GET .../review`, `POST .../preview`, `POST .../decisions`, `GET .../history`, `GET .../result`, `GET .../original` and `GET .../corrected`.
+
+| Limit without the code | Setting in `backend/config.yaml` |
+|---|---|
+| 10 tours an hour for one visitor address | `max_tours_per_hour` |
+| 200 tours a day for everyone, only online | `max_tours_per_day` |
+| 120 requests a minute for one tour | `max_tour_requests_per_minute` |
+| 200 decisions in one tour | `max_tour_decisions` |
+| 500 characters of typed wording | `max_tour_characters` |
+
+At a limit the answer is 429, or 422 for wording that is too long. A pass that no longer opens its document gives 401 with `"tour_over": true`. The key of the pass is made when the app starts, so a restart ends the open tours. Why it works like this is in [decision 0013](docs/decisions/0013-tour-without-the-code.md).
 
 ### What is different online
 

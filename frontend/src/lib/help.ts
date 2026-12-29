@@ -10,14 +10,14 @@ export const JOURNEY: Entry[] = [
   { term: 'Review', text: 'Go through the findings check by check, and decide on each one. This page is saved as you go, and its address opens the same document again until it is deleted.' },
   { term: 'Preview and download', text: 'See the new copy, switch to your original to compare, and get a new Word file with the changes you approved. It is checked again first.' },
   { term: 'Change report', text: 'See every decision with the person and the time, and print it or save it as a PDF.' },
-  { term: 'Take the guided tour', text: 'It shows all of this with a sample document, and you can try every button. It has four chapters, and you can go to any of them from the card. You need no name: without one, the sample is reviewed as Tour guest. While the tour is on the Upload page it shows US and Arial 10, and your own choices come back when it ends. After a refresh it goes on at the same step.' },
+  { term: 'Take the guided tour', text: 'It shows all of this with a sample document, and you can try every button. It needs no access code. Without one, the sample stays open for 2 hours, also after you close the tour. It has four chapters, and you can go to any of them from the card. You need no name: without one, the sample is reviewed as Tour guest. While the tour is on the Upload page it shows US and Arial 10, and your own choices come back when it ends. After a refresh it goes on at the same step.' },
   { term: 'Leaving the tour', text: 'The X or the Escape key closes it, and you stay on the same page. Home closes it too, and goes to the Upload page. The left and right arrow keys go back and forward.' },
 ]
 
 /** Every action, and what it does to the Word file. */
 export const ACTIONS: { title: string; entries: Entry[] }[] = [
   { title: 'Before the check', entries: [
-    { term: 'Access code', text: 'One code for everyone who may use the app. The page asks for it only when it is needed, and then you are in for 12 hours in this browser. The page does not keep the code.' },
+    { term: 'Access code', text: 'One code for everyone who may check their own documents. The tour needs none. The page asks for it only when it is needed, and then you are in for 12 hours in this browser. The page does not keep the code.' },
     { term: 'Continue', text: 'It sends the access code on a page that you opened directly, or that was open when the 12 hours ended. The page then opens at the same address. Saved decisions are still there.' },
     { term: 'Your name', text: 'It is saved with every decision and shown in the change report. It is remembered in this browser. It is not written in the Word file. Your own documents always need it.' },
     { term: 'Document type', text: 'It sets the spaces after a sentence: two for a US document, one for a European, financial or marketing document.' },
@@ -89,11 +89,21 @@ export const SAFETY_HELP = {
 /** What the page can say, and what to do. The words are the first ones of the message. */
 export const MESSAGES: { title: string; entries: Entry[] }[] = [
   { title: 'About the access code', entries: [
-    { term: 'Enter the access code first.', text: 'This browser has not sent the code yet, or the 12 hours are over. Type it in the field Access code.' },
+    { term: 'Enter the access code first.', text: 'This browser has not sent the code yet, or the 12 hours are over. Type it in the field Access code. Only the tour works without it.' },
     { term: 'Enter the access code.', text: 'The field is empty.' },
     { term: 'This access code is not right.', text: 'Type it again. If it was changed, ask the person who gave it to you for the new one.' },
     { term: 'Too many wrong codes.', text: 'There were ten wrong tries from your address in 10 minutes. Wait 10 minutes. Until then the right code is refused too.' },
     { term: 'This app is not set up correctly.', text: 'Nobody can get in at the moment. Tell the person who runs the app.' },
+  ] },
+  { title: 'During a tour without the access code', entries: [
+    { term: 'This tour has ended.', text: 'The 2 hours are over, or a new version of the app was started. Start a new tour, or enter the access code to go on with the same document.' },
+    { term: 'Your tour opens only its own sample document.', text: 'You started a newer tour, or followed a link to another document. That one needs the access code.' },
+    { term: '… tours were started from your network in the last hour.', text: 'People in one office often share an address, and the tours of all of them count. Try again later, or enter the access code, which has no such limit.' },
+    { term: 'All … tours for today have been used.', text: 'There is a limit for each day, for all visitors together. A new day begins at midnight UTC. With the access code you can still take the tour.' },
+    { term: 'That was a lot in one minute.', text: 'Wait a minute and press the button again. Everything you decided before is saved.' },
+    { term: 'This tour has reached its … decisions.', text: 'All of them are saved, and you can still download the copy. Start a new tour to decide more.' },
+    { term: 'In the tour, your wording can have at most … characters.', text: 'Type a shorter text.' },
+    { term: 'That is too much text for the tour.', text: 'The page sent more than the tour takes. Type a shorter text.' },
   ] },
   { title: 'When you upload, and during the check', entries: [
     { term: 'Choose a Word document to upload.', text: 'No file has been chosen yet.' },

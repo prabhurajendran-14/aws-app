@@ -3,6 +3,8 @@
 Status: Accepted
 Date: 2026-12-27
 
+> **Note of 29 December 2026:** the tour can now be taken without the access code, so there are limits for it: [decision 0013](0013-tour-without-the-code.md).
+
 ## Why this came up
 
 The guided tour needs a checked document that is the same every time. It must cost nothing and work without an API key. It must also never mix up saved AI answers with an uploaded document.

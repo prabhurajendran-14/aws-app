@@ -113,7 +113,7 @@ The corrected file does not mark the app's changes as tracked changes. The chang
 
 ### There is no sign-in
 
-There is one shared access code and no accounts. A name is whatever someone types, and anyone with the code and the link can open the document.
+There is one shared access code and no accounts. A name is whatever someone types, and anyone with the code and the link can open the document. Only the guided tour needs no code, and it opens nothing but its own sample document.
 
 - **Why:** one code is quick to build and easy to hand out, and it is enough for a demo with made-up documents ([comparison](architecture/comparison.md#who-can-get-in)). On a laptop the code is off unless it is set.
 - **Next:** real accounts, only if the app is used after the demo.
@@ -138,6 +138,13 @@ When the app runs online, at most 2 documents are checked at once and 50 a day, 
 
 - **Why:** the container is small, and each check costs money for the AI. Both numbers are the owner's choice and are in `config.yaml`. A day begins at midnight UTC. The checks at once are counted in memory, so during a release, when two versions run for a short time, there can be twice as many. The checks of the day are counted in the table, so a restart changes nothing. A check that fails has still used up one.
 - **Next:** change the numbers after the demo has shown what is needed.
+
+### The tour without the access code has limits
+
+Without the access code, 10 tours can be started in an hour from one network, and 200 in a day by everyone together. A tour ends after 2 hours, or when a new version of the app starts. One tour can have 200 decisions and typed wording of 500 characters. With the code there are none of these limits.
+
+- **Why:** everyone can reach the tour, so it must not keep the small container busy ([decision 0013](decisions/0013-tour-without-the-code.md)). The numbers are the owner's choice and are in `config.yaml`. The tours of an hour are counted in memory, so a restart forgets them.
+- **Next:** change the numbers if real visitors reach them.
 
 ### The sample's AI results are saved ones
 
