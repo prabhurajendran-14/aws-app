@@ -69,6 +69,9 @@ class RunStore(Protocol):
         """Adds one to the checks of this day (UTC), all in one step. False, with nothing added, if there are
         already so many. Only online: a laptop has no limit and does not count."""
 
+    def count_tour(self, now: datetime, most: int) -> bool:
+        """The same for the tours that visitors start without the access code."""
+
     # Deleting a document, in this order. review/deletion.py is the only caller. Every step can be repeated.
 
     def mark_deleted(self, run_id: str, now: datetime) -> None:
@@ -172,6 +175,9 @@ class SqliteRunStore:
         return storage.get_record(self.conn, run_id)
 
     def count_check(self, now: datetime, most: int) -> bool:
+        return True
+
+    def count_tour(self, now: datetime, most: int) -> bool:
         return True
 
     def mark_deleted(self, run_id: str, now: datetime) -> None:

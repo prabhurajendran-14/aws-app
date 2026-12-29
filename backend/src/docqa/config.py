@@ -49,6 +49,12 @@ class Limits(BaseModel):
     # Online only, for everyone together (check_limits.py).
     max_checks_at_once: int = Field(default=2, ge=1)
     max_checks_per_day: int = Field(default=50, ge=1)
+    # Only for visitors who take the tour without the access code (tours.py).
+    max_tours_per_hour: int = Field(default=10, ge=1)  # for one visitor address
+    max_tours_per_day: int = Field(default=200, ge=1)  # for everyone together, online only
+    max_tour_requests_per_minute: int = Field(default=120, ge=1)  # for one tour
+    max_tour_decisions: int = Field(default=200, ge=1)  # in one tour
+    max_tour_characters: int = Field(default=500, ge=1)  # in typed wording
 
 
 class Routing(BaseModel):

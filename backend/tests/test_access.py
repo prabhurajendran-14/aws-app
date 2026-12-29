@@ -2,7 +2,7 @@
 import logging
 
 import pytest
-from api_setup import says
+from api_setup import addresses, says
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from word_xml import docx_with, paragraph, run
@@ -94,16 +94,14 @@ def made_at(clock, hours_ago=0.0, code=CODE):
 
 def closed_requests():
     """Taken from the app, so that a new address is tested too."""
-    for route in app.routes:
-        for method in sorted(getattr(route, "methods", None) or ()):
-            if route.path not in OPEN and method != "HEAD":
-                yield method, route.path
+    return [(method, path) for method, path in sorted(addresses())
+            if path not in OPEN and (method, path) != ("POST", "/sample")]
 
 
 def test_every_address_needs_the_code(site):
-    requests = list(closed_requests())
+    requests = closed_requests()
     paths = {path for _, path in requests}
-    assert {"/docs", "/openapi.json", "/sample", "/check", "/runs/{run_id}/corrected",
+    assert {"/docs", "/openapi.json", "/check", "/runs/{run_id}/corrected",
             "/runs/{run_id}/original"} <= paths
     for method, path in requests:
         answer = site.browser().request(method, path.replace("{run_id}", RUN))

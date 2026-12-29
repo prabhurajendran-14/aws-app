@@ -11,6 +11,8 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 from datetime import datetime
 from typing import get_args
 
+from docqa.check_limits import LimitReached
+from docqa.config import Limits
 from docqa.fonts import FontReader
 from docqa.review.checklist import check_states
 from docqa.review.decisions import DecisionRefused, current, possible_actions
@@ -56,7 +58,7 @@ from docqa.review.shown_fonts import look_after, look_before, read_shown, with_f
 from docqa.review.state import CHECK_STOPPED, STILL_CHECKING, DocumentDeleted, is_forgotten, state_of, status_of
 from docqa.review.stores import OriginalStore, RunStore
 from docqa.review.text_look import LookReader
-from docqa.review.typed_text import cannot_type, final_text, overlap, typed_edits
+from docqa.review.typed_text import TypedTextError, cannot_type, final_text, overlap, typed_edits
 from docqa.review.word_text import CannotEdit, corrected_docx, open_fields
 from docqa.skills.llm import LLM_SKILLS
 from docqa.skills.rules import font_and_size
@@ -232,15 +234,20 @@ class OpenReview:
 
 
 class ReviewService:
-    def __init__(self, runs: RunStore, originals: OriginalStore, now: Callable[[], datetime]) -> None:
+    def __init__(self, runs: RunStore, originals: OriginalStore, now: Callable[[], datetime],
+                 tour: Limits | None = None) -> None:
+        """tour: set for a visitor without the access code. Then only sample documents exist, with these limits."""
         self.runs = runs
         self.originals = originals
         self.now = now
+        self.tour = tour
 
     def any_record(self, run_id: str) -> RunRecord:
         """A run, also while it is being checked, and after its document is deleted."""
         record = self.runs.record(run_id)
         if record is None or is_forgotten(record, self.now()):
+            raise RunNotFound(run_id)
+        if self.tour and not (record.log and record.log.saved_ai_answers):
             raise RunNotFound(run_id)
         return record
 
@@ -321,6 +328,9 @@ class ReviewService:
 
     def check_typed(self, state: OpenReview, finding_id: int, text: str) -> str:
         state.check_actions("replace", [finding_id])
+        if self.tour and len(text) > self.tour.max_tour_characters:
+            raise TypedTextError(
+                f"In the tour, your wording can have at most {self.tour.max_tour_characters} characters.")
         finding = state.findings[finding_id]
         edits = state.typed(finding, text)
         state.check_together({finding_id: edits})
@@ -329,6 +339,9 @@ class ReviewService:
     def decide(self, run_id: str, request: DecisionRequest) -> Review:
         """Save one decision for all the findings in the request, or for none of them."""
         state = self.open(run_id)
+        if self.tour and len(state.history) >= self.tour.max_tour_decisions:
+            raise LimitReached(f"This tour has reached its {self.tour.max_tour_decisions} decisions. All of them are "
+                               "saved. Start a new tour, or enter the access code.")
         text = None
         if request.action == "replace":
             text = self.check_typed(state, request.finding_ids[0], request.text or "")

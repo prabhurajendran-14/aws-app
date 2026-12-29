@@ -1,11 +1,12 @@
-"""Ask for the access code before anything else in the API.
+"""Ask for the access code before anything else in the API. Without it, only the guided tour is open.
 
-A new address is closed unless it is added to OPEN here. The functions are async, so they all run in the event
-loop, one after another, which Access needs.
+A new address is closed unless it is added to OPEN or IN_TOUR here. The functions are async, so they all run in the
+event loop, one after another, which Access and Tours need.
 """
 from __future__ import annotations
 
 import logging
+import re
 import time
 from collections.abc import Callable
 from typing import Annotated
@@ -14,11 +15,12 @@ from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, StringConstraints
 from starlette.requests import HTTPConnection
-from starlette.types import ASGIApp, Receive, Scope, Send
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from docqa.access import LASTS, Access, TooManyTries, UnclearVisitor, visitor_of
 from docqa.api_errors import ErrorMessage, answer
 from docqa.config import Settings
+from docqa.tours import TourLimit, Tours
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +29,18 @@ SHORTEST_ONLINE = 16
 # /help says what the app checks and what it does not, and nothing about any document.
 OPEN = {"/health", "/access", "/help", "/", "/index.html", "/favicon.svg"}
 OPEN_FOLDER = "/assets/"  # the scripts, styles and fonts of the page
+
+TOUR_COOKIE = "docqa_tour"
+# Longer than the pass itself, so that the server can still say that a tour has ended.
+TOUR_COOKIE_LASTS = 24 * 60 * 60
+START_TOUR = ("POST", "/sample")
+# What a tour pass opens of its own run: the method, and what follows /runs/{run_id}.
+IN_TOUR = {
+    ("GET", ""), ("DELETE", ""), ("GET", "/status"), ("GET", "/review"), ("POST", "/preview"), ("POST", "/decisions"),
+    ("GET", "/history"), ("GET", "/result"), ("GET", "/original"), ("GET", "/corrected"),
+}
+RUN_ADDRESS = re.compile(r"/runs/([^/]+)(/[^/]+)?")
+MOST_SENT = 20_000  # bytes, by a visitor without the code
 
 router = APIRouter()
 
@@ -39,6 +53,12 @@ class AccessNeeded(BaseModel):
     needed: bool
 
 
+class TourOver(ErrorMessage):
+    """The visitor has a tour pass, but it does not open this document, or no longer."""
+
+    tour_over: bool = True
+
+
 def use_access_code(app: FastAPI, settings: Settings, now: Callable[[], float] = time.time) -> None:
     """At the start of the app. Until then every closed address gives an error."""
     code = settings.access_code.get_secret_value().strip() if settings.access_code else ""
@@ -46,6 +66,7 @@ def use_access_code(app: FastAPI, settings: Settings, now: Callable[[], float] =
     if online and len(code) < SHORTEST_ONLINE:
         raise ValueError(f"DOCQA_STORAGE is aws, so DOCQA_ACCESS_CODE must have at least {SHORTEST_ONLINE} characters.")
     app.state.access, app.state.online = Access(code or None, now), online
+    app.state.tours = Tours(settings.limits, now)
 
 
 def refusal(error: TooManyTries | UnclearVisitor) -> JSONResponse:
@@ -79,17 +100,83 @@ class AccessCodeFirst:
             await self.app(scope, receive, send)
             return
         connection = HTTPConnection(scope)
+        stopped = None
         try:
             allowed = is_allowed(connection)
-        except (TooManyTries, UnclearVisitor) as error:
+        except UnclearVisitor as error:
             await refusal(error)(scope, receive, send)
             return
+        except TooManyTries as error:  # wrong codes do not end a tour
+            allowed, stopped = False, error
+        scope.setdefault("state", {})["has_code"] = allowed
         if allowed:
             await self.app(scope, receive, send)
             return
-        response = answer(401, "Enter the access code first.")
-        drop_bad_cookie(connection, response)
+        response = tour_refusal(connection)
+        if response is None:
+            await self.for_visitor(scope, receive, send)
+            return
+        if response.status_code == 401 and stopped:
+            response = refusal(stopped)
+        elif response.status_code == 401:
+            drop_bad_cookie(connection, response)
         await response(scope, receive, send)
+
+    async def for_visitor(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Nobody has given this person anything yet, so what they send is read here, up to a limit."""
+        sent, more = b"", True
+        while more:
+            message = await receive()
+            if message["type"] != "http.request":
+                return  # the browser has gone
+            sent, more = sent + message.get("body", b""), message.get("more_body", False)
+            if len(sent) > MOST_SENT:
+                await answer(413, "That is too much text for the tour.")(scope, receive, send)
+                return
+        is_read = False
+
+        async def again() -> Message:
+            nonlocal is_read
+            if is_read:
+                return await receive()
+            is_read = True
+            return {"type": "http.request", "body": sent, "more_body": False}
+
+        await self.app(scope, again, send)
+
+
+def tour_refusal(connection: HTTPConnection) -> JSONResponse | None:
+    """Why the tour does not open this address to somebody without the code. None when it does."""
+    tours: Tours = connection.app.state.tours
+    method, path = connection.scope["method"], connection.scope["path"]
+    first = answer(401, "Enter the access code first.")
+    try:
+        if (method, path) == START_TOUR:
+            tours.start(visitor_of(connection.scope, connection.app.state.online))
+            return None
+        address, cookie = RUN_ADDRESS.fullmatch(path), connection.cookies.get(TOUR_COOKIE)
+        if address is None or (method, address[2] or "") not in IN_TOUR or not cookie:
+            return first
+        run_id = tours.run_of(cookie)
+        if run_id == address[1]:
+            tours.request(run_id)
+            return None
+    except TourLimit as error:
+        return answer(429, str(error))
+    why = "This tour has ended." if run_id is None else "Your tour opens only its own sample document."
+    over = TourOver(detail=f"{why} Start a new tour, or enter the access code.")
+    return JSONResponse(status_code=401, content=over.model_dump())
+
+
+def has_code(request: Request) -> bool:
+    """Whether this person gave the access code, or needs none. If not, they are in only for the tour."""
+    return getattr(request.state, "has_code", False)
+
+
+def give_tour_pass(request: Request, response: Response, run_id: str) -> None:
+    state = request.app.state
+    response.set_cookie(TOUR_COOKIE, state.tours.pass_for(run_id), max_age=TOUR_COOKIE_LASTS, path="/",
+                        secure=state.online, httponly=True, samesite="strict")
 
 
 @router.get("/access")
