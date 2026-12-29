@@ -92,6 +92,7 @@ export const MESSAGES: { title: string; entries: Entry[] }[] = [
     { term: 'Enter the access code first.', text: 'This browser has not sent the code yet, or the 12 hours are over. Type it in the field Access code. Only the tour works without it.' },
     { term: 'Enter the access code.', text: 'The field is empty.' },
     { term: 'This access code is not right.', text: 'Type it again. If it was changed, ask the person who gave it to you for the new one.' },
+    { term: 'That is too long for an access code.', text: 'Something else was typed or pasted. Type only the code.' },
     { term: 'Too many wrong codes.', text: 'There were ten wrong tries from your address in 10 minutes. Wait 10 minutes. Until then the right code is refused too.' },
     { term: 'This app is not set up correctly.', text: 'Nobody can get in at the moment. Tell the person who runs the app.' },
   ] },

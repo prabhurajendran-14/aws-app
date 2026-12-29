@@ -9,7 +9,7 @@ import { wordsFor, type Step } from './tour'
 const GLIDE = 250 // milliseconds
 const MISSING = 400 // a page that is still loading is not worth a message
 
-const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+export const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const slowDown = (time: number) => 1 - (1 - time) ** 3
 
 /** Follows the parts of a step, frame by frame, because they move when anything on the page changes.

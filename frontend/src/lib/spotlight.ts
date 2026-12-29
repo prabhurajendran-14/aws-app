@@ -162,6 +162,15 @@ export function sizeOf(card: HTMLElement): Size {
   return { width: card.offsetWidth, height: Math.max(height, card.offsetHeight) }
 }
 
+/** How far the text of the card has to be scrolled to show all of the opened question, or its start when it is too high. */
+export function placeOfQuestion(text: Element): number {
+  const question = text.querySelector('[data-opened-question]')
+  if (!question) return text.scrollTop
+  const [part, box] = [question.getBoundingClientRect(), text.getBoundingClientRect()]
+  const [above, below] = [part.top - box.top, part.bottom - box.bottom]
+  return text.scrollTop + (above < 0 ? above : Math.min(Math.max(below, 0), above))
+}
+
 /** Scrolls so that the parts and the card fit, and says how far everything scrolled. It moves nothing
  * that is in the right place already. selected: something in the text that is good to see too. */
 export function scrollTo(

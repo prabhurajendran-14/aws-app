@@ -1,9 +1,9 @@
 import { Popover } from 'radix-ui'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { ARROW, BELOW_HOME, BESIDE, EDGE } from '../lib/spotlight'
+import { ARROW, BELOW_HOME, BESIDE, EDGE, placeOfQuestion } from '../lib/spotlight'
 import { chapterOf, CHAPTERS, firstStepOf, type Step } from '../lib/tour'
-import { useSpotlight } from '../lib/useSpotlight'
+import { reducedMotion, useSpotlight } from '../lib/useSpotlight'
 import { Spotlight } from './Spotlight'
 import { ChapterList, Chevron, MoreWords, Questions } from './TourExtras'
 import { Button } from './ui/button'
@@ -31,6 +31,20 @@ export function TourCard({ step, number, count, onMove, onClose, onFinish }: Pro
   const [opened, setOpened] = useState<{ what: string; at: number }>()
   if (opened && opened.at !== number) setOpened(undefined)
   const open = (what: string | undefined) => setOpened(what === undefined ? undefined : { what, at: number })
+
+  // An opened answer can be below what is visible of the card, which can still grow or shrink a little after that.
+  useEffect(() => {
+    const box = text.current
+    if (!box || !opened) return
+    const show = () => {
+      const top = placeOfQuestion(box)
+      if (Math.abs(top - box.scrollTop) >= 1) box.scrollTo({ top, behavior: reducedMotion() ? 'instant' : 'smooth' })
+    }
+    show()
+    const watch = new ResizeObserver(show)
+    watch.observe(box)
+    return () => watch.disconnect()
+  }, [opened])
 
   const isFirst = number === 1 // it has the list in its words
   const chapter = chapterOf(number - 1)

@@ -40,7 +40,7 @@ IN_TOUR = {
     ("GET", "/history"), ("GET", "/result"), ("GET", "/original"), ("GET", "/corrected"),
 }
 RUN_ADDRESS = re.compile(r"/runs/([^/]+)(/[^/]+)?")
-MOST_SENT = 20_000  # bytes, by a visitor without the code
+MOST_SENT = 20_000  # bytes, by a visitor without the code, and to /access
 
 router = APIRouter()
 
@@ -96,6 +96,9 @@ class AccessCodeFirst:
         self.app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and (scope["method"], scope["path"]) == ("POST", "/access"):
+            await self.with_limit(scope, receive, send, "That is too long for an access code.")
+            return
         if scope["type"] != "http" or scope["path"] in OPEN or scope["path"].startswith(OPEN_FOLDER):
             await self.app(scope, receive, send)
             return
@@ -114,7 +117,7 @@ class AccessCodeFirst:
             return
         response = tour_refusal(connection)
         if response is None:
-            await self.for_visitor(scope, receive, send)
+            await self.with_limit(scope, receive, send, "That is too much text for the tour.")
             return
         if response.status_code == 401 and stopped:
             response = refusal(stopped)
@@ -122,8 +125,8 @@ class AccessCodeFirst:
             drop_bad_cookie(connection, response)
         await response(scope, receive, send)
 
-    async def for_visitor(self, scope: Scope, receive: Receive, send: Send) -> None:
-        """Nobody has given this person anything yet, so what they send is read here, up to a limit."""
+    async def with_limit(self, scope: Scope, receive: Receive, send: Send, too_much: str) -> None:
+        """Anyone can send something here, so it is read here first, up to a limit. too_much: the answer above it."""
         sent, more = b"", True
         while more:
             message = await receive()
@@ -131,7 +134,7 @@ class AccessCodeFirst:
                 return  # the browser has gone
             sent, more = sent + message.get("body", b""), message.get("more_body", False)
             if len(sent) > MOST_SENT:
-                await answer(413, "That is too much text for the tour.")(scope, receive, send)
+                await answer(413, too_much)(scope, receive, send)
                 return
         is_read = False
 
