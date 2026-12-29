@@ -166,6 +166,27 @@ def test_an_empty_code_is_not_a_try(site):
     assert site.enter(CODE).status_code == 200
 
 
+def test_nobody_can_send_much_to_the_form(site):
+    def in_pieces():
+        for _ in range(100):
+            yield b"x" * 1000
+    for body in (b"x" * 20_001, in_pieces()):  # with its size in the header, and without
+        says(site.browser().post("/access", content=body), 413, "That is too long for an access code.")
+    for _ in range(11):  # it is not a wrong try either
+        site.browser().post("/access", content=b"x" * 20_001)
+    assert site.enter(CODE).status_code == 200
+
+
+def test_the_form_takes_up_to_the_limit(site):
+    start, end = b'{"code": "', b'"}'
+    longest = start + CODE.encode() + b" " * (20_000 - len(start + CODE.encode() + end)) + end
+    assert len(longest) == 20_000
+    json = {"Content-Type": "application/json"}
+    assert site.browser().post("/access", content=longest, headers=json).status_code == 200
+    one_more = site.browser().post("/access", content=longest + b" ", headers=json)
+    says(one_more, 413, "That is too long for an access code.")
+
+
 # --- Wrong tries ----------------------------------------------------------------------------------------------------
 
 def codes(site, count, visitor=VISITOR):
