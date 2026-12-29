@@ -79,6 +79,8 @@ export function UploadPage({ chosen, onChoose, touring, finished, cameHome, code
     onEntered()
   })
   const codeFirst = async () => codeNeeded === undefined || code.send()
+  // The tour needs no code. Somebody who has typed one gets in with it, and then has no limits.
+  const typedCodeFirst = async () => !code.field.current?.value.trim() || code.send()
 
   // All of this stays while the code is entered, because the page around it stays.
   const [name, setName] = useState(reviewerName)
@@ -135,7 +137,7 @@ export function UploadPage({ chosen, onChoose, touring, finished, cameHome, code
         {codeNeeded !== undefined && (
           <AccessCode
             code={code} problem={code.problem || codeNeeded}
-            hint="Enter the code you were given to check your own document or to take the tour."
+            hint="Enter the code you were given to check your own document. The tour needs no code."
           />
         )}
         <p role="status" className="sr-only">{entered && codeNeeded === undefined && 'The access code is right.'}</p>
@@ -166,7 +168,7 @@ export function UploadPage({ chosen, onChoose, touring, finished, cameHome, code
                 </li>
               ))}
             </ol>
-            <div className="mt-4"><TourButton onStart={onTour} first={codeFirst} onDark /></div>
+            <div className="mt-4"><TourButton onStart={onTour} first={typedCodeFirst} onDark /></div>
           </div>
 
           <section aria-labelledby="upload-title" className="card p-[clamp(16px,2.4vw,28px)] shadow-xl">

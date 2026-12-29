@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { onCodeNeeded } from './api/client'
+import { onCodeNeeded, type CodeNeeded } from './api/client'
 import { AccessForm } from './components/AccessForm'
 import { TourCard } from './components/TourCard'
 import { TourClosed } from './components/TourClosed'
@@ -32,17 +32,21 @@ export default function App() {
   if (left && left.at !== address) setLeft(undefined)
   if (tour && 'runId' in page && page.runId !== tour.runId) setTour(undefined) // another document ends the tour
   useEffect(() => keepTour(tour && { runId: tour.runId, at: tour.at, chosen }), [tour, chosen])
-  // Why the server wants the access code. Only the Upload page shows the reason, at its own field.
+  // Why the Upload page has its field for the access code. '' when nothing was refused yet.
   const [codeNeeded, setCodeNeeded] = useState<string>()
-  useEffect(() => onCodeNeeded((message) => {
-    // The tour can be started on the Help page too, which then goes to the Upload page. A question whether the
-    // code is needed has no message, and does not take away an earlier one.
-    const isShown = ['upload', 'help'].includes(pageAt(window.location.hash).name)
-    setCodeNeeded((now) => (isShown && message) || now || '')
+  // The document that the server did not open without the code. A visitor who takes the tour has no code, so the
+  // server decides about each document.
+  const [refused, setRefused] = useState<CodeNeeded>()
+  useEffect(() => onCodeNeeded((needed) => {
+    if (needed.runId) setRefused(needed)
+    // The question whether a code is needed has no message, and does not take away an earlier one.
+    setCodeNeeded((now) => (!needed.runId && needed.message) || now || '')
   }), [])
-  const onEntered = () => setCodeNeeded(undefined)
-  // The Upload page asks for the code itself, and the Help page is open for everyone.
-  const asking = codeNeeded !== undefined && page.name !== 'upload' && page.name !== 'help'
+  function onEntered() {
+    setCodeNeeded(undefined)
+    setRefused(undefined)
+  }
+  const asking = 'runId' in page && refused?.runId === page.runId
 
   /** Goes to a step, and to its page. */
   function show(runId: string, at: number) {
@@ -69,7 +73,7 @@ export default function App() {
   const onTour = (runId: string) => show(runId, 0)
 
   function opened() {
-    if (asking) return <AccessForm onEntered={onEntered} />
+    if (asking) return <AccessForm over={refused.tourOver ? refused.message : ''} onEntered={onEntered} onTour={onTour} />
     switch (page.name) {
       case 'review': return (
         <ReviewPage
@@ -78,7 +82,7 @@ export default function App() {
       )
       case 'download': return <DownloadPage key={page.runId} runId={page.runId} />
       case 'report': return <ReportPage key={page.runId} runId={page.runId} />
-      case 'help': return <HelpPage onTour={onTour} onCodeNeeded={() => { window.location.hash = UPLOAD_ADDRESS }} />
+      case 'help': return <HelpPage onTour={onTour} onCode={() => { window.location.hash = UPLOAD_ADDRESS }} />
       case 'upload': return (
         <UploadPage
           chosen={chosen} onChoose={setChosen} touring={at >= 0}

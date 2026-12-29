@@ -31,18 +31,28 @@ export function isClearNo({ status }: ApiError): boolean {
   return status >= 400 && status < 500
 }
 
-type Listener = (message: string) => void
+/** The same can work in a minute. 429: too much was asked at once. */
+export function canTryAgain(error: ApiError): boolean {
+  return !isClearNo(error) || error.status === 429
+}
+
+/** The server wants the access code. */
+export type CodeNeeded = {
+  message: string // when it refused something, or '' when nothing was refused yet
+  runId?: string // the document that it did not open
+  tourOver?: boolean // the visitor took the tour without the code, and it does not open this document, or no longer
+}
+type Listener = (needed: CodeNeeded) => void
 const listeners = new Set<Listener>()
 
-/** Hears when the server wants the access code: with its message when it refused something, or with ''
- *  when nothing was refused yet. Gives a function that stops listening. */
+/** Hears when the server wants the access code. Gives a function that stops listening. */
 export function onCodeNeeded(listener: Listener): () => void {
   listeners.add(listener)
   return () => { listeners.delete(listener) }
 }
 
-function codeNeeded(message: string) {
-  for (const listener of listeners) listener(message)
+function codeNeeded(needed: CodeNeeded) {
+  for (const listener of listeners) listener(needed)
 }
 
 /** The server wants the access code first. onCodeNeeded has already told the app, which asks for it. */
@@ -60,7 +70,10 @@ async function request<Answer>(address: string, limit: number, options: RequestI
     const late = error instanceof DOMException && error.name === 'TimeoutError'
     throw new ApiError(late ? TOO_LONG : NO_ANSWER, 0, [], error)
   }
-  if (response.status === 401 && address !== ACCESS) codeNeeded(body.detail)
+  if (response.status === 401 && address !== ACCESS) {
+    const runId = /^\/runs\/([^/]+)/.exec(address)?.[1]
+    codeNeeded({ message: body.detail, runId: runId && decodeURIComponent(runId), tourOver: body.tour_over })
+  }
   if (!response.ok) throw new ApiError(body.detail ?? NO_ANSWER, response.status, body.finding_ids)
   return body
 }
@@ -69,7 +82,7 @@ async function request<Answer>(address: string, limit: number, options: RequestI
  *  Without an answer nothing happens: the next real request finds out. */
 export async function checkAccess(): Promise<void> {
   try {
-    if ((await request<{ needed: boolean }>(ACCESS, LIMIT)).needed) codeNeeded('')
+    if ((await request<{ needed: boolean }>(ACCESS, LIMIT)).needed) codeNeeded({ message: '' })
   } catch (error) {
     if (!(error instanceof ApiError)) throw error
   }
@@ -143,6 +156,11 @@ export async function whenReady(
     answered()
     left.removeEventListener('abort', answered)
   }
+}
+
+/** Whether this browser may still open the document. If not, it ends with an error, and onCodeNeeded hears why. */
+export async function checkOpen(runId: string): Promise<void> {
+  await request(`${run(runId)}/status`, LIMIT)
 }
 
 /** Begins a failed check again, with the document that the server still has. */

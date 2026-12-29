@@ -107,11 +107,11 @@ const SECTIONS = ['What the app is for', 'The checks', 'What you can do', 'Colou
 
 type Props = {
   onTour: (runId: string) => void
-  onCodeNeeded: () => void // the tour needs the access code, which is asked for on the Upload page
+  onCode: () => void // to the field for the access code, on the Upload page
 }
 
 /** Everything about the app on one page. It needs no document. */
-export function HelpPage({ onTour, onCodeNeeded }: Props) {
+export function HelpPage({ onTour, onCode }: Props) {
   const [help, setHelp] = useState<Help>()
   const [problem, setProblem] = useState('')
   const title = useRef<HTMLHeadingElement>(null)
@@ -160,7 +160,7 @@ export function HelpPage({ onTour, onCodeNeeded }: Props) {
             one, and get a new file with the changes you approved. Your original file is never changed.
           </p>
           <Explained entries={JOURNEY} />
-          <TourButton onStart={onTour} onCodeNeeded={onCodeNeeded} />
+          <TourButton onStart={onTour} onCode={onCode} />
         </Section>
 
         <Section title={SECTIONS[1]}>

@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from 'react'
-import { checkAgain, getReport, getReview, isClearNo, whenReady, type ApiError } from '../api/client'
+import { canTryAgain, checkAgain, getReport, getReview, whenReady, type ApiError } from '../api/client'
 import { Checking } from '../components/Checking'
 import { Deleted } from '../components/DeleteDocument'
 import { Opening } from '../components/Opening'
@@ -46,7 +46,7 @@ export function ReviewPage({ runId, check, findingId, step }: Props) {
       if (!leaving.signal.aborted) setOpened({ review, report })
     }
     open().catch((error: ApiError) => {
-      if (!leaving.signal.aborted) setProblem({ message: error.message, next: isClearNo(error) ? undefined : 'wait' })
+      if (!leaving.signal.aborted) setProblem({ message: error.message, next: canTryAgain(error) ? 'wait' : undefined })
     })
     return () => leaving.abort()
   }, [runId, round])
@@ -67,8 +67,7 @@ export function ReviewPage({ runId, check, findingId, step }: Props) {
     } catch (reason) {
       const error = reason as ApiError
       if (error.status !== 409) { // 409: someone else was first, so wait for their check
-        const isOver = isClearNo(error) && error.status !== 429 // 429: too many checks now, so try again later
-        setProblem({ message: error.message, next: isOver ? undefined : 'check again' })
+        setProblem({ message: error.message, next: canTryAgain(error) ? 'check again' : undefined })
         return
       }
     }
